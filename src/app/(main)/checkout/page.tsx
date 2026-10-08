@@ -616,11 +616,22 @@ const clearCartAfterOrder = async () => {
     const token = localStorage.getItem("token");
     if (!token) return;
 
-    for (const item of cartItems) {
-      await fetch(`${API_URL}/cart/removeFromCart/${item.productId._id}`, {
-        method: "GET",
+    try {
+      await fetch(`${API_URL}/cart/clear`, {
+        method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
+    } catch {
+      // Fallback
+      for (const item of cartItems) {
+        const pId = item?.productId?._id || item?.productId;
+        if (pId) {
+          await fetch(`${API_URL}/cart/removeFromCart/${pId}`, {
+            method: "GET",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        }
+      }
     }
 
     window.dispatchEvent(new Event("cartUpdated"));

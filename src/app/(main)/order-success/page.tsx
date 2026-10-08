@@ -96,17 +96,19 @@ function OrderSuccessContent() {
   }, [orderId]);
 
   const fetchOrderDetails = async () => {
+    if (!orderId) {
+      setLoading(false);
+      return;
+    }
+
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        router.push("/login");
-        return;
-      }
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/orders/fetchOrderById/${orderId}`,
+        `${apiUrl}/orders/fetchOrderById/${orderId}`,
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { ...(token && { Authorization: `Bearer ${token}` }) },
         }
       );
 

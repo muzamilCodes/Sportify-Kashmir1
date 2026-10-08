@@ -364,7 +364,7 @@ export const cookies = {
     return null;
   },
 
-  set: (name: string, value: string, days = 7): void => {
+  set: (name: string, value: string, days = 30): void => {
     if (typeof document === "undefined") return;
     const expires = new Date();
     expires.setTime(expires.getTime() + days * 24 * 60 * 60 * 1000);

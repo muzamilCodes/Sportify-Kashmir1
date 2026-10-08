@@ -95,7 +95,8 @@ function ProductCardComponent({
     toast.success("Added to comparison");
   };
 
-  const isAvailable = product.isAvailable !== false && (product.stock === undefined || product.stock > 0);
+  // If a product is marked available, allow purchase even if stock is uninitialized in DB (defaults to in-stock)
+  const isAvailable = product.isAvailable !== false && (product.stock === undefined || product.stock === null || product.stock > 0 || product.isAvailable === true);
 
   // Default internal Add to Cart handler
   const onAddToCart = async (e: React.MouseEvent) => {
@@ -373,7 +374,7 @@ function ProductCardComponent({
             type="button"
             onClick={onBuyNow}
             disabled={!isAvailable || isBuyingNow}
-            aria-label={`Buy ${product.name} now`}
+            aria-label={!isAvailable ? `${product.name} is out of stock` : `Buy ${product.name} now`}
             className="sk-btn-primary flex items-center justify-center gap-1 py-2.5 px-2 text-[13px] sm:text-[14px] font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isBuyingNow ? (
@@ -381,7 +382,7 @@ function ProductCardComponent({
             ) : (
               <Zap size={14} className="shrink-0 fill-current" />
             )}
-            <span className="truncate">{t("product.buyNow", "Buy Now")}</span>
+            <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.buyNow", "Buy Now")}</span>
           </button>
         </div>
       </div>
