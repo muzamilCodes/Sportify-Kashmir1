@@ -4,6 +4,8 @@ const authorize = require("../middlewares/authorize");
 const paymentController = require("../controllers/paymentController");
 
 // ✅ Make sure these routes exist
+router.get("/config", paymentController.getPaymentConfig);
+router.post("/saved-method-checkout", authorize, paymentController.checkoutWithSavedMethod);
 router.post("/create", authorize, paymentController.createPaymentOrder);
 router.post("/verify", authorize, paymentController.verifyPaymentAndCreateOrder);
 router.post("/prime/create-order", authorize, paymentController.createPrimePaymentOrder);

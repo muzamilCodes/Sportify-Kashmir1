@@ -29,7 +29,7 @@ const paymentSchema = new mongoose.Schema(
     // Payment Gateway Details
     paymentGateway: { 
       type: String, 
-      enum: ["razorpay", "stripe", "paypal", "cash_on_delivery"], 
+      enum: ["razorpay", "stripe", "paypal", "cash_on_delivery", "saved_method"], 
       required: true 
     },
     gatewayPaymentId: { 

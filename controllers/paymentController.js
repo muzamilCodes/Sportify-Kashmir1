@@ -21,6 +21,14 @@ function isValidRazorpayConfig() {
   return keyId.startsWith("rzp_test_") || keyId.startsWith("rzp_live_");
 }
 
+function isTempSavedCheckoutEnabled() {
+  const flag = String(process.env.ALLOW_TEMP_SAVED_CHECKOUT || "").trim().toLowerCase();
+  if (flag === "false" || flag === "0" || flag === "off") return false;
+  if (flag === "true" || flag === "1" || flag === "on") return true;
+  // Active temporarily while real Razorpay API keys are not yet configured
+  return !isValidRazorpayConfig();
+}
+
 function getRazorpayClient() {
   if (!isValidRazorpayConfig()) return null;
   return new Razorpay({
@@ -53,6 +61,276 @@ if (isValidRazorpayConfig()) {
 } else {
   console.warn("⚠️ Razorpay keys missing or placeholder — configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET");
 }
+
+exports.getPaymentConfig = async (_req, res) => {
+  const razorpayConfigured = isValidRazorpayConfig();
+  const tempSavedCheckoutEnabled = isTempSavedCheckoutEnabled();
+  return res.status(200).json({
+    success: true,
+    data: {
+      razorpayConfigured,
+      tempSavedCheckoutEnabled,
+      mode: tempSavedCheckoutEnabled ? "temp_saved_accounts" : "razorpay",
+    },
+  });
+};
+
+exports.checkoutWithSavedMethod = async (req, res) => {
+  let walletDebited = false;
+  let debitedAmount = 0;
+  let debitedTxId = null;
+
+  try {
+    if (!isTempSavedCheckoutEnabled()) {
+      return res.status(403).json({
+        success: false,
+        message: "Temporary saved-account checkout is disabled while live Razorpay payments are active.",
+      });
+    }
+
+    const userId = req.userId;
+    const {
+      shippingAddressId,
+      couponCode,
+      instrumentType = "card",
+      instrumentId,
+    } = req.body;
+
+    if (!["card", "upi", "bank", "wallet"].includes(instrumentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment instrument type. Choose ATM Card, UPI, Bank Account, or Wallet.",
+      });
+    }
+
+    if (!shippingAddressId || !mongoose.Types.ObjectId.isValid(shippingAddressId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid delivery address",
+      });
+    }
+
+    const [addressDoc, user] = await Promise.all([
+      Address.findOne({ _id: shippingAddressId, userId }).lean(),
+      User.findById(userId).select(
+        "savedCards savedUpi savedBankAccounts walletBalance email mobile username"
+      ),
+    ]);
+
+    if (!addressDoc) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected delivery address was not found for your account",
+      });
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User account not found",
+      });
+    }
+
+    let paymentLabel = "";
+    let orderPaymentMethod = "razorpay";
+    let paymentRecordMethod = "card";
+    let metadataDetails = {};
+
+    if (instrumentType === "card") {
+      const card = (user.savedCards || []).find((c) => String(c._id) === String(instrumentId));
+      if (!card) {
+        return res.status(400).json({
+          success: false,
+          message: "Selected ATM / Debit Card was not found. Please select or add a card.",
+        });
+      }
+      paymentLabel = `${card.bankName || "ATM"} ${card.cardType || "Card"} (${card.cardNumber})`;
+      orderPaymentMethod = "razorpay";
+      paymentRecordMethod = "card";
+      metadataDetails = {
+        bankName: card.bankName,
+        cardType: card.cardType,
+        cardLast4: card.rawLast4 || String(card.cardNumber || "").slice(-4),
+        cardHolder: card.cardHolder,
+      };
+    } else if (instrumentType === "upi") {
+      const upi = (user.savedUpi || []).find((u) => String(u._id) === String(instrumentId));
+      if (!upi) {
+        return res.status(400).json({
+          success: false,
+          message: "Selected UPI ID was not found. Please select or add a UPI ID.",
+        });
+      }
+      paymentLabel = `${upi.provider || "UPI"} (${upi.vpa})`;
+      orderPaymentMethod = "upi";
+      paymentRecordMethod = "upi";
+      metadataDetails = {
+        vpa: upi.vpa,
+        provider: upi.provider,
+        name: upi.name,
+      };
+    } else if (instrumentType === "bank") {
+      const bank = (user.savedBankAccounts || []).find((b) => String(b._id) === String(instrumentId));
+      if (!bank) {
+        return res.status(400).json({
+          success: false,
+          message: "Selected Bank Account was not found. Please select or add a bank account.",
+        });
+      }
+      const acctLast4 = String(bank.accountNumber || "").slice(-4);
+      paymentLabel = `${bank.bankName} (A/C ••••${acctLast4})`;
+      orderPaymentMethod = "razorpay";
+      paymentRecordMethod = "netbanking";
+      metadataDetails = {
+        bankName: bank.bankName,
+        ifscCode: bank.ifscCode,
+        accountLast4: acctLast4,
+        accountHolder: bank.accountHolder,
+      };
+    } else if (instrumentType === "wallet") {
+      paymentLabel = "Sportify Pay Wallet";
+      orderPaymentMethod = "razorpay";
+      paymentRecordMethod = "wallet";
+      metadataDetails = { wallet: "Sportify Pay Wallet" };
+    }
+
+    const { products, total: subtotal } = await getPricedCart(userId);
+    const { code: appliedCode, discountAmount } = await calculateCouponDiscount(
+      couponCode,
+      subtotal,
+      userId
+    );
+    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+
+    if (instrumentType === "wallet" && finalTotal > 0) {
+      debitedTxId = new mongoose.Types.ObjectId();
+      const walletDebitTx = {
+        _id: debitedTxId,
+        title: "Order Payment via Sportify Pay Wallet",
+        type: "debit",
+        amount: finalTotal,
+        date: new Date().toLocaleDateString("en-IN", {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        status: "Completed",
+        paymentMethod: "Sportify Pay Wallet",
+        createdAt: new Date(),
+      };
+
+      const debitedUser = await User.findOneAndUpdate(
+        { _id: userId, walletBalance: { $gte: finalTotal } },
+        {
+          $inc: { walletBalance: -finalTotal },
+          $push: { walletTransactions: { $each: [walletDebitTx], $position: 0 } },
+        },
+        { new: true }
+      );
+
+      if (!debitedUser) {
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient Sportify Wallet balance (Available: ₹${Number(user.walletBalance || 0).toLocaleString("en-IN")}). Please recharge or choose ATM Card / UPI / Bank.`,
+        });
+      }
+
+      walletDebited = true;
+      debitedAmount = finalTotal;
+    }
+
+    const tempTxnId = `TMP_${instrumentType.toUpperCase()}_${Date.now()}`;
+
+    const order = await createOrderWithInventory(Order, {
+      userId,
+      shippingAddress: shippingAddressId,
+      products,
+      subtotal,
+      discount: discountAmount,
+      couponCode: appliedCode,
+      orderValue: finalTotal,
+      totalAmount: finalTotal,
+      paymentMethod: orderPaymentMethod,
+      paymentStatus: "paid",
+      transactionId: tempTxnId,
+      orderStatus: "pending",
+      statusHistory: [
+        {
+          status: "pending",
+          changedAt: new Date(),
+          changedByRole: "customer",
+          changedByUser: userId,
+          note: `Order placed via ${paymentLabel} (Temporary Saved Checkout)`,
+        },
+      ],
+    });
+
+    try {
+      await Payment.create({
+        orderId: order._id,
+        userId,
+        amount: finalTotal,
+        currency: "INR",
+        paymentGateway: "saved_method",
+        gatewayPaymentId: tempTxnId,
+        status: "paid",
+        method: paymentRecordMethod,
+        email: addressDoc.email || user.email || undefined,
+        contact: addressDoc.mobile || user.mobile || undefined,
+        metadata: {
+          tempSavedCheckout: true,
+          instrumentType,
+          instrumentId: instrumentId || null,
+          label: paymentLabel,
+          ...metadataDetails,
+        },
+      });
+    } catch (payRecordErr) {
+      console.warn("Could not store Payment record:", payRecordErr?.message);
+    }
+
+    await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
+
+    if (appliedCode) {
+      await markCouponUsed(appliedCode, userId);
+    }
+
+    await notifyOrderEvent(order._id, { type: "created", status: "pending" });
+
+    await Cart.findOneAndUpdate(
+      { userId },
+      { $set: { products: [], cartValue: 0 } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Order placed via ${paymentLabel}!`,
+      data: order,
+    });
+  } catch (error) {
+    if (walletDebited && debitedAmount > 0) {
+      try {
+        await User.findByIdAndUpdate(req.userId, {
+          $inc: { walletBalance: debitedAmount },
+          ...(debitedTxId ? { $pull: { walletTransactions: { _id: debitedTxId } } } : {}),
+        });
+      } catch (refundErr) {
+        console.error("Failed to rollback wallet balance after order failure:", refundErr);
+      }
+    }
+
+    console.error("❌ Saved-method checkout error:", error);
+    const status =
+      error.statusCode ||
+      (error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
+    return res.status(status).json({
+      success: false,
+      message: error.message || "Failed to process saved-method checkout",
+      ...(error.unavailableItems ? { unavailableItems: error.unavailableItems } : {}),
+    });
+  }
+};
 
 exports.createPaymentOrder = async (req, res) => {
   try {
@@ -284,14 +562,14 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
         contact: paymentDetails?.contact || addressDoc.mobile || undefined,
         metadata: paymentDetails
           ? {
-              rawMethod: paymentDetails.method,
-              vpa: paymentDetails.vpa,
-              bank: paymentDetails.bank,
-              wallet: paymentDetails.wallet,
-              cardNetwork: paymentDetails.card?.network,
-              cardType: paymentDetails.card?.type,
-              cardLast4: paymentDetails.card?.last4,
-            }
+            rawMethod: paymentDetails.method,
+            vpa: paymentDetails.vpa,
+            bank: paymentDetails.bank,
+            wallet: paymentDetails.wallet,
+            cardNetwork: paymentDetails.card?.network,
+            cardType: paymentDetails.card?.type,
+            cardLast4: paymentDetails.card?.last4,
+          }
           : undefined,
       });
     } catch (payRecordErr) {
