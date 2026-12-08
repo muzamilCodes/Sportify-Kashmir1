@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { 
   Truck, 
@@ -43,6 +44,7 @@ interface Product {
 }
 
 export default function HomePage() {
+  const router = useRouter();
   const { t } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
@@ -155,6 +157,7 @@ export default function HomePage() {
     const token = localStorage.getItem("token");
     if (!token) {
       toast.error("Please login to add items to cart");
+      router.push("/login");
       return;
     }
 
@@ -190,7 +193,8 @@ export default function HomePage() {
     
     const token = localStorage.getItem("token");
     if (!token) {
-      toast.error("Please login to purchase");
+      toast.error("Please login to proceed to checkout");
+      router.push("/login");
       return;
     }
 
@@ -210,7 +214,7 @@ export default function HomePage() {
       const data = await response.json();
       if (data.success) {
         window.dispatchEvent(new Event("cartUpdated"));
-        window.location.href = "/checkout";
+        router.push("/checkout");
       } else {
         toast.error(data.message || "Failed to process");
       }

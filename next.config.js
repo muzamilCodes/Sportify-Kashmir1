@@ -111,7 +111,7 @@ const nextConfig = {
     }
 
     const scriptSource =
-      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com";
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.razorpay.com";
 
     return [
       {
@@ -149,10 +149,12 @@ const nextConfig = {
               "object-src 'none'",
               "frame-ancestors 'none'",
               scriptSource,
+              "worker-src 'self' blob:",
+              "child-src 'self' blob: https://checkout.razorpay.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' data: https://fonts.gstatic.com",
-              "img-src 'self' data: blob: https: http: http://localhost:4000 http://127.0.0.1:4000 https://res.cloudinary.com https://sportify-kashmir1.onrender.com https://images.unsplash.com https://plus.unsplash.com",
-              "connect-src 'self' http://localhost:4000 http://127.0.0.1:4000 ws: wss: https://sportify-kashmir1.onrender.com https://api.razorpay.com https://nominatim.openstreetmap.org",
+              "img-src 'self' data: blob: https: http: http://localhost:4000 http://127.0.0.1:4000 https://res.cloudinary.com https://sportify-kashmir1.onrender.com https://images.unsplash.com https://plus.unsplash.com https://cdn.razorpay.com",
+              "connect-src 'self' http://localhost:4000 http://127.0.0.1:4000 ws: wss: https://sportify-kashmir1.onrender.com https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://nominatim.openstreetmap.org",
               "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://www.google.com",
               "form-action 'self' https://checkout.razorpay.com",
               process.env.NODE_ENV === 'production' ? 'upgrade-insecure-requests' : '',

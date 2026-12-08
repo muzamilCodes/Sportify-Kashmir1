@@ -45,6 +45,9 @@ interface CartItem {
     name: string;
     price: number;
     discount?: number;
+    stock?: number;
+    isAvailable?: boolean;
+    isArchived?: boolean;
     productImgUrls?: string[];
     images?: string[];
     image?: string;
@@ -129,9 +132,6 @@ export default function CheckoutPage() {
       month: "long",
       day: "numeric",
     }));
-
-    fetchCart();
-    fetchAddresses();
   }, []);
   const fetchCart = async () => {
     try {
@@ -181,15 +181,20 @@ export default function CheckoutPage() {
         return;
       }
 
-      let validProducts = rawProducts.filter((p: any) => p && (p.productId || p._id));
+      let validProducts = rawProducts.filter((p: any) => {
+        if (!p || !p.productId) return false;
+        if (typeof p.productId === "string") return p.productId.length > 0;
+        return typeof p.productId === "object" && Boolean(p.productId._id);
+      });
 
-      // Check if any product is unpopulated or missing images
+      // Check if any product is unpopulated or missing stock/image fields
       const needsPopulation = validProducts.some((p: any) => {
         const prod = p.productId && typeof p.productId === "object" ? p.productId : p;
         return (
           typeof p.productId === "string" ||
           !prod ||
           !prod.name ||
+          prod.stock === undefined ||
           (!prod.productImgUrls && !prod.images) ||
           (Array.isArray(prod.productImgUrls) && prod.productImgUrls.length === 0 && (!prod.images || prod.images.length === 0))
         );
@@ -346,6 +351,8 @@ export default function CheckoutPage() {
       if (result.success) {
         fetchCart();
         toast.success("Quantity updated");
+      } else {
+        toast.error(result.message || "Failed to update quantity");
       }
     } catch (error) {
       toast.error("Failed to update quantity");
@@ -531,6 +538,20 @@ export default function CheckoutPage() {
     }
   };
 
+  const getItemIssue = (item: CartItem): string | null => {
+    const prod = item?.productId && typeof item.productId === "object" ? item.productId : null;
+    if (!prod || !prod._id) return "Product is no longer available";
+    if (prod.isArchived || prod.isAvailable === false) return "Currently unavailable";
+    if (typeof prod.stock === "number") {
+      if (prod.stock <= 0) return "Out of stock";
+      if (item.quantity > prod.stock) return `Only ${prod.stock} left in stock`;
+    }
+    return null;
+  };
+
+  const unavailableCartItems = cartItems.filter((item) => getItemIssue(item) !== null);
+  const hasUnavailableItems = unavailableCartItems.length > 0;
+
   const getItemPrice = (item: CartItem) => {
     const product = item.productId && typeof item.productId === "object" ? item.productId : (item as any);
     let price = product.price;
@@ -548,6 +569,12 @@ export default function CheckoutPage() {
 
   if (cartItems.length === 0) {
     toast.error("Your cart is empty");
+    return;
+  }
+
+  if (hasUnavailableItems) {
+    const firstIssue = unavailableCartItems[0];
+    toast.error(`${firstIssue.productId?.name || "An item"}: ${getItemIssue(firstIssue)}`);
     return;
   }
 
@@ -601,6 +628,7 @@ export default function CheckoutPage() {
       router.push(`/order-success?order_id=${result.data._id}`);
     } else {
       toast.error(result.message || "Failed to place order");
+      fetchCart();
     }
   } catch (error) {
     console.error("Order error:", error);
@@ -616,11 +644,22 @@ const clearCartAfterOrder = async () => {
     const token = localStorage.getItem("token");
     if (!token) return;
 
-    for (const item of cartItems) {
-      await fetch(`${API_URL}/cart/removeFromCart/${item.productId._id}`, {
-        method: "GET",
+    try {
+      await fetch(`${API_URL}/cart/clear`, {
+        method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
+    } catch {
+      // Fallback
+      for (const item of cartItems) {
+        const pId = item?.productId?._id || item?.productId;
+        if (pId) {
+          await fetch(`${API_URL}/cart/removeFromCart/${pId}`, {
+            method: "GET",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        }
+      }
     }
 
     window.dispatchEvent(new Event("cartUpdated"));
@@ -637,6 +676,12 @@ const processRazorpayPayment = async () => {
 
   if (cartItems.length === 0) {
     toast.error("Your cart is empty");
+    return;
+  }
+
+  if (hasUnavailableItems) {
+    const firstIssue = unavailableCartItems[0];
+    toast.error(`${firstIssue.productId?.name || "An item"}: ${getItemIssue(firstIssue)}`);
     return;
   }
 
@@ -860,6 +905,18 @@ return (
               <span className="text-sm text-gray-500">({cartItems.length} items)</span>
             </div>
 
+            {hasUnavailableItems && (
+              <div className="mb-4 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <div>
+                  <p className="font-bold">Some cart items need attention before placing your order</p>
+                  <p className="mt-0.5 opacity-90">
+                    Adjust quantity to available stock or remove unavailable items below.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {cartItems.length === 0 ? (
               <div className="text-center py-12">
                 <ShoppingCart className="w-16 h-16 text-gray-300 mx-auto mb-4" />
@@ -878,6 +935,8 @@ return (
                   const hasDiscount = Boolean(product?.discount && product.discount > 0);
                   const prodName = product?.name || "Product";
                   const prodId = product?._id || (item as any)?._id || idx;
+                  const itemIssue = getItemIssue(item);
+                  const maxStock = typeof product?.stock === "number" ? product.stock : undefined;
 
                   return (
                     <div key={prodId} className="flex gap-4 py-4 border-b last:border-0">
@@ -899,12 +958,30 @@ return (
                           <span className="font-bold text-orange-600">₹{itemPrice}</span>
                           {hasDiscount && <span className="text-xs text-gray-400 line-through">₹{originalPrice}</span>}
                         </div>
+                        {itemIssue && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800/60 px-2 py-0.5 rounded-md">
+                              <AlertCircle className="w-3 h-3" />
+                              {itemIssue}
+                            </span>
+                            {typeof maxStock === "number" && maxStock > 0 && item.quantity > maxStock && product?.isAvailable !== false && !product?.isArchived && (
+                              <button
+                                type="button"
+                                onClick={() => updateQuantity(item.productId._id, maxStock)}
+                                disabled={updatingQuantity === item.productId._id}
+                                className="text-[11px] font-bold text-orange-600 hover:underline cursor-pointer"
+                              >
+                                Set qty to {maxStock}
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="flex flex-col items-end gap-2">
                         <div className="flex items-center border rounded-lg">
                           <button
                             onClick={() => updateQuantity(item.productId._id, item.quantity - 1)}
-                            disabled={updatingQuantity === item.productId._id}
+                            disabled={item.quantity <= 1 || updatingQuantity === item.productId._id}
                             className="px-3 py-1.5 hover:bg-gray-100 transition disabled:opacity-50"
                           >
                             <Minus className="w-3 h-3" />
@@ -918,7 +995,10 @@ return (
                           </span>
                           <button
                             onClick={() => updateQuantity(item.productId._id, item.quantity + 1)}
-                            disabled={updatingQuantity === item.productId._id}
+                            disabled={
+                              updatingQuantity === item.productId._id ||
+                              (typeof maxStock === "number" && item.quantity >= maxStock)
+                            }
                             className="px-3 py-1.5 hover:bg-gray-100 transition disabled:opacity-50"
                           >
                             <Plus className="w-3 h-3" />
@@ -1144,7 +1224,7 @@ return (
 
             <button
               onClick={handlePayment}
-              disabled={loading || cartItems.length === 0 || !selectedAddress}
+              disabled={loading || cartItems.length === 0 || !selectedAddress || hasUnavailableItems}
               className="w-full mt-6 bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 rounded-xl font-semibold hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (

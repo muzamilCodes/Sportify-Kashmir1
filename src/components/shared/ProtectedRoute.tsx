@@ -29,6 +29,23 @@ export default function ProtectedRoute({
           return;
         }
 
+        // Check if token has expired (30-day validation)
+        try {
+          const payloadBase64 = token.split(".")[1];
+          if (payloadBase64) {
+            const decodedPayload = JSON.parse(atob(payloadBase64));
+            if (decodedPayload.exp && Date.now() >= decodedPayload.exp * 1000) {
+              localStorage.removeItem("token");
+              localStorage.removeItem("user");
+              window.dispatchEvent(new Event("cartUpdated"));
+              router.push("/login");
+              return;
+            }
+          }
+        } catch {
+          // Ignore parse errors, rely on backend verification
+        }
+
         if (userData) {
           const user = JSON.parse(userData);
           setIsAuthenticated(true);

@@ -95,7 +95,10 @@ function ProductCardComponent({
     toast.success("Added to comparison");
   };
 
-  const isAvailable = product.isAvailable !== false && (product.stock === undefined || product.stock > 0);
+  // Treat product as unavailable when explicitly disabled or out of stock (0)
+  const isAvailable =
+    product.isAvailable !== false &&
+    (product.stock === undefined || product.stock === null || product.stock > 0);
 
   // Default internal Add to Cart handler
   const onAddToCart = async (e: React.MouseEvent) => {
@@ -184,6 +187,24 @@ function ProductCardComponent({
         // Direct Buy Now checkout - do not increment or update the cart badge icon
         toast.success("Proceeding to checkout...");
         router.push("/checkout");
+      } else if (
+        typeof result.message === "string" &&
+        result.message.includes("available in stock") &&
+        (product.stock === undefined || product.stock > 0)
+      ) {
+        const cartRes = await fetch(`${API_URL}/cart/getCart`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const cartData = await cartRes.json();
+        const inCart = (cartData?.data?.products || []).some(
+          (item: any) => String(item?.productId?._id || item?.productId) === String(product._id)
+        );
+        if (inCart) {
+          toast.success("Item is already in your cart — proceeding to checkout");
+          router.push("/checkout");
+        } else {
+          toast.error(result.message);
+        }
       } else {
         toast.error(result.message || "Could not proceed to checkout");
       }
@@ -373,7 +394,7 @@ function ProductCardComponent({
             type="button"
             onClick={onBuyNow}
             disabled={!isAvailable || isBuyingNow}
-            aria-label={`Buy ${product.name} now`}
+            aria-label={!isAvailable ? `${product.name} is out of stock` : `Buy ${product.name} now`}
             className="sk-btn-primary flex items-center justify-center gap-1 py-2.5 px-2 text-[13px] sm:text-[14px] font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isBuyingNow ? (
@@ -381,7 +402,7 @@ function ProductCardComponent({
             ) : (
               <Zap size={14} className="shrink-0 fill-current" />
             )}
-            <span className="truncate">{t("product.buyNow", "Buy Now")}</span>
+            <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.buyNow", "Buy Now")}</span>
           </button>
         </div>
       </div>

@@ -26,6 +26,9 @@ interface CartItem {
     name: string;
     price: number;
     discount?: number;
+    stock?: number;
+    isAvailable?: boolean;
+    isArchived?: boolean;
     productImgUrls?: string[];
     images?: string[];
     image?: string;
@@ -108,13 +111,14 @@ export default function CartPage() {
         return;
       }
 
-      // Check if any product is unpopulated or missing productImgUrls
+      // Check if any product is unpopulated or missing stock/productImgUrls
       const needsPopulation = rawProducts.some((p: any) => {
         const prod = p.productId && typeof p.productId === "object" ? p.productId : p;
         return (
           typeof p.productId === "string" ||
           !prod ||
           !prod.name ||
+          prod.stock === undefined ||
           (!prod.productImgUrls && !prod.images) ||
           (Array.isArray(prod.productImgUrls) && prod.productImgUrls.length === 0 && (!prod.images || prod.images.length === 0))
         );
@@ -148,7 +152,7 @@ export default function CartPage() {
 
       setCartItems(
         rawProducts.filter(
-          (p: any) => p && p.productId && typeof p.productId === "object"
+          (p: any) => p && p.productId && typeof p.productId === "object" && Boolean(p.productId._id)
         )
       );
     } catch (error) {
@@ -388,6 +392,19 @@ export default function CartPage() {
                             </>
                           )}
                         </div>
+                        {(product?.isArchived || product?.isAvailable === false) ? (
+                          <p className="mt-1.5 text-xs font-semibold text-red-600">
+                            Currently unavailable — please remove this item
+                          </p>
+                        ) : typeof product?.stock === "number" && product.stock <= 0 ? (
+                          <p className="mt-1.5 text-xs font-semibold text-red-600">
+                            Out of stock — please remove this item
+                          </p>
+                        ) : typeof product?.stock === "number" && item.quantity > product.stock ? (
+                          <p className="mt-1.5 text-xs font-semibold text-amber-600">
+                            Only {product.stock} left in stock (reduce quantity to proceed)
+                          </p>
+                        ) : null}
                       </div>
 
                       {/* Quantity Controls */}
@@ -409,8 +426,11 @@ export default function CartPage() {
                           </span>
                           <button
                             onClick={() => updateQuantity(product._id, item.quantity + 1)}
-                            disabled={updatingId === product._id}
-                            className="p-2 hover:text-orange-500 transition"
+                            disabled={
+                              updatingId === product._id ||
+                              (typeof product?.stock === "number" && item.quantity >= product.stock)
+                            }
+                            className="p-2 hover:text-orange-500 disabled:opacity-30 transition"
                           >
                             <Plus className="w-4 h-4" />
                           </button>

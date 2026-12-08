@@ -246,7 +246,7 @@ export default function ProductDetailPage() {
       if (cached?.success && cached.data) {
         return {
           ...cached.data,
-          stock: cached.data.stock || 10,
+          stock: Number(cached.data.stock ?? 0),
         };
       }
     }
@@ -542,7 +542,7 @@ export default function ProductDetailPage() {
       if (result && result.success && result.data) {
         const productData = {
           ...result.data,
-          stock: result.data.stock || 10,
+          stock: Number(result.data.stock ?? 0),
         };
         setProduct(productData);
         if (productData.colors && productData.colors.length > 0) {
@@ -644,6 +644,24 @@ export default function ProductDetailPage() {
       if (result.success) {
         toast.success("Proceeding to checkout...");
         router.push("/checkout");
+      } else if (
+        typeof result.message === "string" &&
+        result.message.includes("available in stock") &&
+        (product?.stock ?? 0) > 0
+      ) {
+        const cartRes = await fetch(`${apiUrl}/cart/getCart`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const cartData = await cartRes.json();
+        const inCart = (cartData?.data?.products || []).some(
+          (item: any) => String(item?.productId?._id || item?.productId) === String(product?._id)
+        );
+        if (inCart) {
+          toast.success("Item is already in your cart — proceeding to checkout");
+          router.push("/checkout");
+        } else {
+          toast.error(result.message);
+        }
       } else {
         toast.error(result.message || "Failed to proceed to checkout");
       }
