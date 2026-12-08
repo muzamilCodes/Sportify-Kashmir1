@@ -4,6 +4,7 @@ const Order = require("../models/orderModel");
 const Coupon = require("../models/couponModel");
 const { Product } = require("../models/productModel");
 const { User } = require("../models/userModel");
+const { Address } = require("../models/addressModel");
 const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
@@ -628,9 +629,11 @@ exports.verifyAndCreateOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("Verify and create order error:", error);
-    return res.status(500).json({
+    const status = error.statusCode || (error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
+    return res.status(status).json({
       success: false,
       message: error.message,
+      ...(error.unavailableItems ? { unavailableItems: error.unavailableItems } : {}),
     });
   }
 };
@@ -665,15 +668,35 @@ exports.createCODOrder = async (req, res) => {
   try {
     const userId = req.userId;
     const { shippingAddress, couponCode, discountAmount } = req.body;
+
+    if (!shippingAddress || !mongoose.Types.ObjectId.isValid(shippingAddress)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid delivery address",
+      });
+    }
+
+    const addressDoc = await Address.findOne({ _id: shippingAddress, userId }).lean();
+    if (!addressDoc) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected delivery address was not found for your account",
+      });
+    }
+
     const { products, total } = await getPricedCart(userId);
 
-    const orderFinalValue = discountAmount ? Math.max(0, total - Number(discountAmount)) : total;
+    const parsedDiscount = Number(discountAmount || 0);
+    const safeDiscount = Number.isFinite(parsedDiscount) && parsedDiscount > 0 ? parsedDiscount : 0;
+    const orderFinalValue = Math.max(0, Math.round((total - safeDiscount) * 100) / 100);
 
     const orderData = {
       userId: userId,
       shippingAddress: shippingAddress,
       products: products,
+      subtotal: total,
       orderValue: orderFinalValue,
+      totalAmount: orderFinalValue,
       paymentMethod: "cod",
       paymentStatus: "pending",
       orderStatus: "pending",
@@ -689,7 +712,7 @@ exports.createCODOrder = async (req, res) => {
 
     if (couponCode) {
       orderData.couponCode = String(couponCode).trim().toUpperCase();
-      orderData.discount = Number(discountAmount || 0);
+      orderData.discount = safeDiscount;
     }
 
     const order = await createOrderWithInventory(Order, orderData);
@@ -715,9 +738,11 @@ exports.createCODOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("COD Order error:", error);
-    return res.status(500).json({
+    const status = error.statusCode || (error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
+    return res.status(status).json({
       success: false,
-      message: error.message,
+      message: error.message || "Failed to place COD order",
+      ...(error.unavailableItems ? { unavailableItems: error.unavailableItems } : {}),
     });
   }
 };

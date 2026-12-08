@@ -59,9 +59,10 @@ exports.createPaymentOrder = async (req, res) => {
   } catch (error) {
     console.error("❌ Payment order error:", error);
     console.error("Error details:", error.error);
-    return res.status(500).json({
+    const status = error.statusCode || 500;
+    return res.status(status).json({
       success: false,
-      message: "Failed to create payment order",
+      message: status === 400 ? error.message : "Failed to create payment order",
     });
   }
 };
@@ -88,7 +89,6 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
         message: "Invalid payment signature",
       });
     }
-
 
     // Create order
     const { products, total } = await getPricedCart(userId);
@@ -118,7 +118,6 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
 
     await notifyOrderEvent(order._id, { type: "created", status: "pending" });
 
-
     // Clear cart
     await Cart.findOneAndUpdate(
       { userId: userId },
@@ -132,7 +131,8 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("❌ Verify payment error:", error);
-    return res.status(500).json({
+    const status = error.statusCode || (error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
+    return res.status(status).json({
       success: false,
       message: error.message,
     });
@@ -215,7 +215,8 @@ exports.createPrimePaymentOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("❌ Prime payment order error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    const status = error.statusCode || 500;
+    return res.status(status).json({ success: false, message: error.message });
   }
 };
 
@@ -281,6 +282,7 @@ exports.verifyPrimePayment = async (req, res) => {
     });
   } catch (error) {
     console.error("❌ Verify Prime payment error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    const status = error.statusCode || 500;
+    return res.status(status).json({ success: false, message: error.message });
   }
 };

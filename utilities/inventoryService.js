@@ -23,7 +23,16 @@ async function reserveInventory(products) {
         { $inc: { stock: -quantity } },
         { new: true }
       );
-      if (!product) throw new Error(`Insufficient stock for product ${productId}`);
+      if (!product) {
+        const existing = await Product.findById(productId).select("name stock").lean();
+        const err = new Error(
+          existing
+            ? `Insufficient stock for "${existing.name}" (only ${Number(existing.stock || 0)} left)`
+            : `Product ${productId} is no longer available`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
       reserved.push({ productId, quantity });
     }
     return reserved;

@@ -3,13 +3,28 @@ const { Product } = require("../models/productModel");
 const { User } = require("../models/userModel");
 const { resHandler } = require("../utilities/resHandler");
 
+function validateCartProductStock(product, targetQuantity) {
+  if (!product || product.isArchived || product.isAvailable === false) {
+    return "This product is currently unavailable";
+  }
+  const availableStock = Number(product.stock ?? 0);
+  if (availableStock <= 0) {
+    return "This product is currently out of stock";
+  }
+  if (targetQuantity > availableStock) {
+    return `Only ${availableStock} item(s) available in stock`;
+  }
+  return null;
+}
+
 exports.addToCart = async (req, res) => {
   try {
     const userId = req.userId;
     const productId = req.params.productId || req.body.productId;
-    const { quantity = 1, color, size } = req.body;
+    const { quantity = 1 } = req.body;
+    const qty = Number(quantity);
 
-    if (!productId || !quantity || quantity < 1) {
+    if (!productId || !Number.isInteger(qty) || qty < 1) {
       return resHandler(res, 400, "Invalid params!");
     }
 
@@ -20,12 +35,12 @@ exports.addToCart = async (req, res) => {
 
     // Find existing cart or create new
     let cart = await Cart.findOne({ userId: userId });
-    
+
     if (!cart) {
       cart = await Cart.create({
         userId: userId,
         products: [],
-        cartValue: 0
+        cartValue: 0,
       });
     }
 
@@ -34,14 +49,18 @@ exports.addToCart = async (req, res) => {
       (item) => item.productId.toString() === productId
     );
 
+    const nextQuantity = (existingIndex !== -1 ? cart.products[existingIndex].quantity : 0) + qty;
+    const stockError = validateCartProductStock(product, nextQuantity);
+    if (stockError) {
+      return resHandler(res, 400, stockError);
+    }
+
     if (existingIndex !== -1) {
-      // Update quantity
-      cart.products[existingIndex].quantity += quantity;
+      cart.products[existingIndex].quantity = nextQuantity;
     } else {
-      // Add new product
       cart.products.push({
         productId: productId,
-        quantity: quantity
+        quantity: qty,
       });
     }
 
@@ -50,65 +69,58 @@ exports.addToCart = async (req, res) => {
     const cartProducts = await Product.find({ _id: { $in: productIds } }).select("price discount").lean();
     const prices = new Map(cartProducts.map((item) => [String(item._id), item.price * (1 - (item.discount || 0) / 100)]));
     cart.cartValue = Math.round(cart.products.reduce((total, item) => total + (prices.get(String(item.productId)) || 0) * item.quantity, 0) * 100) / 100;
-    if (isNaN(cart.cartValue)) cart.cartValue = 0;
-    
+    if (Number.isNaN(cart.cartValue)) cart.cartValue = 0;
+
     await cart.save();
 
-    const populatedCart = await Cart.findById(cart._id).populate('products.productId');
+    const populatedCart = await Cart.findById(cart._id).populate("products.productId");
     return resHandler(res, 200, "Product added!", populatedCart);
-    
   } catch (error) {
     console.error("Add to cart ERROR:", error);
     return resHandler(res, 500, "Server Error: " + error.message);
   }
 };
 
-
 exports.removeFromCart = async (req, res) => {
   try {
     const userId = req.userId;
     const { productId } = req.params;
-    
-    
+
     if (!userId) {
       return resHandler(res, 401, "User not authenticated!");
     }
-    
+
     if (!productId) {
       return resHandler(res, 400, "Product ID required!");
     }
-    
+
     // Find cart by userId
-    let cart = await Cart.findOne({ userId: userId });
-    
+    const cart = await Cart.findOne({ userId: userId });
+
     if (!cart) {
       return resHandler(res, 404, "Cart not found!");
     }
-    
-    
+
     // Find and remove product
     const initialLength = cart.products.length;
     cart.products = cart.products.filter(
       (item) => item.productId.toString() !== productId
     );
-    
+
     const removed = initialLength !== cart.products.length;
-    
+
     if (!removed) {
       return resHandler(res, 404, "Product not found in cart!");
     }
-    
-    
+
     // Recalculate cart value
     const cartProducts = await Product.find({ _id: { $in: cart.products.map((item) => item.productId) } }).select("price discount").lean();
     const prices = new Map(cartProducts.map((item) => [String(item._id), item.price * (1 - (item.discount || 0) / 100)]));
     cart.cartValue = Math.round(cart.products.reduce((total, item) => total + (prices.get(String(item.productId)) || 0) * item.quantity, 0) * 100) / 100;
     await cart.save();
-    
-    
-    const populatedCart = await Cart.findById(cart._id).populate('products.productId');
+
+    const populatedCart = await Cart.findById(cart._id).populate("products.productId");
     return resHandler(res, 200, "Product removed successfully!", populatedCart);
-    
   } catch (error) {
     console.error("Remove from cart error:", error);
     return resHandler(res, 500, "Server Error: " + error.message);
@@ -119,47 +131,51 @@ exports.updateQuantity = async (req, res) => {
   try {
     const userId = req.userId;
     const { productId } = req.params;
-    const { quantity } = req.body;
-    
-    
+    const qty = Number(req.body.quantity);
+
     if (!userId) {
       return resHandler(res, 401, "User not authenticated!");
     }
-    if (!productId || quantity < 1) {
+    if (!productId || !Number.isInteger(qty) || qty < 1) {
       return resHandler(res, 400, "Invalid params!");
     }
     const cart = await Cart.findOne({ userId: userId });
-    
+
     if (!cart) {
       return resHandler(res, 404, "Cart not found!");
     }
-    
+
     const productIndex = cart.products.findIndex(
       (item) => item.productId.toString() === productId
     );
-    
+
     if (productIndex === -1) {
       return resHandler(res, 404, "Product not found in cart!");
     }
-    
+
+    const product = await Product.findById(productId);
+    const stockError = validateCartProductStock(product, qty);
+    if (stockError) {
+      return resHandler(res, 400, stockError);
+    }
+
     // Update quantity
-    cart.products[productIndex].quantity = quantity;
-    
+    cart.products[productIndex].quantity = qty;
+
     // Recalculate cart value
     const cartProducts = await Product.find({ _id: { $in: cart.products.map((item) => item.productId) } }).select("price discount").lean();
     const prices = new Map(cartProducts.map((item) => [String(item._id), item.price * (1 - (item.discount || 0) / 100)]));
     cart.cartValue = Math.round(cart.products.reduce((total, item) => total + (prices.get(String(item.productId)) || 0) * item.quantity, 0) * 100) / 100;
     await cart.save();
-    
-    
-    const populatedCart = await Cart.findById(cart._id).populate('products.productId');
+
+    const populatedCart = await Cart.findById(cart._id).populate("products.productId");
     return resHandler(res, 200, "Quantity updated!", populatedCart);
-    
   } catch (error) {
     console.error("Update quantity error:", error);
     return resHandler(res, 500, "Server Error: " + error.message);
   }
 };
+
 exports.getCart = async (req, res) => {
   try {
     const userId = req.userId;
@@ -170,19 +186,37 @@ exports.getCart = async (req, res) => {
 
     // ✅ Directly find cart by userId
     const cart = await Cart.findOne({ userId: userId }).populate("products.productId");
-    
+
+    if (cart && Array.isArray(cart.products)) {
+      const validItems = cart.products.filter((item) => Boolean(item.productId));
+      if (validItems.length !== cart.products.length) {
+        cart.products = validItems.map((item) => ({
+          productId: item.productId._id,
+          quantity: item.quantity,
+        }));
+        cart.cartValue = Math.round(
+          validItems.reduce((total, item) => {
+            const p = item.productId;
+            const unit = Number(p.price || 0) * (1 - Number(p.discount || 0) / 100);
+            return total + unit * item.quantity;
+          }, 0) * 100
+        ) / 100;
+        await cart.save();
+        await cart.populate("products.productId");
+      }
+    }
 
     if (cart && cart.products && cart.products.length > 0) {
       return resHandler(res, 200, "Cart found", cart);
     } else {
       return resHandler(res, 200, "Cart is empty", { products: [] });
     }
-    
   } catch (error) {
     console.error("Get cart error:", error);
     return resHandler(res, 500, "Server error: " + error.message);
   }
 };
+
 exports.getGuestCart = async (req, res) => {
   try {
     const { cartId } = req.params;
@@ -191,7 +225,7 @@ exports.getGuestCart = async (req, res) => {
       return resHandler(res, 400, "Cart ID required!");
     }
 
-    let cart = await Cart.findById(cartId).populate('products.productId');
+    const cart = await Cart.findById(cartId).populate("products.productId");
 
     if (cart) {
       return resHandler(res, 200, "Guest Cart Found", cart);
