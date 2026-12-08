@@ -8,9 +8,6 @@ import {
   ArrowRight, 
   Sparkles, 
   Zap, 
-  Truck, 
-  ShieldCheck, 
-  Percent,
   PackageOpen
 } from "lucide-react";
 import { resolveProductImage } from "@/lib/imageHelper";
@@ -60,11 +57,48 @@ interface HeroSlide {
 }
 
 interface AmazonHeroCarouselProps {
-  initialProducts?: any[];
+  initialProducts?: DbProduct[];
 }
+
+// Hero Background Carousel Slides
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    id: 1,
+    tag: "🏏 100% Genuine Handcrafted Willow",
+    title: "Authentic Kashmir",
+    highlight: "Willow Cricket Bats",
+    subtitle: "Direct from Sangam & Anantnag workshops. Monster punch, thick edges & feather-light balance.",
+    image: "/hero-banner-1.webp",
+    link: "/products?search=cricket",
+    bgClass: "bg-zinc-950",
+  },
+  {
+    id: 2,
+    tag: "⚽ FIFA Grade Match Collection",
+    title: "Pro Footballs, Studs",
+    highlight: "& Match Day Kits",
+    subtitle: "Thermal bonded match balls, hard-ground turf cleats, pro goalkeeper gloves & team jerseys.",
+    image: "/hero-banner-2.webp",
+    link: "/products?search=football",
+    bgClass: "bg-slate-950",
+  },
+  {
+    id: 3,
+    tag: "🏸 Speed, Power & Precision",
+    title: "Carbon Graphite",
+    highlight: "Badminton Series",
+    subtitle: "High-tension 30LBS attack rackets, genuine Yonex shuttles & non-marking court shoes.",
+    image: "/hero-banner-3.webp",
+    link: "/products?search=badminton",
+    bgClass: "bg-zinc-950",
+  },
+];
 
 export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarouselProps = {}) {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [dbProducts, setDbProducts] = useState<DbProduct[]>(initialProducts || []);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -80,7 +114,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
   // Fetch real products from database
   useEffect(() => {
     let isMounted = true;
-    cachedJson<any>(`${API_URL}/product/getAll`)
+    cachedJson<{ success?: boolean; data?: DbProduct[] }>(`${API_URL}/product/getAll`)
       .then((data) => {
         if (isMounted && data?.success && Array.isArray(data.data)) {
           setDbProducts(data.data);
@@ -95,47 +129,38 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     };
   }, [API_URL]);
 
-  // Desktop Background Carousel Slides
-  const heroSlides: HeroSlide[] = [
-    {
-      id: 1,
-      tag: "🏏 100% Genuine Handcrafted Willow",
-      title: "Authentic Kashmir",
-      highlight: "Willow Cricket Bats",
-      subtitle: "Direct from Sangam & Anantnag workshops. Monster punch, thick edges & feather-light balance.",
-      image: "/hero-banner-1.webp",
-      link: "/products?search=cricket",
-      bgClass: "from-[#4a0e17] via-[#2d050a] to-[#120205]",
-    },
-    {
-      id: 2,
-      tag: "⚽ FIFA Grade Match Collection",
-      title: "Pro Footballs, Studs",
-      highlight: "& Match Day Kits",
-      subtitle: "Thermal bonded match balls, hard-ground turf cleats, pro goalkeeper gloves & team jerseys.",
-      image: "/hero-banner-2.webp",
-      link: "/products?search=football",
-      bgClass: "from-[#0c2340] via-[#081728] to-[#040d17]",
-    },
-    {
-      id: 3,
-      tag: "🏋️ Strength & Conditioning Series",
-      title: "Home Gym Dumbbells",
-      highlight: "& Power Benches",
-      subtitle: "Rubber hex dumbbells, multi-angle workout benches & heavy resistance bands.",
-      image: "/hero-banner-3.webp",
-      link: "/products?search=gym",
-      bgClass: "from-[#3e2723] via-[#271410] to-[#140a08]",
-    },
-  ];
-
-  // Auto-play desktop slides every 5 seconds
+  // Auto-play slides every 5 seconds unless paused
   useEffect(() => {
+    if (isPaused) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
+      setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, [heroSlides.length]);
+  }, [isPaused]);
+
+  const prevSlide = () => {
+    setCurrentSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  };
+
+  const nextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStart === null || touchEnd === null) return;
+    const distance = touchStart - touchEnd;
+    if (distance > 40) nextSlide();
+    if (distance < -40) prevSlide();
+  };
 
   // Helper to find real products by keywords from name/category/subcategory
   const getProductsForKeywords = (keywords: string[], count = 4) => {
@@ -234,9 +259,143 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
   return (
     <div className="w-full relative">
       {/* ═══════════════════════════════════════════════════════════════════════
-          MOBILE VIEW (< 768px): Amazon 2x2 Multi-Product Banner Swipe Cards
+          FULL-WIDTH HERO BACKGROUND CAROUSEL (Responsive: Mobile & Desktop)
       ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="md:hidden py-3 bg-transparent">
+      <section
+        aria-label="Featured Sports Collections"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="relative h-[300px] sm:h-[360px] md:h-[490px] lg:h-[560px] w-full overflow-hidden bg-zinc-950 select-none"
+      >
+        {HERO_SLIDES.map((slide, idx) => {
+          const isActive = idx === currentSlide;
+          return (
+            <div
+              key={slide.id}
+              className={`absolute inset-0 transition-opacity duration-1000 ${
+                isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+              }`}
+            >
+              <div className={`w-full h-full ${slide.bgClass} flex items-center pb-10 md:items-start md:pt-12 md:pb-0 relative overflow-hidden`}>
+                {/* Crisp Full-Bleed Background Photography */}
+                <img
+                  src={slide.image}
+                  alt={slide.title}
+                  width={1600}
+                  height={560}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  fetchPriority={idx === 0 ? "high" : "low"}
+                  decoding="async"
+                  className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-[6000ms] ease-out ${
+                    isActive ? "scale-105" : "scale-100"
+                  }`}
+                />
+
+                {/* Readability Gradient Scrims (Left text contrast + subtle top/bottom framing) */}
+                <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/15 md:via-black/45 md:to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/30 pointer-events-none" />
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse at top left, rgba(249, 115, 22, 0.16), transparent 55%)",
+                  }}
+                />
+
+                {/* Hero Copy & CTAs */}
+                <div className="container max-w-[1500px] mx-auto px-5 sm:px-8 md:px-16 lg:px-20 relative z-10 flex items-start justify-between">
+                  <div className="max-w-xl md:max-w-2xl space-y-2.5 md:space-y-3.5 animate-fade-in-up">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 md:px-3 md:py-1 rounded-full text-[10px] md:text-xs font-black uppercase bg-orange-500/25 border border-orange-400/50 text-orange-200 backdrop-blur-md tracking-wider shadow-xs">
+                      <Sparkles size={12} className="text-orange-300 shrink-0" />
+                      {slide.tag}
+                    </span>
+
+                    <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.15] drop-shadow-md">
+                      {slide.title}{" "}
+                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-red-400">
+                        {slide.highlight}
+                      </span>
+                    </h1>
+
+                    <p className="text-xs sm:text-sm lg:text-base text-zinc-100/90 leading-relaxed max-w-md md:max-w-xl line-clamp-2 md:line-clamp-none drop-shadow">
+                      {slide.subtitle}
+                    </p>
+
+                    <div className="pt-1 md:pt-2 flex items-center gap-2.5 md:gap-3">
+                      <Link
+                        href={slide.link}
+                        className="inline-flex items-center gap-1.5 md:gap-2 px-4 py-2 md:px-6 md:py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-extrabold text-xs md:text-sm transition shadow-xl hover:shadow-orange-500/30 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                      >
+                        <span>Shop Collection</span>
+                        <ArrowRight size={15} />
+                      </Link>
+                      <Link
+                        href="/sale"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 md:px-4 md:py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs md:text-sm border border-white/25 backdrop-blur-md transition cursor-pointer"
+                      >
+                        <Zap size={14} className="text-orange-300" />
+                        <span>Flash Deals</span>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Bottom Fade Mask blending seamlessly into --color-bg-primary (Light & Dark) */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-24 md:h-48 pointer-events-none z-10"
+          style={{
+            background:
+              "linear-gradient(to top, var(--color-bg-primary) 0%, color-mix(in srgb, var(--color-bg-primary) 72%, transparent) 45%, transparent 100%)",
+          }}
+        />
+
+        {/* Desktop Carousel Left/Right Controls */}
+        <button
+          type="button"
+          onClick={prevSlide}
+          className="hidden md:flex absolute left-3 top-1/3 -translate-y-1/2 z-20 w-10 h-14 rounded-lg bg-black/40 hover:bg-black/70 text-white items-center justify-center transition backdrop-blur-xs border border-white/20 shadow-md cursor-pointer group"
+          aria-label="Previous slide"
+        >
+          <ChevronLeft size={24} className="group-hover:-translate-x-0.5 transition-transform" />
+        </button>
+        <button
+          type="button"
+          onClick={nextSlide}
+          className="hidden md:flex absolute right-3 top-1/3 -translate-y-1/2 z-20 w-10 h-14 rounded-lg bg-black/40 hover:bg-black/70 text-white items-center justify-center transition backdrop-blur-xs border border-white/20 shadow-md cursor-pointer group"
+          aria-label="Next slide"
+        >
+          <ChevronRight size={24} className="group-hover:translate-x-0.5 transition-transform" />
+        </button>
+
+        {/* Slide Pagination Indicators */}
+        <div className="absolute bottom-12 sm:bottom-14 md:bottom-48 lg:bottom-56 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+          {HERO_SLIDES.map((slide, idx) => (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => setCurrentSlide(idx)}
+              aria-label={`Go to slide ${idx + 1}`}
+              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                idx === currentSlide
+                  ? "w-7 bg-orange-500 shadow-sm shadow-orange-500/50"
+                  : "w-2 bg-white/55 hover:bg-white/85"
+              }`}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          MOBILE VIEW (< 768px): Overlapping 2x2 Multi-Product Swipe Cards
+      ═══════════════════════════════════════════════════════════════════════ */}
+      <div className="md:hidden -mt-10 relative z-20 pb-2 bg-transparent">
         <div
           ref={scrollRef}
           className="flex items-stretch gap-3 px-3 overflow-x-auto scrollbar-none snap-x snap-mandatory"
@@ -336,94 +495,9 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          DESKTOP VIEW (>= 768px): Full Wide Hero Carousel + 4 Floating Amazon Cards
+          DESKTOP VIEW (>= 768px): 4 Floating Amazon Cards Overlapping Hero Bottom
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="hidden md:block relative w-full bg-transparent">
-        {/* Full-width Wide Background Carousel Banner */}
-        <div className="relative h-[480px] lg:h-[560px] w-full overflow-hidden">
-          {heroSlides.map((slide, idx) => (
-            <div
-              key={slide.id}
-              className={`absolute inset-0 transition-opacity duration-1000 ${
-                idx === currentSlide ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
-              }`}
-            >
-              <div className={`w-full h-full bg-gradient-to-r ${slide.bgClass} flex items-start pt-12 relative overflow-hidden`}>
-                {/* Background Image with Dark Gradient Mask */}
-                <img
-                  src={slide.image}
-                  alt={slide.title}
-                  width={1600}
-                  height={560}
-                  loading={idx === 0 ? "eager" : "lazy"}
-                  fetchPriority={idx === 0 ? "high" : "low"}
-                  decoding="async"
-                  className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-45 scale-105 transition-transform duration-[7000ms]"
-                />
-
-                <div className="container max-w-[1500px] mx-auto px-8 relative z-10 flex items-start justify-between">
-                  <div className="max-w-2xl space-y-3.5 animate-fade-in-up">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase bg-orange-500/20 border border-orange-400/40 text-orange-200 backdrop-blur-md tracking-wider shadow-xs">
-                      <Sparkles size={13} className="text-orange-300" />
-                      {slide.tag}
-                    </span>
-
-                    <h1 className="font-display text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight drop-shadow-md">
-                      {slide.title}{" "}
-                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-red-400">
-                        {slide.highlight}
-                      </span>
-                    </h1>
-
-                    <p className="text-sm lg:text-base text-zinc-200 leading-relaxed max-w-xl drop-shadow">
-                      {slide.subtitle}
-                    </p>
-
-                    <div className="pt-2 flex items-center gap-3">
-                      <Link
-                        href={slide.link}
-                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-extrabold text-sm transition shadow-xl hover:shadow-orange-500/30 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                      >
-                        <span>Shop Collection</span>
-                        <ArrowRight size={16} />
-                      </Link>
-                      <Link
-                        href="/sale"
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 backdrop-blur-md transition cursor-pointer"
-                      >
-                        <Zap size={15} className="text-orange-300" />
-                        <span>Flash Deals</span>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Fade Mask into Page Content */}
-                <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[var(--color-bg-primary)] dark:from-zinc-950 via-[var(--color-bg-primary)]/70 dark:via-zinc-950/70 to-transparent pointer-events-none" />
-              </div>
-            </div>
-          ))}
-
-          {/* Carousel Slide Left/Right Controls */}
-          <button
-            onClick={() => setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)}
-            className="absolute left-4 top-1/3 -translate-y-1/2 z-20 w-11 h-16 rounded-r-md bg-white/30 hover:bg-white/80 dark:bg-black/30 dark:hover:bg-black/70 text-gray-900 dark:text-white flex items-center justify-center transition backdrop-blur-xs border border-white/20 shadow-md cursor-pointer group"
-            aria-label="Previous slide"
-          >
-            <ChevronLeft size={26} className="group-hover:-translate-x-0.5 transition-transform" />
-          </button>
-          <button
-            onClick={() => setCurrentSlide((prev) => (prev + 1) % heroSlides.length)}
-            className="absolute right-4 top-1/3 -translate-y-1/2 z-20 w-11 h-16 rounded-l-md bg-white/30 hover:bg-white/80 dark:bg-black/30 dark:hover:bg-black/70 text-gray-900 dark:text-white flex items-center justify-center transition backdrop-blur-xs border border-white/20 shadow-md cursor-pointer group"
-            aria-label="Next slide"
-          >
-            <ChevronRight size={26} className="group-hover:translate-x-0.5 transition-transform" />
-          </button>
-        </div>
-
-        {/* ═══════════════════════════════════════════════════════════════════
-            4 FLOATING AMAZON CARDS (Overlapping the Hero Banner Bottom)
-        ═══════════════════════════════════════════════════════════════════ */}
         <div className="max-w-[1500px] mx-auto px-6 -mt-44 lg:-mt-52 relative z-20 mb-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {bannerCards.map((card) => (

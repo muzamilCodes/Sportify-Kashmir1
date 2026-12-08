@@ -15,7 +15,9 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 
 const nextConfig = {
   reactStrictMode: false,
-  turbopack: {},
+  turbopack: {
+    root: __dirname,
+  },
   compress: true,
   // Fast refresh and compilation optimizations
   experimental: {
