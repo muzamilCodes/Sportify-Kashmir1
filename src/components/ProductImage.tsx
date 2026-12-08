@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { resolveProductImage } from "@/lib/imageHelper";
 
 const FALLBACK_IMAGE = "/placeholder.svg";
@@ -44,17 +44,30 @@ function ProductImageComponent({
   const initialSource = useMemo(() => resolveProductImage(target), [target]);
   const [imgSrc, setImgSrc] = useState<string>(initialSource);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [isVisible, setIsVisible] = useState(priority);
+  const [isVisible, setIsVisible] = useState(priority || loading === "eager");
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    const resolved = resolveProductImage(target);
-    setImgSrc(resolved || FALLBACK_IMAGE);
+    const resolved = resolveProductImage(target) || FALLBACK_IMAGE;
+    setImgSrc((prev) => {
+      if (prev !== resolved) {
+        setIsLoaded(false);
+      }
+      return resolved;
+    });
   }, [target]);
+
+  // If the browser already cached this image synchronously before onLoad fired, reveal it immediately
+  useEffect(() => {
+    if (isVisible && imgSrc && imgRef.current?.complete) {
+      setIsLoaded(true);
+    }
+  }, [isVisible, imgSrc]);
 
   // IntersectionObserver: Only mount/fetch image when scrolled within 250px of viewport
   useEffect(() => {
-    if (priority) {
+    if (priority || loading === "eager") {
       setIsVisible(true);
       return;
     }
@@ -84,7 +97,7 @@ function ProductImageComponent({
     }
 
     return () => observer.disconnect();
-  }, [priority]);
+  }, [priority, loading]);
 
   const safeAlt = alt || "Sportify Kashmir product gear";
   const displaySrc = imgSrc || FALLBACK_IMAGE;
@@ -105,6 +118,7 @@ function ProductImageComponent({
       {isVisible && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={imgRef}
           src={displaySrc}
           alt={safeAlt}
           width={width}

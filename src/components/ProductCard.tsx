@@ -63,7 +63,7 @@ function ProductCardComponent({
 
   const discountPercent = product.discount ?? 0;
   const isDiscounted = hasDiscount !== undefined ? hasDiscount : discountPercent > 0;
-  
+
   const resolvedDiscountPrice = discountedPrice ?? (
     isDiscounted ? product.price - (product.price * discountPercent) / 100 : product.price
   );

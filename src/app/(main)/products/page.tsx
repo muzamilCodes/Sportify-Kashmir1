@@ -50,6 +50,8 @@ function ProductsContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [priceRange, setPriceRange] = useState({ min: 0, max: 50000 });
   const [showFilters, setShowFilters] = useState(false);
@@ -64,7 +66,7 @@ function ProductsContent() {
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   const getImageUrl = useCallback((url: string) => {
     return resolveProductImage(url);
@@ -100,7 +102,10 @@ function ProductsContent() {
             const availableProducts = rawList.filter(
               (product: any) => product.isAvailable !== false && !product.isArchived
             );
+            setLoadError(null);
             setProducts(availableProducts);
+          } else {
+            setLoadError("Unable to connect to the store server. Please check your connection or make sure the backend is running.");
           }
           if (catRes?.success && catRes.data) {
             setCategories(Array.isArray(catRes.data) ? catRes.data : catRes.data?.items || []);
@@ -111,6 +116,9 @@ function ProductsContent() {
         }
       } catch (error) {
         console.error("Error loading products data:", error);
+        if (isMounted) {
+          setLoadError("Unable to connect to the store server. Please check your connection or make sure the backend is running.");
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -130,7 +138,7 @@ function ProductsContent() {
     return () => {
       isMounted = false;
     };
-  }, [API_URL]);
+  }, [API_URL, retryCount]);
 
   useEffect(() => {
     const currentSearch = searchParams.get("search") || searchParams.get("q") || "";
@@ -656,14 +664,27 @@ function ProductsContent() {
             <div className="w-14 h-14 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-3">
               <Search className="w-7 h-7 text-gray-500" />
             </div>
-            <h2 className="text-base font-bold text-gray-900 dark:text-white mb-1">No products match your filters</h2>
-            <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">Try clearing filters or searching for something else</p>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white mb-1">
+              {loadError && products.length === 0 ? "Unable to load products" : "No products match your filters"}
+            </h2>
+            <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
+              {loadError && products.length === 0
+                ? loadError
+                : "Try clearing filters or searching for something else"}
+            </p>
             <button
               type="button"
-              onClick={clearFilters}
+              onClick={
+                loadError && products.length === 0
+                  ? () => {
+                      setLoadError(null);
+                      setRetryCount((c) => c + 1);
+                    }
+                  : clearFilters
+              }
               className="bg-orange-500 text-white px-5 py-2 text-xs font-bold rounded-xl hover:bg-orange-600 transition cursor-pointer"
             >
-              Reset All Filters
+              {loadError && products.length === 0 ? "Retry Loading Products" : "Reset All Filters"}
             </button>
           </div>
         ) : viewMode === "grid" ? (

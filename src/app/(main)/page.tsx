@@ -50,6 +50,7 @@ export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [saleProducts, setSaleProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [visibleProducts, setVisibleProducts] = useState(10);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [storeBanner, setStoreBanner] = useState<string | null>(null);
@@ -102,6 +103,7 @@ export default function HomePage() {
   const fetchProducts = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const result = await cachedJson<any>(`${API_URL}/product/getAll`);
 
       if (result?.success && result.data) {
@@ -125,9 +127,12 @@ export default function HomePage() {
         // Sale products (products with discount or onSale flag)
         const sale = availableProducts.filter((p: any) => p.onSale === true || (p.discount && p.discount > 0)).slice(0, 5);
         setSaleProducts(sale.length > 0 ? sale : availableProducts.slice(0, 5));
+      } else {
+        setLoadError("Unable to connect to the store server to load products.");
       }
     } catch (error) {
       console.error("Error fetching products:", error);
+      setLoadError("Unable to connect to the store server to load products.");
     } finally {
       setLoading(false);
     }
@@ -282,10 +287,19 @@ export default function HomePage() {
               })}
             </div>
           ) : (
-            <div className="text-center py-12 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800">
-              <p className="text-zinc-500 dark:text-zinc-400 text-sm">
-                No featured products available at the moment.
+            <div className="text-center py-12 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-4">
+              <p className="text-zinc-600 dark:text-zinc-300 text-sm font-medium">
+                {loadError || "No featured products available at the moment."}
               </p>
+              {loadError && (
+                <button
+                  type="button"
+                  onClick={fetchProducts}
+                  className="mt-3 inline-flex items-center px-4 py-2 text-xs font-bold rounded-xl bg-orange-500 text-white hover:bg-orange-600 transition cursor-pointer"
+                >
+                  Retry Loading Products
+                </button>
+              )}
             </div>
           )}
         </section>

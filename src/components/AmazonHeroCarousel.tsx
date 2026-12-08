@@ -167,6 +167,15 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
   };
 
   // Helper to find real products by keywords from name/category/subcategory
+  const toCardProduct = (p: DbProduct) => ({
+    id: p._id,
+    name: p.name,
+    image: resolveProductImage(p),
+    price: p.price,
+    discount: p.discount ? `${p.discount}% off` : undefined,
+    link: `/product/${p._id}`,
+  });
+
   const getProductsForKeywords = (keywords: string[], count = 4) => {
     const matched = dbProducts.filter((p) => {
       const pCat = (typeof p.category === "object" ? p.category?.name : p.category) || "";
@@ -176,75 +185,85 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
       return keywords.some((k) => combined.includes(k.toLowerCase()));
     });
 
-    return matched.slice(0, count).map((p) => ({
-      id: p._id,
-      name: p.name,
-      image: resolveProductImage(p),
-      price: p.price,
-      discount: p.discount ? `${p.discount}% off` : undefined,
-      link: `/product/${p._id}`,
-    }));
+    return matched.slice(0, count).map(toCardProduct);
   };
 
   // Build Real Banner Cards exclusively from Database Products
-  const cricketProds = getProductsForKeywords(["cricket", "bat", "wicket", "leather ball", "pad", "willow"], 4);
-  const gymProds = getProductsForKeywords(["gym", "fitness", "dumbbell", "bench", "band", "yoga", "workout"], 4);
-  const footballProds = getProductsForKeywords(["football", "stud", "cleat", "soccer", "glove", "jersey", "shin"], 4);
+  const rawCricketProds = getProductsForKeywords(["cricket", "bat", "wicket", "leather ball", "pad", "willow"], 4);
+  const rawGymProds = getProductsForKeywords(["gym", "fitness", "dumbbell", "bench", "band", "yoga", "workout"], 4);
+  const rawFootballProds = getProductsForKeywords(["football", "stud", "cleat", "soccer", "glove", "jersey", "shin"], 4);
 
-  const usedIds = new Set([
-    ...cricketProds.map((p) => p.id),
-    ...gymProds.map((p) => p.id),
-    ...footballProds.map((p) => p.id),
+  const primaryUsedIds = new Set([
+    ...rawCricketProds.map((p) => p.id),
+    ...rawGymProds.map((p) => p.id),
+    ...rawFootballProds.map((p) => p.id),
   ]);
 
-  const trendingProds = dbProducts
-    .filter((p) => !usedIds.has(p._id))
+  const fillFromCatalog = (preferred: typeof rawCricketProds, excludeIds: Set<string>, count = 4) => {
+    if (preferred.length > 0 || dbProducts.length === 0) {
+      return { items: preferred, isFallback: false };
+    }
+    const unused = dbProducts.filter((p) => !excludeIds.has(p._id));
+    const pool = unused.length >= count ? unused : [...unused, ...dbProducts.filter((p) => excludeIds.has(p._id))];
+    const picked = pool.slice(0, count).map(toCardProduct);
+    for (const item of picked) {
+      excludeIds.add(item.id);
+    }
+    return { items: picked, isFallback: true };
+  };
+
+  const cricketSlot = fillFromCatalog(rawCricketProds, primaryUsedIds, 4);
+  const gymSlot = fillFromCatalog(rawGymProds, primaryUsedIds, 4);
+  const footballSlot = fillFromCatalog(rawFootballProds, primaryUsedIds, 4);
+
+  const remainingProds = dbProducts
+    .filter((p) => !primaryUsedIds.has(p._id))
     .slice(0, 4)
-    .map((p) => ({
-      id: p._id,
-      name: p.name,
-      image: resolveProductImage(p),
-      price: p.price,
-      discount: p.discount ? `${p.discount}% off` : undefined,
-      link: `/product/${p._id}`,
-    }));
+    .map(toCardProduct);
+  const trendingProds =
+    remainingProds.length > 0
+      ? remainingProds
+      : [...dbProducts]
+          .sort((a, b) => (b.discount || 0) - (a.discount || 0))
+          .slice(0, 4)
+          .map(toCardProduct);
 
   const bannerCards: BannerCategoryCard[] = [
     {
       id: "cricket",
       categoryName: "Cricket",
       badge: "Handcrafted in Sangam",
-      title: "Kashmir Willow Cricket Gear",
-      subtitle: "Sangam & Anantnag Master Craft",
+      title: cricketSlot.isFallback ? "Featured Sports Gear" : "Kashmir Willow Cricket Gear",
+      subtitle: cricketSlot.isFallback ? "Top Picks Across Sportify Kashmir" : "Sangam & Anantnag Master Craft",
       brands: "SG | SS | DSC | Kookaburra",
       bgGradient: "from-[#8B0000] via-[#5A000A] to-[#360006]",
-      link: "/products?search=cricket",
-      linkText: "See all cricket willow & gear",
-      products: cricketProds,
+      link: cricketSlot.isFallback ? "/products" : "/products?search=cricket",
+      linkText: cricketSlot.isFallback ? "Browse all sports gear" : "See all cricket willow & gear",
+      products: cricketSlot.items,
     },
     {
       id: "gym-fitness",
       categoryName: "Gym & Fitness",
-      badge: "Save up to 40%",
-      title: "Gym Dumbbells, Benches & Bands",
-      subtitle: "Rubber Hex Dumbbells & Benches",
+      badge: gymSlot.isFallback ? "Top Value Gear" : "Save up to 40%",
+      title: gymSlot.isFallback ? "Top Rated Store Picks" : "Gym Dumbbells, Benches & Bands",
+      subtitle: gymSlot.isFallback ? "Handpicked Quality Gear Ready to Ship" : "Rubber Hex Dumbbells & Benches",
       brands: "Kore | Cockatoo | Sportify",
       bgGradient: "from-[#78350F] via-[#92400E] to-[#451A03]",
-      link: "/products?search=gym",
-      linkText: "Explore home fitness gear",
-      products: gymProds,
+      link: gymSlot.isFallback ? "/products" : "/products?search=gym",
+      linkText: gymSlot.isFallback ? "Shop all available products" : "Explore home fitness gear",
+      products: gymSlot.items,
     },
     {
       id: "football",
       categoryName: "Football",
-      badge: "Match Day Ready",
-      title: "Football, Studs & Kits",
-      subtitle: "FIFA Spec Balls, Studs & Kits",
+      badge: footballSlot.isFallback ? "Kashmir Choice" : "Match Day Ready",
+      title: footballSlot.isFallback ? "Match-Grade Gear & Apparel" : "Football, Studs & Kits",
+      subtitle: footballSlot.isFallback ? "Genuine Tournament Quality Stock" : "FIFA Spec Balls, Studs & Kits",
       brands: "Nike | Puma | Nivia",
       bgGradient: "from-[#1E3A8A] via-[#1E40AF] to-[#0F172A]",
-      link: "/products?search=football",
-      linkText: "View pro football gear",
-      products: footballProds,
+      link: footballSlot.isFallback ? "/products" : "/products?search=football",
+      linkText: footballSlot.isFallback ? "View all store deals" : "View pro football gear",
+      products: footballSlot.items,
     },
     {
       id: "prime-deals",

@@ -30,6 +30,9 @@ import {
   X,
   Edit,
   Gift,
+  Landmark,
+  QrCode,
+  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -101,6 +104,43 @@ export default function CheckoutPage() {
     discountType: string;
   } | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+
+  // Temporary Saved Payment & Account Details checkout mode (auto-disables when Razorpay keys are active)
+  const [tempSavedCheckoutEnabled, setTempSavedCheckoutEnabled] = useState(false);
+  const [loadingSavedMethods, setLoadingSavedMethods] = useState(false);
+  const [savedCards, setSavedCards] = useState<
+    Array<{ _id: string; cardHolder: string; cardNumber: string; expiryDate: string; cardType?: string; bankName?: string }>
+  >([]);
+  const [savedUpi, setSavedUpi] = useState<
+    Array<{ _id: string; vpa: string; name?: string; provider?: string }>
+  >([]);
+  const [savedBankAccounts, setSavedBankAccounts] = useState<
+    Array<{ _id: string; accountHolder: string; accountNumber: string; ifscCode: string; bankName: string }>
+  >([]);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [selectedSavedType, setSelectedSavedType] = useState<"card" | "upi" | "bank" | "wallet">("card");
+  const [selectedSavedId, setSelectedSavedId] = useState<string>("");
+  const [showQuickAddForm, setShowQuickAddForm] = useState<"card" | "upi" | "bank" | null>(null);
+  const [quickSavingMethod, setQuickSavingMethod] = useState(false);
+  const [quickCardForm, setQuickCardForm] = useState({
+    cardHolder: "",
+    cardNumber: "",
+    expiryDate: "",
+    cardType: "Debit Card",
+    bankName: "Jammu & Kashmir Bank",
+  });
+  const [quickUpiForm, setQuickUpiForm] = useState({
+    vpa: "",
+    name: "Primary UPI",
+    provider: "Google Pay",
+  });
+  const [quickBankForm, setQuickBankForm] = useState({
+    accountHolder: "",
+    bankName: "Jammu & Kashmir Bank",
+    accountNumber: "",
+    ifscCode: "",
+    branchName: "Kashmir Branch",
+  });
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -268,10 +308,61 @@ export default function CheckoutPage() {
     }
   };
 
+  const fetchPaymentConfigAndSavedMethods = async () => {
+    try {
+      const cfgRes = await fetch(`${API_URL}/api/payment/config`, { cache: "no-store" });
+      if (!cfgRes.ok) return;
+      const cfgJson = await cfgRes.json();
+      const useTempMode = Boolean(cfgJson?.data?.tempSavedCheckoutEnabled);
+      setTempSavedCheckoutEnabled(useTempMode);
+
+      if (!useTempMode) return;
+
+      const token = localStorage.getItem("token");
+      if (!token) return;
+
+      setLoadingSavedMethods(true);
+      const res = await fetch(`${API_URL}/user/payment-methods`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (json?.success && json.data) {
+        const cards = json.data.savedCards || [];
+        const upis = json.data.savedUpi || [];
+        const banks = json.data.savedBankAccounts || [];
+        const bal = typeof json.data.walletBalance === "number" ? json.data.walletBalance : 0;
+        setSavedCards(cards);
+        setSavedUpi(upis);
+        setSavedBankAccounts(banks);
+        setWalletBalance(bal);
+
+        if (cards.length > 0) {
+          setSelectedSavedType("card");
+          setSelectedSavedId(cards[0]._id);
+        } else if (upis.length > 0) {
+          setSelectedSavedType("upi");
+          setSelectedSavedId(upis[0]._id);
+        } else if (banks.length > 0) {
+          setSelectedSavedType("bank");
+          setSelectedSavedId(banks[0]._id);
+        } else if (bal > 0) {
+          setSelectedSavedType("wallet");
+          setSelectedSavedId("wallet");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch payment config/methods:", err);
+    } finally {
+      setLoadingSavedMethods(false);
+    }
+  };
+
   // ✅ Add event listener for cart updates
   useEffect(() => {
     fetchCart();
     fetchAddresses();
+    void fetchPaymentConfigAndSavedMethods();
 
     const handleCartUpdate = () => {
       fetchCart();
@@ -879,9 +970,220 @@ const processRazorpayPayment = async () => {
   }
 };
 
+  const handleQuickAddCard = async () => {
+    const cleanNum = quickCardForm.cardNumber.replace(/\s+/g, "");
+    if (!quickCardForm.cardHolder.trim() || cleanNum.length < 12 || !quickCardForm.expiryDate.trim()) {
+      toast.error("Please enter cardholder name, 16-digit card number, and expiry (MM/YY)");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please sign in first");
+      return;
+    }
+    try {
+      setQuickSavingMethod(true);
+      const res = await fetch(`${API_URL}/user/add-card`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(quickCardForm),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        const list = json.data.savedCards || [];
+        setSavedCards(list);
+        const latest = list[list.length - 1];
+        if (latest?._id) {
+          setSelectedSavedType("card");
+          setSelectedSavedId(latest._id);
+        }
+        setShowQuickAddForm(null);
+        setQuickCardForm({
+          cardHolder: "",
+          cardNumber: "",
+          expiryDate: "",
+          cardType: "Debit Card",
+          bankName: "Jammu & Kashmir Bank",
+        });
+        toast.success("ATM / Debit Card saved for checkout!");
+      } else {
+        toast.error(json.message || "Could not save ATM card");
+      }
+    } catch {
+      toast.error("Failed to save ATM card");
+    } finally {
+      setQuickSavingMethod(false);
+    }
+  };
+
+  const handleQuickAddUpi = async () => {
+    if (!quickUpiForm.vpa.trim() || !quickUpiForm.vpa.includes("@")) {
+      toast.error("Please enter a valid UPI ID (e.g. name@oksbi)");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please sign in first");
+      return;
+    }
+    try {
+      setQuickSavingMethod(true);
+      const res = await fetch(`${API_URL}/user/add-upi`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(quickUpiForm),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        const list = json.data.savedUpi || [];
+        setSavedUpi(list);
+        const latest = list[list.length - 1];
+        if (latest?._id) {
+          setSelectedSavedType("upi");
+          setSelectedSavedId(latest._id);
+        }
+        setShowQuickAddForm(null);
+        setQuickUpiForm({ vpa: "", name: "Primary UPI", provider: "Google Pay" });
+        toast.success("UPI ID saved for checkout!");
+      } else {
+        toast.error(json.message || "Could not save UPI ID");
+      }
+    } catch {
+      toast.error("Failed to save UPI ID");
+    } finally {
+      setQuickSavingMethod(false);
+    }
+  };
+
+  const handleQuickAddBank = async () => {
+    if (
+      !quickBankForm.accountHolder.trim() ||
+      !quickBankForm.accountNumber.trim() ||
+      !quickBankForm.ifscCode.trim() ||
+      !quickBankForm.bankName.trim()
+    ) {
+      toast.error("Please fill in account holder, bank name, account number, and IFSC code");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please sign in first");
+      return;
+    }
+    try {
+      setQuickSavingMethod(true);
+      const res = await fetch(`${API_URL}/user/add-bank-account`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(quickBankForm),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        const list = json.data.savedBankAccounts || [];
+        setSavedBankAccounts(list);
+        const latest = list[list.length - 1];
+        if (latest?._id) {
+          setSelectedSavedType("bank");
+          setSelectedSavedId(latest._id);
+        }
+        setShowQuickAddForm(null);
+        setQuickBankForm({
+          accountHolder: "",
+          bankName: "Jammu & Kashmir Bank",
+          accountNumber: "",
+          ifscCode: "",
+          branchName: "Kashmir Branch",
+        });
+        toast.success("Bank account saved for checkout!");
+      } else {
+        toast.error(json.message || "Could not save bank account");
+      }
+    } catch {
+      toast.error("Failed to save bank account");
+    } finally {
+      setQuickSavingMethod(false);
+    }
+  };
+
+  const processSavedMethodCheckout = async () => {
+    if (!selectedAddress) {
+      toast.error("Please select a delivery address");
+      return;
+    }
+    if (cartItems.length === 0) {
+      toast.error("Your cart is empty");
+      return;
+    }
+    if (hasUnavailableItems) {
+      const firstIssue = unavailableCartItems[0];
+      toast.error(`${firstIssue.productId?.name || "An item"}: ${getItemIssue(firstIssue)}`);
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please sign in to pay with saved account details");
+      router.push("/login");
+      return;
+    }
+
+    if (selectedSavedType !== "wallet" && !selectedSavedId) {
+      const labelMap = {
+        card: "an ATM / Debit Card",
+        upi: "a UPI ID",
+        bank: "a Bank Account",
+      };
+      toast.error(`Please select or add ${labelMap[selectedSavedType]} first`);
+      setShowQuickAddForm(selectedSavedType);
+      return;
+    }
+
+    if (selectedSavedType === "wallet" && walletBalance < grandTotal) {
+      toast.error(
+        `Insufficient wallet balance (₹${walletBalance.toLocaleString("en-IN")}). Please choose ATM Card, UPI, Bank Account, or top up Wallet.`
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/payment/saved-method-checkout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          shippingAddressId: selectedAddress._id,
+          instrumentType: selectedSavedType,
+          instrumentId: selectedSavedType === "wallet" ? undefined : selectedSavedId,
+          ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
+        }),
+      });
+
+      const result = await response.json();
+      if (response.ok && result.success) {
+        await clearCartAfterOrder();
+        toast.success(result.message || "Payment successful! Order placed.");
+        router.push(`/order-success?order_id=${result.data._id}`);
+      } else {
+        if (Array.isArray(result?.unavailableItems) && result.unavailableItems.length > 0) {
+          void fetchCart();
+        }
+        toast.error(result.message || "Could not complete saved-account payment");
+      }
+    } catch (error) {
+      console.error("Saved-method checkout error:", error);
+      toast.error("Network error completing payment");
+    } finally {
+      setLoading(false);
+    }
+  };
+
 const handlePayment = () => {
   if (paymentMethod === "cod") {
     placeOrderCOD();
+  } else if (tempSavedCheckoutEnabled) {
+    void processSavedMethodCheckout();
   } else {
     processRazorpayPayment();
   }
@@ -1155,27 +1457,440 @@ return (
             </div>
 
             <div className="space-y-3">
-              <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "razorpay" ? "border-orange-500 bg-orange-50" : "hover:bg-gray-50"}`}>
-                <input
-                  type="radio"
-                  name="payment"
-                  value="razorpay"
-                  checked={paymentMethod === "razorpay"}
-                  onChange={(e) => setPaymentMethod(e.target.value as "razorpay")}
-                  className="w-4 h-4 text-orange-500"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <Wallet className="w-5 h-5 text-orange-600" />
-                    <span className="font-medium">Online Payment (UPI / Cards)</span>
+              <div className={`border rounded-xl transition-all ${paymentMethod === "razorpay" ? "border-orange-500 bg-orange-50/70 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
+                <label className="flex items-center gap-4 p-4 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="payment"
+                    value="razorpay"
+                    checked={paymentMethod === "razorpay"}
+                    onChange={(e) => setPaymentMethod(e.target.value as "razorpay")}
+                    className="w-4 h-4 text-orange-500"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Wallet className="w-5 h-5 text-orange-600" />
+                        <span className="font-medium text-gray-900 dark:text-white">
+                          {tempSavedCheckoutEnabled
+                            ? "Online Payment (ATM Cards, UPI, Bank & Wallet)"
+                            : "Online Payment (UPI / Cards)"}
+                        </span>
+                      </div>
+                      {tempSavedCheckoutEnabled && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                          Temporary Express Mode
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                      {tempSavedCheckoutEnabled
+                        ? "Use your saved ATM Cards, UPI IDs, Bank Accounts or Sportify Wallet until live Razorpay keys are enabled"
+                        : "Google Pay, PhonePe, Paytm, BHIM UPI & All Credit/Debit Cards (Visa, Mastercard, RuPay, Amex), NetBanking"}
+                    </p>
                   </div>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Google Pay, PhonePe, Paytm, BHIM UPI &amp; All Credit/Debit Cards (Visa, Mastercard, RuPay, Amex), NetBanking
-                  </p>
-                </div>
-              </label>
+                </label>
 
-              <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "cod" ? "border-orange-500 bg-orange-50" : "hover:bg-gray-50"}`}>
+                {paymentMethod === "razorpay" && tempSavedCheckoutEnabled && (
+                  <div className="px-4 pb-4 pt-2 border-t border-orange-200/70 dark:border-orange-900/40 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <p className="text-xs font-extrabold text-gray-900 dark:text-white">
+                          Payment &amp; Account Details
+                        </p>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                          ATM Cards, UPI IDs, Bank Accounts &amp; Wallet
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void fetchPaymentConfigAndSavedMethods()}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-orange-600 px-2 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${loadingSavedMethods ? "animate-spin" : ""}`} />
+                          Refresh
+                        </button>
+                        <Link
+                          href="/profile?tab=wallet"
+                          className="text-xs font-bold text-orange-600 hover:underline"
+                        >
+                          Manage in Profile
+                        </Link>
+                      </div>
+                    </div>
+
+                    {/* 4 Saved Instrument Tabs */}
+                    <div className="flex gap-1.5 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSavedType("card");
+                          setSelectedSavedId(savedCards[0]?._id || "");
+                          setShowQuickAddForm(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap border cursor-pointer transition ${
+                          selectedSavedType === "card"
+                            ? "bg-orange-600 text-white border-orange-600"
+                            : "bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-zinc-700"
+                        }`}
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>ATM / Cards ({savedCards.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSavedType("upi");
+                          setSelectedSavedId(savedUpi[0]?._id || "");
+                          setShowQuickAddForm(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap border cursor-pointer transition ${
+                          selectedSavedType === "upi"
+                            ? "bg-orange-600 text-white border-orange-600"
+                            : "bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-zinc-700"
+                        }`}
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>UPI IDs ({savedUpi.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSavedType("bank");
+                          setSelectedSavedId(savedBankAccounts[0]?._id || "");
+                          setShowQuickAddForm(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap border cursor-pointer transition ${
+                          selectedSavedType === "bank"
+                            ? "bg-orange-600 text-white border-orange-600"
+                            : "bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-zinc-700"
+                        }`}
+                      >
+                        <Landmark className="w-3.5 h-3.5" />
+                        <span>Bank Accounts ({savedBankAccounts.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSavedType("wallet");
+                          setSelectedSavedId("wallet");
+                          setShowQuickAddForm(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap border cursor-pointer transition ${
+                          selectedSavedType === "wallet"
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : "bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-zinc-700"
+                        }`}
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        <span>Wallet (₹{walletBalance.toLocaleString("en-IN")})</span>
+                      </button>
+                    </div>
+
+                    {/* Tab Body: ATM Cards */}
+                    {selectedSavedType === "card" && (
+                      <div className="space-y-2">
+                        {savedCards.length > 0 ? (
+                          savedCards.map((card) => (
+                            <label
+                              key={card._id}
+                              className={`flex items-center justify-between gap-3 p-3 rounded-xl border bg-white dark:bg-zinc-800 cursor-pointer transition ${
+                                selectedSavedId === card._id
+                                  ? "border-orange-500 ring-1 ring-orange-500"
+                                  : "border-gray-200 dark:border-zinc-700"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <input
+                                  type="radio"
+                                  name="savedCard"
+                                  checked={selectedSavedId === card._id}
+                                  onChange={() => setSelectedSavedId(card._id)}
+                                  className="w-4 h-4 text-orange-500"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-extrabold text-gray-900 dark:text-white truncate">
+                                    {card.bankName || "Bank"} • {card.cardType || "Debit Card"}
+                                  </p>
+                                  <p className="text-xs font-mono font-bold text-gray-700 dark:text-gray-300">
+                                    {card.cardNumber}
+                                  </p>
+                                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                    {card.cardHolder} • Exp {card.expiryDate}
+                                  </p>
+                                </div>
+                              </div>
+                            </label>
+                          ))
+                        ) : (
+                          <p className="text-xs text-gray-600 dark:text-gray-300 bg-white dark:bg-zinc-800 p-3 rounded-xl border border-dashed border-gray-300 dark:border-zinc-700">
+                            No saved ATM / Debit Card yet. Add one below to pay immediately.
+                          </p>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickAddForm(showQuickAddForm === "card" ? null : "card")}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{showQuickAddForm === "card" ? "Cancel Adding Card" : "Add ATM / Debit Card"}</span>
+                        </button>
+
+                        {showQuickAddForm === "card" && (
+                          <div className="p-3 bg-white dark:bg-zinc-800 rounded-xl border border-orange-200 dark:border-zinc-700 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <input
+                              type="text"
+                              placeholder="Name on Card *"
+                              value={quickCardForm.cardHolder}
+                              onChange={(e) => setQuickCardForm({ ...quickCardForm, cardHolder: e.target.value })}
+                              className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <select
+                              value={quickCardForm.bankName}
+                              onChange={(e) => setQuickCardForm({ ...quickCardForm, bankName: e.target.value })}
+                              className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            >
+                              <option value="Jammu & Kashmir Bank">Jammu &amp; Kashmir Bank (J&amp;K Bank)</option>
+                              <option value="State Bank of India">State Bank of India (SBI)</option>
+                              <option value="HDFC Bank">HDFC Bank</option>
+                              <option value="Punjab National Bank">Punjab National Bank (PNB)</option>
+                              <option value="ICICI Bank">ICICI Bank</option>
+                              <option value="Axis Bank">Axis Bank</option>
+                              <option value="Other Bank">Other Bank</option>
+                            </select>
+                            <input
+                              type="text"
+                              maxLength={19}
+                              placeholder="16-Digit ATM Card Number *"
+                              value={quickCardForm.cardNumber}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/\D/g, "").replace(/(\d{4})/g, "$1 ").trim();
+                                setQuickCardForm({ ...quickCardForm, cardNumber: val });
+                              }}
+                              className="sm:col-span-2 px-3 py-2 text-xs font-mono rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              maxLength={5}
+                              placeholder="Expiry MM/YY *"
+                              value={quickCardForm.expiryDate}
+                              onChange={(e) => {
+                                let val = e.target.value.replace(/\D/g, "");
+                                if (val.length >= 3) val = `${val.slice(0, 2)}/${val.slice(2, 4)}`;
+                                setQuickCardForm({ ...quickCardForm, expiryDate: val });
+                              }}
+                              className="px-3 py-2 text-xs font-mono rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={quickSavingMethod}
+                              onClick={() => void handleQuickAddCard()}
+                              className="px-3 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-lg disabled:opacity-50 cursor-pointer"
+                            >
+                              {quickSavingMethod ? "Saving..." : "Save ATM Card"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Tab Body: UPI IDs */}
+                    {selectedSavedType === "upi" && (
+                      <div className="space-y-2">
+                        {savedUpi.length > 0 ? (
+                          savedUpi.map((upi) => (
+                            <label
+                              key={upi._id}
+                              className={`flex items-center justify-between gap-3 p-3 rounded-xl border bg-white dark:bg-zinc-800 cursor-pointer transition ${
+                                selectedSavedId === upi._id
+                                  ? "border-orange-500 ring-1 ring-orange-500"
+                                  : "border-gray-200 dark:border-zinc-700"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <input
+                                  type="radio"
+                                  name="savedUpi"
+                                  checked={selectedSavedId === upi._id}
+                                  onChange={() => setSelectedSavedId(upi._id)}
+                                  className="w-4 h-4 text-orange-500"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-extrabold text-gray-900 dark:text-white truncate">
+                                    {upi.vpa}
+                                  </p>
+                                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                    {upi.provider || "UPI"} • {upi.name || "Primary UPI"}
+                                  </p>
+                                </div>
+                              </div>
+                            </label>
+                          ))
+                        ) : (
+                          <p className="text-xs text-gray-600 dark:text-gray-300 bg-white dark:bg-zinc-800 p-3 rounded-xl border border-dashed border-gray-300 dark:border-zinc-700">
+                            No saved UPI ID yet. Add one below (Google Pay, PhonePe, Paytm, BHIM).
+                          </p>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickAddForm(showQuickAddForm === "upi" ? null : "upi")}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{showQuickAddForm === "upi" ? "Cancel Adding UPI" : "Add UPI ID"}</span>
+                        </button>
+
+                        {showQuickAddForm === "upi" && (
+                          <div className="p-3 bg-white dark:bg-zinc-800 rounded-xl border border-orange-200 dark:border-zinc-700 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input
+                              type="text"
+                              placeholder="UPI ID (e.g. name@oksbi) *"
+                              value={quickUpiForm.vpa}
+                              onChange={(e) => setQuickUpiForm({ ...quickUpiForm, vpa: e.target.value })}
+                              className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <select
+                              value={quickUpiForm.provider}
+                              onChange={(e) => setQuickUpiForm({ ...quickUpiForm, provider: e.target.value })}
+                              className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            >
+                              <option value="Google Pay">Google Pay</option>
+                              <option value="PhonePe">PhonePe</option>
+                              <option value="Paytm">Paytm</option>
+                              <option value="BHIM UPI">BHIM UPI</option>
+                            </select>
+                            <button
+                              type="button"
+                              disabled={quickSavingMethod}
+                              onClick={() => void handleQuickAddUpi()}
+                              className="px-3 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-lg disabled:opacity-50 cursor-pointer"
+                            >
+                              {quickSavingMethod ? "Saving..." : "Save UPI ID"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Tab Body: Bank Accounts */}
+                    {selectedSavedType === "bank" && (
+                      <div className="space-y-2">
+                        {savedBankAccounts.length > 0 ? (
+                          savedBankAccounts.map((bank) => (
+                            <label
+                              key={bank._id}
+                              className={`flex items-center justify-between gap-3 p-3 rounded-xl border bg-white dark:bg-zinc-800 cursor-pointer transition ${
+                                selectedSavedId === bank._id
+                                  ? "border-orange-500 ring-1 ring-orange-500"
+                                  : "border-gray-200 dark:border-zinc-700"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <input
+                                  type="radio"
+                                  name="savedBank"
+                                  checked={selectedSavedId === bank._id}
+                                  onChange={() => setSelectedSavedId(bank._id)}
+                                  className="w-4 h-4 text-orange-500"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-extrabold text-gray-900 dark:text-white truncate">
+                                    {bank.bankName} (••••{String(bank.accountNumber || "").slice(-4)})
+                                  </p>
+                                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                    {bank.accountHolder} • IFSC {bank.ifscCode}
+                                  </p>
+                                </div>
+                              </div>
+                            </label>
+                          ))
+                        ) : (
+                          <p className="text-xs text-gray-600 dark:text-gray-300 bg-white dark:bg-zinc-800 p-3 rounded-xl border border-dashed border-gray-300 dark:border-zinc-700">
+                            No saved bank account yet. Add one below to use for checkout.
+                          </p>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickAddForm(showQuickAddForm === "bank" ? null : "bank")}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{showQuickAddForm === "bank" ? "Cancel Adding Bank" : "Add Bank Account"}</span>
+                        </button>
+
+                        {showQuickAddForm === "bank" && (
+                          <div className="p-3 bg-white dark:bg-zinc-800 rounded-xl border border-orange-200 dark:border-zinc-700 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <input
+                              type="text"
+                              placeholder="Account Holder Name *"
+                              value={quickBankForm.accountHolder}
+                              onChange={(e) => setQuickBankForm({ ...quickBankForm, accountHolder: e.target.value })}
+                              className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Bank Name *"
+                              value={quickBankForm.bankName}
+                              onChange={(e) => setQuickBankForm({ ...quickBankForm, bankName: e.target.value })}
+                              className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Account Number *"
+                              value={quickBankForm.accountNumber}
+                              onChange={(e) => setQuickBankForm({ ...quickBankForm, accountNumber: e.target.value.replace(/\D/g, "") })}
+                              className="px-3 py-2 text-xs font-mono rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              placeholder="IFSC Code *"
+                              value={quickBankForm.ifscCode}
+                              onChange={(e) => setQuickBankForm({ ...quickBankForm, ifscCode: e.target.value.toUpperCase() })}
+                              className="px-3 py-2 text-xs font-mono rounded-lg border border-gray-300 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-900 text-gray-900 dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={quickSavingMethod}
+                              onClick={() => void handleQuickAddBank()}
+                              className="sm:col-span-2 px-3 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-lg disabled:opacity-50 cursor-pointer"
+                            >
+                              {quickSavingMethod ? "Saving..." : "Save Bank Account"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Tab Body: Sportify Pay Wallet */}
+                    {selectedSavedType === "wallet" && (
+                      <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-zinc-800 flex items-center justify-between gap-3 flex-wrap">
+                        <div>
+                          <p className="text-xs font-extrabold text-gray-900 dark:text-white">
+                            Sportify Pay Wallet Balance: ₹{walletBalance.toLocaleString("en-IN")}
+                          </p>
+                          <p className={`text-[11px] font-semibold mt-0.5 ${walletBalance >= grandTotal ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                            {walletBalance >= grandTotal
+                              ? `Sufficient balance to pay ₹${grandTotal.toFixed(2)}`
+                              : `Need ₹${Math.max(0, grandTotal - walletBalance).toFixed(2)} more — add funds in Profile or pick ATM Card / UPI`}
+                          </p>
+                        </div>
+                        <Link
+                          href="/profile?tab=wallet"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                        >
+                          Top Up Wallet
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "cod" ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
                 <input
                   type="radio"
                   name="payment"
@@ -1187,9 +1902,9 @@ return (
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <IndianRupee className="w-5 h-5 text-green-600" />
-                    <span className="font-medium">Cash on Delivery</span>
+                    <span className="font-medium text-gray-900 dark:text-white">Cash on Delivery</span>
                   </div>
-                  <p className="text-xs text-gray-500">Pay when you receive the order</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Pay when you receive the order</p>
                 </div>
               </label>
             </div>
