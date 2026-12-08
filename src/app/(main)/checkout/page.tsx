@@ -118,11 +118,41 @@ export default function CheckoutPage() {
     isDefault: false,
   });
 
+  const ensureRazorpayScript = (): Promise<boolean> => {
+    if (typeof window === "undefined") return Promise.resolve(false);
+    if (window.Razorpay) {
+      setIsRazorpayLoaded(true);
+      return Promise.resolve(true);
+    }
+
+    return new Promise((resolve) => {
+      const existing = document.getElementById("razorpay-checkout-js") as HTMLScriptElement | null;
+      if (existing) {
+        existing.addEventListener("load", () => {
+          setIsRazorpayLoaded(true);
+          resolve(Boolean(window.Razorpay));
+        }, { once: true });
+        existing.addEventListener("error", () => resolve(false), { once: true });
+        // Also poll briefly in case script already loaded before listener attached
+        setTimeout(() => resolve(Boolean(window.Razorpay)), 2500);
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.id = "razorpay-checkout-js";
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => {
+        setIsRazorpayLoaded(true);
+        resolve(Boolean(window.Razorpay));
+      };
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
   useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => setIsRazorpayLoaded(true);
-    document.body.appendChild(script);
+    void ensureRazorpayScript();
 
     const date = new Date();
     date.setDate(date.getDate() + 3);
@@ -685,9 +715,19 @@ const processRazorpayPayment = async () => {
     return;
   }
 
+  const token = localStorage.getItem("token");
+  if (!token) {
+    toast.error("Please sign in to pay online");
+    router.push("/login");
+    return;
+  }
+
   setLoading(true);
   try {
-    const token = localStorage.getItem("token");
+    const sdkReady = isRazorpayLoaded || (await ensureRazorpayScript());
+    if (!sdkReady || typeof window === "undefined" || !window.Razorpay) {
+      throw new Error("Could not load Razorpay Checkout. Please check your internet connection or disable ad-blockers.");
+    }
 
     const orderResponse = await fetch(`${API_URL}/api/payment/create`, {
       method: "POST",
@@ -695,29 +735,91 @@ const processRazorpayPayment = async () => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ currency: "INR" }),
+      body: JSON.stringify({
+        currency: "INR",
+        shippingAddressId: selectedAddress._id,
+        ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
+      }),
     });
 
     const orderData = await orderResponse.json();
 
-    if (!orderData.success) {
+    if (!orderResponse.ok || !orderData.success) {
+      if (Array.isArray(orderData?.unavailableItems) && orderData.unavailableItems.length > 0) {
+        void fetchCart();
+      }
       throw new Error(orderData.message || "Failed to create payment order");
     }
 
+    const razorpayKey = orderData.data?.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+    if (!razorpayKey || razorpayKey.startsWith("your_")) {
+      throw new Error("Razorpay payment key is not configured on the server yet.");
+    }
+
+    const digitsOnlyMobile = String(selectedAddress.mobile || "").replace(/\D/g, "");
+    const formattedContact =
+      digitsOnlyMobile.length === 10
+        ? `+91${digitsOnlyMobile}`
+        : digitsOnlyMobile.length > 10
+        ? `+${digitsOnlyMobile}`
+        : selectedAddress.mobile;
+
     const options = {
-      key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+      key: razorpayKey,
       amount: orderData.data.amount,
-      currency: orderData.data.currency,
+      currency: orderData.data.currency || "INR",
       name: "Sportify Kashmir",
-      description: `Order Total: ₹${totalAmount}`,
+      description: `Order Total: ₹${Number(orderData.data.finalTotal ?? grandTotal).toLocaleString("en-IN")}`,
+      image: "/favicon.png",
       order_id: orderData.data.orderId,
       prefill: {
-        name: `${selectedAddress.firstName} ${selectedAddress.lastName}`,
-        contact: selectedAddress.mobile,
-        email: selectedAddress.email || "customer@sportify.com",
+        name: `${selectedAddress.firstName} ${selectedAddress.lastName || ""}`.trim(),
+        contact: formattedContact,
+        email: selectedAddress.email || "customer@sportifykashmir.com",
       },
-      theme: { color: "#3B82F6" },
+      notes: {
+        shippingAddressId: selectedAddress._id,
+        ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
+      },
+      config: {
+        display: {
+          blocks: {
+            upi: {
+              name: "UPI & Google Pay",
+              instruments: [
+                {
+                  method: "upi",
+                  flows: ["qr", "collect", "intent"],
+                  apps: ["google_pay", "phonepe", "paytm", "bhim"],
+                },
+              ],
+            },
+            card: {
+              name: "Credit & Debit Cards",
+              instruments: [{ method: "card" }],
+            },
+            netbanking: {
+              name: "NetBanking",
+              instruments: [{ method: "netbanking" }],
+            },
+            wallet: {
+              name: "Wallets",
+              instruments: [{ method: "wallet" }],
+            },
+          },
+          sequence: ["block.upi", "block.card", "block.netbanking", "block.wallet"],
+          preferences: {
+            show_default_blocks: true,
+          },
+        },
+      },
+      retry: {
+        enabled: true,
+        max_count: 3,
+      },
+      theme: { color: "#f97316" },
       handler: async function (response: any) {
+        setLoading(true);
         try {
           const verifyResponse = await fetch(`${API_URL}/api/payment/verify`, {
             method: "POST",
@@ -730,12 +832,13 @@ const processRazorpayPayment = async () => {
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
               shippingAddressId: selectedAddress._id,
+              ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
             }),
           });
 
           const verifyResult = await verifyResponse.json();
 
-          if (verifyResult.success) {
+          if (verifyResponse.ok && verifyResult.success) {
             await clearCartAfterOrder();
             toast.success("Payment successful! Order placed.");
             router.push(`/order-success?order_id=${verifyResult.data._id}`);
@@ -743,18 +846,35 @@ const processRazorpayPayment = async () => {
             toast.error(verifyResult.message || "Payment verification failed");
           }
         } catch (error) {
-          toast.error("Payment successful but order creation failed");
+          console.error("Verify payment error:", error);
+          toast.error("Payment received, but order confirmation failed. Check My Orders or contact support.");
+        } finally {
+          setLoading(false);
         }
       },
-      modal: { ondismiss: () => setLoading(false) },
+      modal: {
+        ondismiss: () => {
+          setLoading(false);
+          toast("Payment cancelled", { icon: "ℹ️" });
+        },
+        escape: true,
+        confirm_close: true,
+      },
     };
 
     const razorpay = new (window as any).Razorpay(options);
+    razorpay.on("payment.failed", (response: any) => {
+      setLoading(false);
+      const reason =
+        response?.error?.description ||
+        response?.error?.reason ||
+        "Payment failed. Please try another card or UPI app.";
+      toast.error(reason);
+    });
     razorpay.open();
   } catch (error: any) {
     console.error("Payment error:", error);
     toast.error(error.message || "Payment failed");
-  } finally {
     setLoading(false);
   }
 };
@@ -1047,9 +1167,11 @@ return (
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <Wallet className="w-5 h-5 text-orange-600" />
-                    <span className="font-medium">Online Payment</span>
+                    <span className="font-medium">Online Payment (UPI / Cards)</span>
                   </div>
-                  <p className="text-xs text-gray-500">Credit/Debit Card, UPI, NetBanking, Wallet</p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Google Pay, PhonePe, Paytm, BHIM UPI &amp; All Credit/Debit Cards (Visa, Mastercard, RuPay, Amex), NetBanking
+                  </p>
                 </div>
               </label>
 

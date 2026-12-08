@@ -1,13 +1,17 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  ArrowRight, 
-  Sparkles, 
-  Zap, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  ArrowRight,
+  Sparkles,
+  Zap,
+  Truck,
+  ShieldCheck,
+  Percent,
   PackageOpen
 } from "lucide-react";
 import { resolveProductImage } from "@/lib/imageHelper";
@@ -57,42 +61,8 @@ interface HeroSlide {
 }
 
 interface AmazonHeroCarouselProps {
-  initialProducts?: DbProduct[];
+  initialProducts?: any[];
 }
-
-// Hero Background Carousel Slides
-const HERO_SLIDES: HeroSlide[] = [
-  {
-    id: 1,
-    tag: "🏏 100% Genuine Handcrafted Willow",
-    title: "Authentic Kashmir",
-    highlight: "Willow Cricket Bats",
-    subtitle: "Direct from Sangam & Anantnag workshops. Monster punch, thick edges & feather-light balance.",
-    image: "/hero-banner-1.webp",
-    link: "/products?search=cricket",
-    bgClass: "bg-zinc-950",
-  },
-  {
-    id: 2,
-    tag: "⚽ FIFA Grade Match Collection",
-    title: "Pro Footballs, Studs",
-    highlight: "& Match Day Kits",
-    subtitle: "Thermal bonded match balls, hard-ground turf cleats, pro goalkeeper gloves & team jerseys.",
-    image: "/hero-banner-2.webp",
-    link: "/products?search=football",
-    bgClass: "bg-slate-950",
-  },
-  {
-    id: 3,
-    tag: "🏸 Speed, Power & Precision",
-    title: "Carbon Graphite",
-    highlight: "Badminton Series",
-    subtitle: "High-tension 30LBS attack rackets, genuine Yonex shuttles & non-marking court shoes.",
-    image: "/hero-banner-3.webp",
-    link: "/products?search=badminton",
-    bgClass: "bg-zinc-950",
-  },
-];
 
 export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarouselProps = {}) {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -114,7 +84,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
   // Fetch real products from database
   useEffect(() => {
     let isMounted = true;
-    cachedJson<{ success?: boolean; data?: DbProduct[] }>(`${API_URL}/product/getAll`)
+    cachedJson<any>(`${API_URL}/product/getAll`)
       .then((data) => {
         if (isMounted && data?.success && Array.isArray(data.data)) {
           setDbProducts(data.data);
@@ -129,21 +99,55 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     };
   }, [API_URL]);
 
+  // Hero Background Carousel Slides
+  const heroSlides: HeroSlide[] = [
+    {
+      id: 1,
+      tag: "🏏 100% Genuine Handcrafted Willow",
+      title: "Authentic Kashmir",
+      highlight: "Willow Cricket Bats",
+      subtitle: "Direct from Sangam & Anantnag workshops. Monster punch, thick edges & feather-light balance.",
+      image: "/hero-banner-1.webp",
+      link: "/products?search=cricket",
+      bgClass: "bg-zinc-950",
+    },
+    {
+      id: 2,
+      tag: "⚽ FIFA Grade Match Collection",
+      title: "Pro Footballs, Studs",
+      highlight: "& Match Day Kits",
+      subtitle: "Thermal bonded match balls, hard-ground turf cleats, pro goalkeeper gloves & team jerseys.",
+      image: "/hero-banner-2.webp",
+      link: "/products?search=football",
+      bgClass: "bg-slate-950",
+    },
+    {
+      id: 3,
+      tag: "🏸 Speed, Power & Precision",
+      title: "Carbon Graphite",
+      highlight: "Badminton Series",
+      subtitle: "High-tension 30LBS attack rackets, genuine Yonex shuttles & non-marking court shoes.",
+      image: "/hero-banner-3.webp",
+      link: "/products?search=badminton",
+      bgClass: "bg-zinc-950",
+    },
+  ];
+
   // Auto-play slides every 5 seconds unless paused
   useEffect(() => {
     if (isPaused) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+      setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, [isPaused]);
+  }, [heroSlides.length, isPaused]);
 
   const prevSlide = () => {
-    setCurrentSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+    setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
   };
 
   const nextSlide = () => {
-    setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -270,14 +274,13 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
         onTouchEnd={handleTouchEnd}
         className="relative h-[300px] sm:h-[360px] md:h-[490px] lg:h-[560px] w-full overflow-hidden bg-zinc-950 select-none"
       >
-        {HERO_SLIDES.map((slide, idx) => {
+        {heroSlides.map((slide, idx) => {
           const isActive = idx === currentSlide;
           return (
             <div
               key={slide.id}
-              className={`absolute inset-0 transition-opacity duration-1000 ${
-                isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
-              }`}
+              className={`absolute inset-0 transition-opacity duration-1000 ${isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                }`}
             >
               <div className={`w-full h-full ${slide.bgClass} flex items-center pb-10 md:items-start md:pt-12 md:pb-0 relative overflow-hidden`}>
                 {/* Crisp Full-Bleed Background Photography */}
@@ -289,9 +292,8 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                   loading={idx === 0 ? "eager" : "lazy"}
                   fetchPriority={idx === 0 ? "high" : "low"}
                   decoding="async"
-                  className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-[6000ms] ease-out ${
-                    isActive ? "scale-105" : "scale-100"
-                  }`}
+                  className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-[6000ms] ease-out ${isActive ? "scale-105" : "scale-100"
+                    }`}
                 />
 
                 {/* Readability Gradient Scrims (Left text contrast + subtle top/bottom framing) */}
@@ -376,17 +378,16 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
 
         {/* Slide Pagination Indicators */}
         <div className="absolute bottom-12 sm:bottom-14 md:bottom-48 lg:bottom-56 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-          {HERO_SLIDES.map((slide, idx) => (
+          {heroSlides.map((slide, idx) => (
             <button
               key={slide.id}
               type="button"
               onClick={() => setCurrentSlide(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                idx === currentSlide
-                  ? "w-7 bg-orange-500 shadow-sm shadow-orange-500/50"
-                  : "w-2 bg-white/55 hover:bg-white/85"
-              }`}
+              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${idx === currentSlide
+                ? "w-7 bg-orange-500 shadow-sm shadow-orange-500/50"
+                : "w-2 bg-white/55 hover:bg-white/85"
+                }`}
             />
           ))}
         </div>

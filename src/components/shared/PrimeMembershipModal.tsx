@@ -128,7 +128,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     if (selectedPlan === "trial") {
       try {
         if (token) {
-          const res = await fetch(`${API_URL}/payment/prime/create-order`, {
+          const res = await fetch(`${API_URL}/api/payment/prime/create-order`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -197,7 +197,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
 
       try {
         if (token) {
-          const res = await fetch(`${API_URL}/payment/prime/verify`, {
+          const res = await fetch(`${API_URL}/api/payment/prime/verify`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -262,11 +262,11 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     // Razorpay Online Gateway Mode
     try {
       let orderId = `PRIME_${Date.now()}`;
-      let razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_52182597875";
+      let razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
 
       if (token) {
         try {
-          const res = await fetch(`${API_URL}/payment/prime/create-order`, {
+          const res = await fetch(`${API_URL}/api/payment/prime/create-order`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -282,7 +282,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
         } catch {}
       }
 
-      if (typeof window !== "undefined" && window.Razorpay) {
+      if (typeof window !== "undefined" && window.Razorpay && razorpayKey && !razorpayKey.startsWith("your_")) {
         const userRaw = localStorage.getItem("user");
         let userEmail = "customer@sportify.in";
         let userMobile = "9682645127";
@@ -315,7 +315,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
           handler: async function (response: any) {
             try {
               if (token) {
-                await fetch(`${API_URL}/payment/prime/verify`, {
+                await fetch(`${API_URL}/api/payment/prime/verify`, {
                   method: "POST",
                   headers: {
                     "Content-Type": "application/json",
