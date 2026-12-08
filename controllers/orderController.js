@@ -9,38 +9,7 @@ const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
-
-async function markCouponUsed(code, userId) {
-  if (!code) return;
-  try {
-    const cleanCode = String(code).trim().toUpperCase();
-    const coupon = await Coupon.findOne({ code: cleanCode });
-    if (!coupon) return;
-
-    coupon.usedCount = (coupon.usedCount || 0) + 1;
-
-    // Track user usage
-    if (userId) {
-      const userUsageIndex = (coupon.usedBy || []).findIndex(
-        (u) => u.user && u.user.toString() === userId.toString()
-      );
-      if (userUsageIndex >= 0) {
-        coupon.usedBy[userUsageIndex].count += 1;
-      } else {
-        coupon.usedBy.push({ user: userId, count: 1 });
-      }
-    }
-
-    // If single use or reached max usage limit, deactivate immediately
-    if (coupon.usageLimit > 0 && coupon.usedCount >= coupon.usageLimit) {
-      coupon.isActive = false;
-    }
-
-    await coupon.save();
-  } catch (err) {
-    console.error("[Coupon] Error marking coupon as used:", err);
-  }
-}
+const { calculateCouponDiscount, markCouponUsed } = require("../utilities/couponHelper");
 
 async function getActingUser(req) {
   if (!req.userId) return null;
@@ -565,20 +534,30 @@ exports.verifyAndCreateOrder = async (req, res) => {
     }
 
     const { products, total } = await getPricedCart(userId);
+    const { code: appliedCode, discountAmount: serverDiscount } = await calculateCouponDiscount(
+      req.body.couponCode,
+      total,
+      userId
+    );
+    const finalTotal = Math.max(0, Math.round((total - serverDiscount) * 100) / 100);
     const Razorpay = require("razorpay");
     const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
     const paymentOrder = await razorpay.orders.fetch(razorpay_order_id);
-    if (paymentOrder.amount !== Math.round(total * 100) || paymentOrder.currency !== "INR") {
+    if (paymentOrder.amount !== Math.round(finalTotal * 100) || paymentOrder.currency !== "INR") {
       return res.status(400).json({ success: false, message: "Payment amount does not match the current cart" });
     }
 
     // Only server-derived cart data is persisted; the browser never controls prices or line items.
     let orderData = {
       products,
-      orderValue: total,
+      subtotal: total,
+      discount: serverDiscount,
+      orderValue: finalTotal,
+      totalAmount: finalTotal,
       paymentMethod: "razorpay",
       paymentStatus: "paid",
       razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
       orderStatus: "pending",
       statusHistory: [
         {
@@ -597,8 +576,8 @@ exports.verifyAndCreateOrder = async (req, res) => {
       orderData.guestAddress = guestAddress;
     }
 
-    if (req.body.couponCode) {
-      orderData.couponCode = String(req.body.couponCode).trim().toUpperCase();
+    if (appliedCode) {
+      orderData.couponCode = appliedCode;
     }
 
     const order = await createOrderWithInventory(Order, orderData);
@@ -685,10 +664,12 @@ exports.createCODOrder = async (req, res) => {
     }
 
     const { products, total } = await getPricedCart(userId);
-
-    const parsedDiscount = Number(discountAmount || 0);
-    const safeDiscount = Number.isFinite(parsedDiscount) && parsedDiscount > 0 ? parsedDiscount : 0;
-    const orderFinalValue = Math.max(0, Math.round((total - safeDiscount) * 100) / 100);
+    const { code: appliedCode, discountAmount: serverDiscount } = await calculateCouponDiscount(
+      couponCode,
+      total,
+      userId
+    );
+    const orderFinalValue = Math.max(0, Math.round((total - serverDiscount) * 100) / 100);
 
     const orderData = {
       userId: userId,
@@ -710,9 +691,9 @@ exports.createCODOrder = async (req, res) => {
       ],
     };
 
-    if (couponCode) {
-      orderData.couponCode = String(couponCode).trim().toUpperCase();
-      orderData.discount = safeDiscount;
+    if (appliedCode) {
+      orderData.couponCode = appliedCode;
+      orderData.discount = serverDiscount;
     }
 
     const order = await createOrderWithInventory(Order, orderData);

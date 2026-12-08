@@ -1,49 +1,116 @@
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const { Payment } = require("../models/paymentModel");
 const { User } = require("../models/userModel");
+const { Address } = require("../models/addressModel");
 const Order = require("../models/orderModel");
 const Cart = require("../models/cartModel");
-const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
+const { calculateCouponDiscount, markCouponUsed } = require("../utilities/couponHelper");
 
-// ✅ Initialize Razorpay with error handling
-let razorpay;
-try {
-  razorpay = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
+const PLACEHOLDER_RE = /^your_/i;
+
+function isValidRazorpayConfig() {
+  const keyId = String(process.env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keyId || !keySecret) return false;
+  if (PLACEHOLDER_RE.test(keyId) || PLACEHOLDER_RE.test(keySecret)) return false;
+  return keyId.startsWith("rzp_test_") || keyId.startsWith("rzp_live_");
+}
+
+function getRazorpayClient() {
+  if (!isValidRazorpayConfig()) return null;
+  return new Razorpay({
+    key_id: String(process.env.RAZORPAY_KEY_ID).trim(),
+    key_secret: String(process.env.RAZORPAY_KEY_SECRET).trim(),
   });
+}
+
+function normalizePaymentMethod(rawMethod) {
+  const allowed = new Set(["card", "netbanking", "upi", "wallet", "cash"]);
+  const normalized = String(rawMethod || "").toLowerCase().trim();
+  if (allowed.has(normalized)) return normalized;
+  if (normalized === "paylater" || normalized === "emi") return "card";
+  return "card";
+}
+
+function extractRazorpayErrorMessage(error, fallback) {
+  return (
+    error?.error?.description ||
+    error?.error?.reason ||
+    error?.description ||
+    error?.message ||
+    fallback
+  );
+}
+
+// Startup check log (safe: never prints secrets)
+if (isValidRazorpayConfig()) {
   console.log("✅ Razorpay initialized");
-} catch (error) {
-  console.error("❌ Razorpay initialization failed:", error.message);
+} else {
+  console.warn("⚠️ Razorpay keys missing or placeholder — configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET");
 }
 
 exports.createPaymentOrder = async (req, res) => {
   try {
-    const { currency = "INR" } = req.body;
-    if (currency !== "INR") return res.status(400).json({ success: false, message: "Unsupported currency" });
-    const { total } = await getPricedCart(req.userId);
+    const { currency = "INR", couponCode, shippingAddressId } = req.body;
+    if (currency !== "INR") {
+      return res.status(400).json({ success: false, message: "Unsupported currency" });
+    }
 
-    // ✅ Check if Razorpay is initialized
+    const razorpay = getRazorpayClient();
     if (!razorpay) {
-      console.log("❌ Razorpay not initialized");
-      return res.status(500).json({
+      return res.status(503).json({
         success: false,
-        message: "Payment service not configured. Please contact support.",
+        message:
+          "Online payment gateway is not configured yet. Please add valid Razorpay API keys (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) on the server.",
       });
     }
 
-    // ✅ Convert to paise (Razorpay expects amount in paise)
-    const amountInPaise = Math.round(total * 100);
+    if (shippingAddressId) {
+      if (!mongoose.Types.ObjectId.isValid(shippingAddressId)) {
+        return res.status(400).json({ success: false, message: "Invalid delivery address selected" });
+      }
+      const addressDoc = await Address.findOne({ _id: shippingAddressId, userId: req.userId }).lean();
+      if (!addressDoc) {
+        return res.status(400).json({
+          success: false,
+          message: "Selected delivery address was not found for your account",
+        });
+      }
+    }
+
+    const { total: subtotal } = await getPricedCart(req.userId);
+    const { code: appliedCode, discountAmount } = await calculateCouponDiscount(
+      couponCode,
+      subtotal,
+      req.userId
+    );
+    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    const amountInPaise = Math.round(finalTotal * 100);
+
+    if (amountInPaise < 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Minimum payable amount for online payment is ₹1.00. Use Cash on Delivery for zero-balance orders.",
+      });
+    }
 
     const options = {
       amount: amountInPaise,
-      currency: currency,
-      receipt: `receipt_${Date.now()}`,
+      currency,
+      receipt: `sk_${String(req.userId).slice(-6)}_${Date.now()}`,
       payment_capture: 1,
+      notes: {
+        userId: String(req.userId),
+        subtotal: String(subtotal),
+        discount: String(discountAmount),
+        ...(appliedCode ? { couponCode: appliedCode } : {}),
+        ...(shippingAddressId ? { shippingAddressId: String(shippingAddressId) } : {}),
+      },
     };
 
     const order = await razorpay.orders.create(options);
@@ -54,15 +121,23 @@ exports.createPaymentOrder = async (req, res) => {
         orderId: order.id,
         amount: order.amount,
         currency: order.currency,
+        keyId: String(process.env.RAZORPAY_KEY_ID).trim(),
+        subtotal,
+        discount: discountAmount,
+        couponCode: appliedCode,
+        finalTotal,
       },
     });
   } catch (error) {
-    console.error("❌ Payment order error:", error);
-    console.error("Error details:", error.error);
-    const status = error.statusCode || 500;
+    console.error("❌ Payment order error:", error?.error || error);
+    const status = error.statusCode || (error.statusCode === 400 ? 400 : 500);
     return res.status(status).json({
       success: false,
-      message: status === 400 ? error.message : "Failed to create payment order",
+      message:
+        status === 400
+          ? error.message
+          : extractRazorpayErrorMessage(error, "Failed to create payment order"),
+      ...(error.unavailableItems ? { unavailableItems: error.unavailableItems } : {}),
     });
   }
 };
@@ -74,33 +149,108 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       razorpay_payment_id,
       razorpay_signature,
       shippingAddressId,
+      couponCode,
     } = req.body;
 
     const userId = req.userId;
 
-    // Verify signature
-    const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET);
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing Razorpay payment verification details",
+      });
+    }
+
+    if (!shippingAddressId || !mongoose.Types.ObjectId.isValid(shippingAddressId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid delivery address",
+      });
+    }
+
+    const addressDoc = await Address.findOne({ _id: shippingAddressId, userId }).lean();
+    if (!addressDoc) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected delivery address was not found for your account",
+      });
+    }
+
+    const razorpay = getRazorpayClient();
+    if (!razorpay) {
+      return res.status(503).json({
+        success: false,
+        message: "Online payment gateway is not configured on the server.",
+      });
+    }
+
+    // Verify Razorpay HMAC-SHA256 signature safely
+    const hmac = crypto.createHmac("sha256", String(process.env.RAZORPAY_KEY_SECRET).trim());
     hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
     const generatedSignature = hmac.digest("hex");
 
-    if (generatedSignature !== razorpay_signature) {
+    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+    const genBuf = Buffer.from(generatedSignature, "utf8");
+    if (sigBuf.length !== genBuf.length || !crypto.timingSafeEqual(sigBuf, genBuf)) {
       return res.status(400).json({
         success: false,
         message: "Invalid payment signature",
       });
     }
 
-    // Create order
-    const { products, total } = await getPricedCart(userId);
-    const paymentOrder = await razorpay.orders.fetch(razorpay_order_id);
-    if (paymentOrder.amount !== Math.round(total * 100) || paymentOrder.currency !== "INR") {
-      return res.status(400).json({ success: false, message: "Payment amount does not match the current cart" });
+    // Idempotency guard: avoid duplicate order creation if verify callback is retried
+    const existingOrder = await Order.findOne({
+      userId,
+      razorpayOrderId: razorpay_order_id,
+    });
+    if (existingOrder) {
+      return res.status(200).json({
+        success: true,
+        message: "Order already verified",
+        data: existingOrder,
+      });
     }
+
+    const { products, total: subtotal } = await getPricedCart(userId);
+    const { code: appliedCode, discountAmount } = await calculateCouponDiscount(
+      couponCode,
+      subtotal,
+      userId
+    );
+    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    const expectedPaise = Math.round(finalTotal * 100);
+
+    const paymentOrder = await razorpay.orders.fetch(razorpay_order_id);
+    if (paymentOrder.amount !== expectedPaise || paymentOrder.currency !== "INR") {
+      return res.status(400).json({
+        success: false,
+        message: "Payment amount does not match the current cart",
+      });
+    }
+
+    // Fetch exact payment instrument metadata (card network, UPI/GPay VPA, bank, wallet)
+    let paymentDetails = null;
+    try {
+      paymentDetails = await razorpay.payments.fetch(razorpay_payment_id);
+      if (paymentDetails?.status === "failed") {
+        return res.status(400).json({
+          success: false,
+          message: paymentDetails.error_description || "Payment failed at gateway",
+        });
+      }
+    } catch (fetchErr) {
+      console.warn("Could not fetch Razorpay payment metadata:", fetchErr?.message);
+    }
+
     const order = await createOrderWithInventory(Order, {
-      userId: userId,
+      userId,
       shippingAddress: shippingAddressId,
       products,
-      orderValue: total,
+      subtotal,
+      discount: discountAmount,
+      couponCode: appliedCode,
+      orderValue: finalTotal,
+      totalAmount: finalTotal,
       paymentMethod: "razorpay",
       paymentStatus: "paid",
       razorpayOrderId: razorpay_order_id,
@@ -111,30 +261,71 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
           status: "pending",
           changedAt: new Date(),
           changedByRole: "system",
-          note: "Order created",
+          note: paymentDetails?.method
+            ? `Order created (Online payment via ${paymentDetails.method.toUpperCase()})`
+            : "Order created (Online payment verified)",
         },
       ],
     });
+
+    try {
+      await Payment.create({
+        orderId: order._id,
+        userId,
+        amount: finalTotal,
+        currency: "INR",
+        paymentGateway: "razorpay",
+        gatewayPaymentId: razorpay_payment_id,
+        gatewayOrderId: razorpay_order_id,
+        gatewaySignature: razorpay_signature,
+        status: "paid",
+        method: normalizePaymentMethod(paymentDetails?.method),
+        email: paymentDetails?.email || addressDoc.email || undefined,
+        contact: paymentDetails?.contact || addressDoc.mobile || undefined,
+        metadata: paymentDetails
+          ? {
+              rawMethod: paymentDetails.method,
+              vpa: paymentDetails.vpa,
+              bank: paymentDetails.bank,
+              wallet: paymentDetails.wallet,
+              cardNetwork: paymentDetails.card?.network,
+              cardType: paymentDetails.card?.type,
+              cardLast4: paymentDetails.card?.last4,
+            }
+          : undefined,
+      });
+    } catch (payRecordErr) {
+      console.warn("Could not store Payment record:", payRecordErr?.message);
+    }
+
+    await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
+
+    if (appliedCode) {
+      await markCouponUsed(appliedCode, userId);
+    }
 
     await notifyOrderEvent(order._id, { type: "created", status: "pending" });
 
     // Clear cart
     await Cart.findOneAndUpdate(
-      { userId: userId },
+      { userId },
       { $set: { products: [], cartValue: 0 } }
     );
 
     return res.status(200).json({
       success: true,
-      message: "Order created successfully",
+      message: "Payment verified and order placed successfully",
       data: order,
     });
   } catch (error) {
     console.error("❌ Verify payment error:", error);
-    const status = error.statusCode || (error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
+    const status =
+      error.statusCode ||
+      (error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
     return res.status(status).json({
       success: false,
-      message: error.message,
+      message: extractRazorpayErrorMessage(error, "Payment verification failed"),
+      ...(error.unavailableItems ? { unavailableItems: error.unavailableItems } : {}),
     });
   }
 };
@@ -184,24 +375,24 @@ exports.createPrimePaymentOrder = async (req, res) => {
     const amount = priceMap[plan] || 499;
     const amountInPaise = amount * 100;
 
-    let razorpayOrderId = null;
-    if (razorpay) {
-      try {
-        const order = await razorpay.orders.create({
-          amount: amountInPaise,
-          currency: "INR",
-          receipt: `prime_${userId.toString().slice(-6)}_${Date.now()}`,
-          notes: {
-            userId: userId.toString(),
-            plan,
-            type: "prime_subscription",
-          },
-        });
-        razorpayOrderId = order.id;
-      } catch (err) {
-        console.warn("Razorpay Prime order creation:", err.message);
-      }
+    const razorpay = getRazorpayClient();
+    if (!razorpay) {
+      return res.status(503).json({
+        success: false,
+        message: "Online payment gateway is not configured on the server.",
+      });
     }
+
+    const order = await razorpay.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: `prime_${userId.toString().slice(-6)}_${Date.now()}`,
+      notes: {
+        userId: userId.toString(),
+        plan,
+        type: "prime_subscription",
+      },
+    });
 
     return res.status(200).json({
       success: true,
@@ -209,14 +400,17 @@ exports.createPrimePaymentOrder = async (req, res) => {
         plan,
         amount,
         currency: "INR",
-        orderId: razorpayOrderId || `PRIME_ORD_${Date.now()}`,
-        razorpayKey: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        orderId: order.id,
+        razorpayKey: String(process.env.RAZORPAY_KEY_ID).trim(),
       },
     });
   } catch (error) {
     console.error("❌ Prime payment order error:", error);
     const status = error.statusCode || 500;
-    return res.status(status).json({ success: false, message: error.message });
+    return res.status(status).json({
+      success: false,
+      message: extractRazorpayErrorMessage(error, "Failed to create Prime payment order"),
+    });
   }
 };
 
@@ -227,7 +421,6 @@ exports.verifyPrimePayment = async (req, res) => {
       razorpay_payment_id,
       razorpay_order_id,
       razorpay_signature,
-      paymentMethod = "razorpay",
       upiRefId,
     } = req.body;
 
@@ -237,11 +430,16 @@ exports.verifyPrimePayment = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    if (razorpay_signature && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_KEY_SECRET !== "your_razorpay_key_secret_here") {
-      const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET);
+    if (razorpay_signature) {
+      if (!isValidRazorpayConfig() || !razorpay_order_id || !razorpay_payment_id) {
+        return res.status(400).json({ success: false, message: "Invalid Razorpay verification payload" });
+      }
+      const hmac = crypto.createHmac("sha256", String(process.env.RAZORPAY_KEY_SECRET).trim());
       hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
       const generatedSignature = hmac.digest("hex");
-      if (generatedSignature !== razorpay_signature) {
+      const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+      const genBuf = Buffer.from(generatedSignature, "utf8");
+      if (sigBuf.length !== genBuf.length || !crypto.timingSafeEqual(sigBuf, genBuf)) {
         return res.status(400).json({ success: false, message: "Invalid payment signature" });
       }
     }
@@ -283,6 +481,9 @@ exports.verifyPrimePayment = async (req, res) => {
   } catch (error) {
     console.error("❌ Verify Prime payment error:", error);
     const status = error.statusCode || 500;
-    return res.status(status).json({ success: false, message: error.message });
+    return res.status(status).json({
+      success: false,
+      message: extractRazorpayErrorMessage(error, "Failed to verify Prime payment"),
+    });
   }
 };
