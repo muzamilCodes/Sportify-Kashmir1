@@ -10,6 +10,11 @@ const { notifyOrderEvent } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
 const { calculateCouponDiscount, markCouponUsed } = require("../utilities/couponHelper");
+const {
+  generateTrackingMetadata,
+  fetchPopulatedOrder,
+  publishOrderUpdate,
+} = require("../utilities/orderLiveHub");
 
 const PLACEHOLDER_RE = /^your_/i;
 
@@ -254,6 +259,7 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       paymentMethod: orderPaymentMethod,
       paymentStatus: "paid",
       transactionId: tempTxnId,
+      ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
         {
@@ -266,8 +272,8 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       ],
     });
 
-    try {
-      await Payment.create({
+    await Promise.all([
+      Payment.create({
         orderId: order._id,
         userId,
         amount: finalTotal,
@@ -285,28 +291,24 @@ exports.checkoutWithSavedMethod = async (req, res) => {
           label: paymentLabel,
           ...metadataDetails,
         },
-      });
-    } catch (payRecordErr) {
-      console.warn("Could not store Payment record:", payRecordErr?.message);
-    }
+      }).catch((payRecordErr) => {
+        console.warn("Could not store Payment record:", payRecordErr?.message);
+      }),
+      User.findByIdAndUpdate(userId, { $push: { orders: order._id } }),
+      Cart.findOneAndUpdate({ userId }, { $set: { products: [], cartValue: 0 } }),
+      appliedCode ? markCouponUsed(appliedCode, userId) : Promise.resolve(),
+    ]);
 
-    await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
-
-    if (appliedCode) {
-      await markCouponUsed(appliedCode, userId);
-    }
-
-    await notifyOrderEvent(order._id, { type: "created", status: "pending" });
-
-    await Cart.findOneAndUpdate(
-      { userId },
-      { $set: { products: [], cartValue: 0 } }
-    );
+    const responseOrder = (await fetchPopulatedOrder(Order, order._id).catch(() => null)) || order;
+    void publishOrderUpdate(Order, responseOrder);
+    void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+      console.warn("Async order notification failed:", err?.message);
+    });
 
     return res.status(200).json({
       success: true,
       message: `Order placed via ${paymentLabel}!`,
-      data: order,
+      data: responseOrder,
     });
   } catch (error) {
     if (walletDebited && debitedAmount > 0) {
@@ -533,6 +535,7 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       paymentStatus: "paid",
       razorpayOrderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,
+      ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
         {
@@ -546,8 +549,8 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       ],
     });
 
-    try {
-      await Payment.create({
+    await Promise.all([
+      Payment.create({
         orderId: order._id,
         userId,
         amount: finalTotal,
@@ -571,29 +574,24 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
             cardLast4: paymentDetails.card?.last4,
           }
           : undefined,
-      });
-    } catch (payRecordErr) {
-      console.warn("Could not store Payment record:", payRecordErr?.message);
-    }
+      }).catch((payRecordErr) => {
+        console.warn("Could not store Payment record:", payRecordErr?.message);
+      }),
+      User.findByIdAndUpdate(userId, { $push: { orders: order._id } }),
+      Cart.findOneAndUpdate({ userId }, { $set: { products: [], cartValue: 0 } }),
+      appliedCode ? markCouponUsed(appliedCode, userId) : Promise.resolve(),
+    ]);
 
-    await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
-
-    if (appliedCode) {
-      await markCouponUsed(appliedCode, userId);
-    }
-
-    await notifyOrderEvent(order._id, { type: "created", status: "pending" });
-
-    // Clear cart
-    await Cart.findOneAndUpdate(
-      { userId },
-      { $set: { products: [], cartValue: 0 } }
-    );
+    const responseOrder = (await fetchPopulatedOrder(Order, order._id).catch(() => null)) || order;
+    void publishOrderUpdate(Order, responseOrder);
+    void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+      console.warn("Async order notification failed:", err?.message);
+    });
 
     return res.status(200).json({
       success: true,
       message: "Payment verified and order placed successfully",
-      data: order,
+      data: responseOrder,
     });
   } catch (error) {
     console.error("❌ Verify payment error:", error);

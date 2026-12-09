@@ -45,6 +45,14 @@ const orderSchema = new mongoose.Schema(
     razorpayOrderId: String,
     razorpayPaymentId: String,
     transactionId: String,
+    trackingId: { type: String, trim: true },
+    courierPartner: { type: String, default: "Sportify Kashmir Express", trim: true },
+    trackingLocation: {
+      type: String,
+      default: "Order Received • Sangam Fulfilment Warehouse, Kashmir",
+      trim: true,
+    },
+    estimatedDeliveryAt: { type: Date },
 
     paymentStatus: {
       type: String,
@@ -120,5 +128,6 @@ orderSchema.index({ userId: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
 orderSchema.index({ paymentStatus: 1 });
 orderSchema.index({ razorpayOrderId: 1 });
+orderSchema.index({ trackingId: 1 });
 
 module.exports = mongoose.model("Order", orderSchema);

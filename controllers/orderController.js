@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const Cart = require("../models/cartModel");
 const Order = require("../models/orderModel");
 const Coupon = require("../models/couponModel");
@@ -10,6 +11,43 @@ const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNo
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
 const { calculateCouponDiscount, markCouponUsed } = require("../utilities/couponHelper");
+const {
+  generateTrackingMetadata,
+  getDefaultLocationForStatus,
+  fetchPopulatedOrder,
+  publishOrderUpdate,
+  subscribeOrder,
+  subscribeUserOrders,
+} = require("../utilities/orderLiveHub");
+
+function extractStreamUserId(req) {
+  let token;
+  const authHeader = req.headers?.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.split(" ")[1];
+  } else if (req.query?.token) {
+    token = String(req.query.token);
+  }
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, process.env.SECRET_KEY);
+    return decoded.userId || decoded.id || null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveOrderByIdentifier(orderIdParam) {
+  if (!orderIdParam) return null;
+  const query = mongoose.Types.ObjectId.isValid(orderIdParam)
+    ? { _id: orderIdParam }
+    : { $or: [{ trackingId: orderIdParam }, { orderId: orderIdParam }] };
+  return Order.findOne(query)
+    .populate("userId", "username email mobile isAdmin")
+    .populate("shippingAddress", "firstName lastName street city state pincode email mobile")
+    .populate("products.productId", "name price discount productImgUrls")
+    .lean();
+}
 
 async function getActingUser(req) {
   if (!req.userId) return null;
@@ -68,6 +106,7 @@ exports.createOrder = async (req, res) => {
       shippingAddress: addressId,
       products: productsArr,
       orderValue: orderValue,
+      ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
         {
@@ -82,7 +121,10 @@ exports.createOrder = async (req, res) => {
     if (order) {
       user.orders.push(order._id);
       await user.save();
-      await notifyOrderEvent(order._id, { type: "created", status: "pending" });
+      void publishOrderUpdate(Order, order._id);
+      void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+        console.warn("Async order notification failed:", err?.message);
+      });
 
       resHandler(res, 200, "Order created Succesfully!", order);
     }
@@ -129,6 +171,7 @@ exports.createCartorder = async (req, res) => {
       shippingAddress: addressId,
       products,
       orderValue,
+      ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
         {
@@ -144,9 +187,11 @@ exports.createCartorder = async (req, res) => {
       user.orders.push(createOrder._id);
       cart.cartValue = 0
       cart.products = []
-      await user.save();
-      await cart.save();
-      await notifyOrderEvent(createOrder._id, { type: "created", status: "pending" });
+      await Promise.all([user.save(), cart.save()]);
+      void publishOrderUpdate(Order, createOrder._id);
+      void notifyOrderEvent(createOrder._id, { type: "created", status: "pending" }).catch((err) => {
+        console.warn("Async order notification failed:", err?.message);
+      });
       resHandler(res, 201, "Order Created", createOrder);
     }
   } catch (error) {
@@ -210,21 +255,43 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       await releaseOrderInventory(order);
     }
 
+    const customLocation =
+      typeof req.body?.trackingLocation === "string" && req.body.trackingLocation.trim()
+        ? req.body.trackingLocation.trim()
+        : null;
+    const customCourier =
+      typeof req.body?.courierPartner === "string" && req.body.courierPartner.trim()
+        ? req.body.courierPartner.trim()
+        : null;
+    const customNote =
+      typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : null;
+
     order.orderStatus = normalizedStatus;
+    if (!order.trackingId) {
+      const generated = generateTrackingMetadata(order.createdAt || new Date());
+      order.trackingId = generated.trackingId;
+      if (!order.estimatedDeliveryAt) order.estimatedDeliveryAt = generated.estimatedDeliveryAt;
+    }
+    order.trackingLocation = customLocation || getDefaultLocationForStatus(normalizedStatus);
+    if (customCourier) order.courierPartner = customCourier;
+
     order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
     order.statusHistory.push({
       status: normalizedStatus,
       changedAt: new Date(),
       changedByRole: actingUser?.isAdmin ? "admin" : "customer",
       changedByUser: req.userId,
-      note: getStatusHistoryNote(normalizedStatus, actingUser?.isAdmin ? "admin" : "customer"),
+      note: customNote || getStatusHistoryNote(normalizedStatus, actingUser?.isAdmin ? "admin" : "customer"),
     });
 
     await order.save();
 
-    await notifyOrderEvent(order._id, {
-      type: normalizedStatus === "cancelled" ? "status" : "status",
+    void publishOrderUpdate(Order, order._id);
+    void notifyOrderEvent(order._id, {
+      type: "status",
       status: normalizedStatus,
+    }).catch((err) => {
+      console.warn("Async status notification failed:", err?.message);
     });
 
     return res.status(200).json({ success: true, message: `Order ${normalizedStatus}!`, order });
@@ -280,10 +347,7 @@ exports.fetchAllOrders = async (req, res) => {
 exports.fetchOrderById = async (req, res) => {
   try {
     const { orderId } = req.params;
-    const order = await Order.findById(orderId)
-      .populate('userId', 'username email mobile isAdmin')
-      .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
-      .populate('products.productId', 'name price productImgUrls');
+    const order = await resolveOrderByIdentifier(orderId);
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
@@ -341,6 +405,7 @@ exports.createOrderFromCheckout = async (req, res) => {
 
     orderData.products = cart.products;
     orderData.orderValue = cart.cartValue;
+    Object.assign(orderData, generateTrackingMetadata());
     orderData.statusHistory = [
       {
         status: "pending",
@@ -370,7 +435,10 @@ exports.createOrderFromCheckout = async (req, res) => {
       if (userId) {
         await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
       }
-      await notifyOrderEvent(order._id, { type: "created", status: "pending" });
+      void publishOrderUpdate(Order, order._id);
+      void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+        console.warn("Async order notification failed:", err?.message);
+      });
 
       return res.status(200).json({
         success: true,
@@ -386,18 +454,24 @@ exports.createOrderFromCheckout = async (req, res) => {
       if (userId) {
         cart.products = [];
         cart.cartValue = 0;
-        await cart.save();
-        await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
+        await Promise.all([
+          cart.save(),
+          User.findByIdAndUpdate(userId, { $push: { orders: order._id } }),
+        ]);
       } else {
         await Cart.findByIdAndDelete(cartId);
       }
 
-      await notifyOrderEvent(order._id, { type: "created", status: "pending" });
+      const responseOrder = (await fetchPopulatedOrder(Order, order._id).catch(() => null)) || order;
+      void publishOrderUpdate(Order, responseOrder);
+      void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+        console.warn("Async order notification failed:", err?.message);
+      });
 
       return res.status(200).json({
         success: true,
         message: "Order placed successfully",
-        data: { order }
+        data: { order: responseOrder }
       });
     }
   } catch (error) {
@@ -558,6 +632,7 @@ exports.verifyAndCreateOrder = async (req, res) => {
       paymentStatus: "paid",
       razorpayOrderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,
+      ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
         {
@@ -582,29 +657,26 @@ exports.verifyAndCreateOrder = async (req, res) => {
 
     const order = await createOrderWithInventory(Order, orderData);
 
-    // Burn/mark coupon as used
-    if (req.body.couponCode) {
-      await markCouponUsed(req.body.couponCode, userId);
-    }
+    await Promise.all([
+      req.body.couponCode ? markCouponUsed(req.body.couponCode, userId) : Promise.resolve(),
+      userId
+        ? Cart.findOneAndUpdate({ userId: userId }, { $set: { products: [], cartValue: 0 } })
+        : Promise.resolve(),
+      userId
+        ? User.findByIdAndUpdate(userId, { $push: { orders: order._id } })
+        : Promise.resolve(),
+    ]);
 
-    await notifyOrderEvent(order._id, { type: "created", status: "pending" });
-
-    // Clear cart
-    if (userId) {
-      await Cart.findOneAndUpdate(
-        { userId: userId },
-        { $set: { products: [], cartValue: 0 } }
-      );
-
-      await User.findByIdAndUpdate(userId, {
-        $push: { orders: order._id },
-      });
-    }
+    const responseOrder = (await fetchPopulatedOrder(Order, order._id).catch(() => null)) || order;
+    void publishOrderUpdate(Order, responseOrder);
+    void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+      console.warn("Async order notification failed:", err?.message);
+    });
 
     return res.status(200).json({
       success: true,
       message: "Order created successfully",
-      data: order,
+      data: responseOrder,
     });
   } catch (error) {
     console.error("Verify and create order error:", error);
@@ -625,8 +697,9 @@ exports.getUserOrders = async (req, res) => {
     const orders = await Order.find({ userId })
       .populate('userId', 'username email mobile isAdmin')
       .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
-      .populate('products.productId', 'name price productImgUrls')
-      .sort({ createdAt: -1 });
+      .populate('products.productId', 'name price discount productImgUrls')
+      .sort({ createdAt: -1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -680,6 +753,7 @@ exports.createCODOrder = async (req, res) => {
       totalAmount: orderFinalValue,
       paymentMethod: "cod",
       paymentStatus: "pending",
+      ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
         {
@@ -697,25 +771,23 @@ exports.createCODOrder = async (req, res) => {
     }
 
     const order = await createOrderWithInventory(Order, orderData);
-    await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
 
-    // Mark and burn coupon so it cannot be reused ever
-    if (couponCode) {
-      await markCouponUsed(couponCode, userId);
-    }
+    await Promise.all([
+      User.findByIdAndUpdate(userId, { $push: { orders: order._id } }),
+      couponCode ? markCouponUsed(couponCode, userId) : Promise.resolve(),
+      Cart.findOneAndUpdate({ userId: userId }, { $set: { products: [], cartValue: 0 } }),
+    ]);
 
-    // Clear cart
-    await Cart.findOneAndUpdate(
-      { userId: userId },
-      { $set: { products: [], cartValue: 0 } }
-    );
-
-    await notifyOrderEvent(order._id, { type: "created", status: "pending" });
+    const responseOrder = (await fetchPopulatedOrder(Order, order._id).catch(() => null)) || order;
+    void publishOrderUpdate(Order, responseOrder);
+    void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
+      console.warn("Async order notification failed:", err?.message);
+    });
 
     return res.status(200).json({
       success: true,
       message: "COD Order placed successfully",
-      data: order,
+      data: responseOrder,
     });
   } catch (error) {
     console.error("COD Order error:", error);
@@ -1057,10 +1129,12 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
     });
 
     // Release reserved inventory
+    order.trackingLocation = getDefaultLocationForStatus("rejected");
     await releaseOrderInventory(order);
     await order.save();
+    void publishOrderUpdate(Order, order._id);
 
-    // Send Rejection Confirmation Email to customer
+    // Send Rejection Confirmation Email to customer (non-blocking)
     const customerEmail =
       order.shippingAddress?.email ||
       order.guestAddress?.email ||
@@ -1073,20 +1147,22 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
       "Customer";
 
     if (customerEmail) {
-      try {
-        const confirmHtml = sendEmail.getDeliveryRejectionConfirmedTemplate(
-          order,
-          customerName,
-          finalReason
-        );
-        await sendEmail(
-          customerEmail,
-          `❌ Order #${order._id.toString().slice(-8)} Marked as Rejected at Delivery`,
-          confirmHtml
-        );
-      } catch (e) {
-        console.warn("Failed to send rejection confirmation email:", e.message);
-      }
+      void Promise.resolve().then(async () => {
+        try {
+          const confirmHtml = sendEmail.getDeliveryRejectionConfirmedTemplate(
+            order,
+            customerName,
+            finalReason
+          );
+          await sendEmail(
+            customerEmail,
+            `❌ Order #${order._id.toString().slice(-8)} Marked as Rejected at Delivery`,
+            confirmHtml
+          );
+        } catch (e) {
+          console.warn("Failed to send rejection confirmation email:", e.message);
+        }
+      });
     }
 
     return res.status(200).json({
@@ -1234,6 +1310,200 @@ exports.getOrderInvoice = async (req, res) => {
   } catch (error) {
     console.error("getOrderInvoice error:", error);
     return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ✅ Fast tracking lookup by Mongo _id, orderId, or trackingId
+exports.trackOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const order = await resolveOrderByIdentifier(orderId);
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order or tracking ID not found" });
+    }
+    const actingUser = await getActingUser(req);
+    if (!actingUser?.isAdmin && String(order.userId?._id || order.userId) !== String(req.userId)) {
+      return res.status(403).json({ success: false, message: "You can only track your own orders" });
+    }
+    return res.status(200).json({ success: true, data: order });
+  } catch (error) {
+    console.error("trackOrder error:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch live tracking" });
+  }
+};
+
+// ✅ Live Server-Sent Events (SSE) stream for single order tracking
+exports.streamOrderTracking = async (req, res) => {
+  try {
+    const streamUserId = extractStreamUserId(req);
+    if (!streamUserId) {
+      return res.status(401).json({ success: false, message: "Unauthorized stream" });
+    }
+
+    const { orderId } = req.params;
+    const order = await resolveOrderByIdentifier(orderId);
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+
+    const actingUser = await User.findById(streamUserId).select("isAdmin").lean();
+    if (!actingUser?.isAdmin && String(order.userId?._id || order.userId) !== String(streamUserId)) {
+      return res.status(403).json({ success: false, message: "Forbidden" });
+    }
+
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+    const writeEvent = (eventName, payload) => {
+      if (res.writableEnded) return;
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    writeEvent("order", order);
+
+    const unsubscribe = subscribeOrder(order._id, (updatedOrder) => {
+      writeEvent("order", updatedOrder);
+    });
+
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(`: heartbeat ${Date.now()}\n\n`);
+      }
+    }, 25000);
+
+    req.on("close", () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+  } catch (error) {
+    console.error("streamOrderTracking error:", error);
+    if (!res.headersSent) {
+      return res.status(500).json({ success: false, message: "Failed to open live tracking stream" });
+    }
+  }
+};
+
+// ✅ Live SSE stream for all orders belonging to the authenticated buyer
+exports.streamUserOrders = async (req, res) => {
+  try {
+    const streamUserId = extractStreamUserId(req);
+    if (!streamUserId) {
+      return res.status(401).json({ success: false, message: "Unauthorized stream" });
+    }
+
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+    res.write(`event: ready\ndata: ${JSON.stringify({ userId: streamUserId })}\n\n`);
+
+    const unsubscribe = subscribeUserOrders(streamUserId, (updatedOrder) => {
+      if (!res.writableEnded) {
+        res.write(`event: order\ndata: ${JSON.stringify(updatedOrder)}\n\n`);
+      }
+    });
+
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(`: heartbeat ${Date.now()}\n\n`);
+      }
+    }, 25000);
+
+    req.on("close", () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+  } catch (error) {
+    console.error("streamUserOrders error:", error);
+    if (!res.headersSent) {
+      return res.status(500).json({ success: false, message: "Failed to open orders stream" });
+    }
+  }
+};
+
+// ✅ Admin checkpoint update for live location, courier partner, and status
+exports.updateOrderTracking = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { orderStatus, trackingLocation, courierPartner, trackingId, estimatedDeliveryAt, note } =
+      req.body || {};
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+
+    let nextStatus = normalizeOrderStatus(order.orderStatus);
+    if (orderStatus) {
+      nextStatus = normalizeOrderStatus(orderStatus);
+      const currentStatus = normalizeOrderStatus(order.orderStatus);
+      if (currentStatus === "delivered" && nextStatus !== "delivered") {
+        return res.status(400).json({ success: false, message: "Delivered order status cannot be reversed." });
+      }
+      if (currentStatus === "cancelled" && nextStatus !== "cancelled") {
+        return res.status(400).json({ success: false, message: "Cancelled order status cannot be reversed." });
+      }
+      if (nextStatus === "cancelled" && currentStatus !== "cancelled") {
+        await releaseOrderInventory(order);
+      }
+      order.orderStatus = nextStatus;
+    }
+
+    if (trackingId && String(trackingId).trim()) {
+      order.trackingId = String(trackingId).trim();
+    } else if (!order.trackingId) {
+      order.trackingId = generateTrackingMetadata(order.createdAt || new Date()).trackingId;
+    }
+
+    if (courierPartner && String(courierPartner).trim()) {
+      order.courierPartner = String(courierPartner).trim();
+    }
+
+    if (trackingLocation && String(trackingLocation).trim()) {
+      order.trackingLocation = String(trackingLocation).trim();
+    } else if (orderStatus) {
+      order.trackingLocation = getDefaultLocationForStatus(nextStatus);
+    }
+
+    if (estimatedDeliveryAt) {
+      const parsed = new Date(estimatedDeliveryAt);
+      if (!Number.isNaN(parsed.getTime())) order.estimatedDeliveryAt = parsed;
+    }
+
+    order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+    order.statusHistory.push({
+      status: nextStatus,
+      changedAt: new Date(),
+      changedByRole: "admin",
+      changedByUser: req.userId,
+      note:
+        (note && String(note).trim()) ||
+        `${order.trackingLocation || getStatusHistoryNote(nextStatus, "admin")}`,
+    });
+
+    await order.save();
+
+    const populated = (await fetchPopulatedOrder(Order, order._id).catch(() => null)) || order;
+    void publishOrderUpdate(Order, populated);
+    if (orderStatus) {
+      void notifyOrderEvent(order._id, { type: "status", status: nextStatus }).catch((err) => {
+        console.warn("Async tracking notification failed:", err?.message);
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Live order tracking updated",
+      data: populated,
+    });
+  } catch (error) {
+    console.error("updateOrderTracking error:", error);
+    return res.status(500).json({ success: false, message: error.message || "Failed to update tracking" });
   }
 };
 

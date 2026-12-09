@@ -25,8 +25,12 @@ router.put("/cancelled/:orderId", authorize, (req, res) => controller.updateOrde
 router.post("/delivery-rejection/send-otp/:orderId", authorize, controller.sendDeliveryRejectionOtp);
 router.post("/delivery-rejection/verify-otp/:orderId", authorize, controller.verifyDeliveryRejectionOtp);
 
-// ✅ Order fetch routes
+// ✅ Order fetch & live tracking routes
+router.get("/user-orders/stream", controller.streamUserOrders);
 router.get("/user-orders", authorize, controller.getUserOrders);
+router.get("/track/:orderId/stream", controller.streamOrderTracking);
+router.get("/track/:orderId", authorize, controller.trackOrder);
+router.put("/tracking/:orderId", admin, controller.updateOrderTracking);
 router.get("/fetchAllOrders", admin, controller.fetchAllOrders);
 router.get("/fetchOrderById/:orderId", authorize, controller.fetchOrderById);
 router.get("/:id/invoice", authorize, controller.getOrderInvoice);
