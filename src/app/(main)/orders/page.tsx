@@ -8,9 +8,13 @@ import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
+import { cachedJson } from "@/lib/clientCache";
 
 interface Order {
   _id: string;
+  trackingId?: string;
+  trackingLocation?: string;
+  courierPartner?: string;
   products: Array<{
     productId?: any;
     quantity: number;
@@ -58,8 +62,7 @@ export default function OrdersPage() {
 
         if (needsPopulation) {
           try {
-            const prodRes = await fetch(`${API_URL}/product/getAll`);
-            const prodData = await prodRes.json();
+            const prodData = await cachedJson<any>(`${API_URL}/product/getAll`);
             const allProds = Array.isArray(prodData?.data)
               ? prodData.data
               : prodData?.data?.items || [];
@@ -130,8 +133,36 @@ export default function OrdersPage() {
   };
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    void fetchOrders();
+
+    if (typeof window === "undefined") return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    let source: EventSource | null = null;
+    try {
+      source = new EventSource(`${API_URL}/orders/user-orders/stream?token=${encodeURIComponent(token)}`);
+      source.addEventListener("order", (evt: MessageEvent) => {
+        try {
+          const updatedOrder = JSON.parse(evt.data) as Order;
+          if (!updatedOrder?._id) return;
+          setOrders((prev) => {
+            const exists = prev.some((o) => o._id === updatedOrder._id);
+            if (!exists) return [updatedOrder, ...prev];
+            return prev.map((o) => (o._id === updatedOrder._id ? { ...o, ...updatedOrder } : o));
+          });
+        } catch {
+          // Ignore malformed stream payload
+        }
+      });
+    } catch {
+      // Ignore SSE errors on unsupported clients
+    }
+
+    return () => {
+      if (source) source.close();
+    };
+  }, [API_URL]);
 
   const normalizeStatus = (status: string) => {
     if (!status) return "pending";
@@ -252,6 +283,12 @@ export default function OrdersPage() {
                     <div className="flex-1 min-w-[200px]">
                       <p className="font-medium text-gray-800 truncate">{productName}</p>
                       <p className="text-sm text-gray-500">{order.products?.length || 1} item(s)</p>
+                      {(order.trackingId || order.trackingLocation) && (
+                        <p className="text-xs text-orange-600 font-medium mt-0.5 truncate">
+                          {order.trackingId ? `${order.trackingId} • ` : ""}
+                          {order.trackingLocation || ""}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 ml-auto flex-wrap">
                       <button
@@ -277,8 +314,8 @@ export default function OrdersPage() {
                         <Download className="w-3.5 h-3.5" /> Invoice
                       </button>
                       <Link href={`/orders/${order._id}`}>
-                        <button className="flex items-center gap-1 text-sm bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-full transition font-medium cursor-pointer">
-                          View Details <ChevronRight className="w-4 h-4" />
+                        <button className="flex items-center gap-1 text-xs sm:text-sm bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-full transition font-bold cursor-pointer shadow-xs">
+                          <Truck className="w-3.5 h-3.5" /> Track Live <ChevronRight className="w-4 h-4" />
                         </button>
                       </Link>
                     </div>

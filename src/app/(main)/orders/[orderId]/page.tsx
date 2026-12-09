@@ -25,11 +25,19 @@ import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
+import LiveOrderTracker, { LiveOrder } from "@/components/LiveOrderTracker";
+import { cachedJson } from "@/lib/clientCache";
 
 interface Order {
   _id: string;
+  orderId?: string;
+  trackingId?: string;
+  courierPartner?: string;
+  trackingLocation?: string;
+  estimatedDeliveryAt?: string;
   orderValue: number;
   paymentMethod: string;
+  paymentStatus?: string;
   orderStatus: string;
   createdAt: string;
   estimatedDelivery?: string;
@@ -111,8 +119,7 @@ export default function OrderDetailPage() {
           )
         ) {
           try {
-            const prodRes = await fetch(`${API_URL}/product/getAll`);
-            const prodData = await prodRes.json();
+            const prodData = await cachedJson<any>(`${API_URL}/product/getAll`);
             const allProds = Array.isArray(prodData?.data)
               ? prodData.data
               : prodData?.data?.items || [];
@@ -160,21 +167,28 @@ export default function OrderDetailPage() {
   };
 
   useEffect(() => {
-    fetchOrder();
-    const interval = setInterval(fetchOrder, 15000);
+    if (typeof window !== "undefined" && orderId) {
+      try {
+        const cached = sessionStorage.getItem(`sportify_recent_order_${String(orderId)}`);
+        if (cached) {
+          setOrder(JSON.parse(cached));
+          setLoading(false);
+        }
+      } catch {
+        // Ignore stale cache
+      }
+    }
 
-    fetch(`${API_URL}/product/getAll`)
-      .then((res) => res.json())
+    void fetchOrder();
+
+    void cachedJson<any>(`${API_URL}/product/getAll`)
       .then((data) => {
-        if (data.success && data.data) {
+        if (data?.success && data.data) {
           const list = Array.isArray(data.data) ? data.data : data.data.items || [];
-          const shuffled = [...list].sort(() => 0.5 - Math.random());
-          setRecommendedProducts(shuffled.slice(0, 4));
+          setRecommendedProducts(list.slice(0, 4));
         }
       })
       .catch(console.error);
-
-    return () => clearInterval(interval);
   }, [orderId]);
 
   const [removing, setRemoving] = useState(false);
@@ -426,53 +440,17 @@ export default function OrderDetailPage() {
             </div>
           )}
 
-          {/* Status Timeline */}
+          {/* Live Real-Time Product & Order Tracker (SSE + Fallback) */}
           <div className="p-6 border-b">
-            <h2 className="font-bold text-gray-800 mb-6 flex items-center gap-2">
-              <Clock className="w-5 h-5 text-orange-500" /> Order Progress
-            </h2>
-            <div className="relative">
-              <div className="flex justify-between">
-                {statusSteps.map((step, idx) => (
-                  <div key={step} className="flex-1 text-center relative z-10">
-                    <div
-                      className={`w-9 h-9 mx-auto rounded-full flex items-center justify-center transition-all
-                        ${
-                          idx <= currentStep
-                            ? "bg-green-500 text-white shadow-md"
-                            : "bg-gray-200 text-gray-400"
-                        }`}
-                    >
-                      {idx === 0 && <Clock className="w-4 h-4" />}
-                      {idx === 1 && <CheckCircle className="w-4 h-4" />}
-                      {idx === 2 && <Truck className="w-4 h-4" />}
-                      {idx === 3 && <Truck className="w-4 h-4" />}
-                      {idx === 4 && <CheckCircle className="w-4 h-4" />}
-                    </div>
-                    <p className="text-xs font-medium mt-2 capitalize text-gray-600">
-                      {step === "out_for_delivery" ? "Out for Delivery" : step}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <div className="absolute top-4 left-0 w-full h-0.5 bg-gray-200 -translate-y-1/2 z-0">
-                <div
-                  className="h-full bg-green-500 transition-all duration-500"
-                  style={{ width: `${(progressStep / (statusSteps.length - 1)) * 100}%` }}
-                />
-              </div>
-            </div>
-            <div className="mt-6 p-4 bg-orange-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Calendar className="w-6 h-6 text-orange-500" />
-                <div>
-                  <p className="text-sm text-gray-600">Estimated Delivery</p>
-                  <p className="font-semibold text-gray-900">
-                    {order.estimatedDelivery || "3-5 business days"}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <LiveOrderTracker
+              orderId={String(order._id || orderId)}
+              initialOrder={order as any}
+              onOrderUpdate={(updated: LiveOrder) =>
+                setOrder((prev) => (prev ? { ...prev, ...updated } : (updated as any)))
+              }
+              showProducts
+              showHistory
+            />
           </div>
 
           {/* Two column info */}
@@ -505,72 +483,6 @@ export default function OrderDetailPage() {
                   {order.paymentMethod === "cod" ? "Pending" : "Paid"}
                 </span>
               </p>
-            </div>
-          </div>
-
-          {/* Status History */}
-          {Array.isArray(order.statusHistory) && order.statusHistory.length > 0 && (
-            <div className="p-6 border-b">
-              <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                <Clock className="w-4 h-4" /> Status History
-              </h3>
-              <div className="space-y-3">
-                {order.statusHistory.map((entry, index) => (
-                  <div key={`${entry.status}-${index}`} className="flex gap-3 p-4 border rounded-xl bg-gray-50">
-                    <div className="mt-1 w-3 h-3 rounded-full bg-orange-500 shrink-0"></div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-medium text-gray-800">
-                          {getStatusLabel(entry.status)}
-                        </p>
-                        {entry.changedByRole ? (
-                          <span className="text-xs text-gray-500">by {entry.changedByRole}</span>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {entry.changedAt ? new Date(entry.changedAt).toLocaleString("en-IN") : ""}
-                      </p>
-                      {entry.note ? <p className="text-sm text-gray-600 mt-1">{entry.note}</p> : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Order Items */}
-          <div className="p-6 border-b">
-            <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <Package className="w-4 h-4" /> Order Items
-            </h3>
-            <div className="space-y-4">
-              {order.products.map((item, idx) => {
-                const product = item.productId;
-                const productName = product?.name || "Product";
-                const productPrice = Number(product?.price) || Number(item.price) || 0;
-                const quantity = Number(item.quantity) || 1;
-                const itemTotal = productPrice * quantity;
-                const imgUrl = resolveProductImage(product);
-                return (
-                  <div key={idx} className="flex gap-4 p-3 border rounded-xl bg-white shadow-sm">
-                    <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0 border border-gray-100 dark:border-gray-700 flex items-center justify-center">
-                      <ProductImage
-                        product={product}
-                        alt={productName}
-                        fill
-                        className="w-full h-full object-contain p-1"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-800">{productName}</p>
-                      <p className="text-sm text-gray-500 mt-1">Qty: {quantity}</p>
-                      <p className="text-orange-600 font-semibold mt-1">
-                        ₹{itemTotal.toFixed(2)}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </div>
 

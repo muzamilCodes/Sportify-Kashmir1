@@ -247,6 +247,7 @@ function ProductCardComponent({
   };
 
   const primeProductCache = () => {
+    router.prefetch("/checkout");
     if (product?._id) {
       setCachedJson(`${API_URL}/product/get/${product._id}`, {
         success: true,

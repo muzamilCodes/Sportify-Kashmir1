@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ProductImage from "@/components/ProductImage";
+import { cachedJson } from "@/lib/clientCache";
 import {
   ShoppingCart,
   Trash2,
@@ -272,8 +273,7 @@ export default function CheckoutPage() {
 
       if (needsPopulation) {
         try {
-          const prodRes = await fetch(`${API_URL}/product/getAll`);
-          const prodData = await prodRes.json();
+          const prodData = await cachedJson<any>(`${API_URL}/product/getAll`);
           const allProds = Array.isArray(prodData?.data)
             ? prodData.data
             : prodData?.data?.items || [];
@@ -360,9 +360,12 @@ export default function CheckoutPage() {
 
   // ✅ Add event listener for cart updates
   useEffect(() => {
-    fetchCart();
-    fetchAddresses();
-    void fetchPaymentConfigAndSavedMethods();
+    router.prefetch("/order-success");
+    void Promise.all([
+      fetchCart(),
+      fetchAddresses(),
+      fetchPaymentConfigAndSavedMethods(),
+    ]);
 
     const handleCartUpdate = () => {
       fetchCart();
@@ -744,9 +747,7 @@ export default function CheckoutPage() {
     const result = await response.json();
 
     if (result.success) {
-      await clearCartAfterOrder();
-      toast.success("Order placed successfully!");
-      router.push(`/order-success?order_id=${result.data._id}`);
+      completeOrderNavigation(result.data, "Order placed successfully!");
     } else {
       toast.error(result.message || "Failed to place order");
       fetchCart();
@@ -757,6 +758,24 @@ export default function CheckoutPage() {
   } finally {
     setLoading(false);
   }
+};
+
+const completeOrderNavigation = (orderPayload: any, message: string) => {
+  try {
+    if (orderPayload?._id && typeof window !== "undefined") {
+      sessionStorage.setItem(
+        `sportify_recent_order_${orderPayload._id}`,
+        JSON.stringify(orderPayload)
+      );
+    }
+    localStorage.removeItem("sportify_spin_coupon_v3");
+    window.dispatchEvent(new Event("cartUpdated"));
+  } catch {
+    // Ignore storage/event issues
+  }
+  void clearCartAfterOrder();
+  toast.success(message);
+  router.push(`/order-success?order_id=${orderPayload._id}`);
 };
 
 const clearCartAfterOrder = async () => {
@@ -930,9 +949,7 @@ const processRazorpayPayment = async () => {
           const verifyResult = await verifyResponse.json();
 
           if (verifyResponse.ok && verifyResult.success) {
-            await clearCartAfterOrder();
-            toast.success("Payment successful! Order placed.");
-            router.push(`/order-success?order_id=${verifyResult.data._id}`);
+            completeOrderNavigation(verifyResult.data, "Payment successful! Order placed.");
           } else {
             toast.error(verifyResult.message || "Payment verification failed");
           }
@@ -1162,9 +1179,7 @@ const processRazorpayPayment = async () => {
 
       const result = await response.json();
       if (response.ok && result.success) {
-        await clearCartAfterOrder();
-        toast.success(result.message || "Payment successful! Order placed.");
-        router.push(`/order-success?order_id=${result.data._id}`);
+        completeOrderNavigation(result.data, result.message || "Payment successful! Order placed.");
       } else {
         if (Array.isArray(result?.unavailableItems) && result.unavailableItems.length > 0) {
           void fetchCart();
