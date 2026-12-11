@@ -36,6 +36,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { STORE_CONFIG, calculateProductPricing } from "@/lib/storeConfig";
+import { computeCheckoutShipping, getSavedSpinCoupon } from "@/lib/spinWheelConfig";
 
 declare global {
   interface Window {
@@ -105,6 +107,7 @@ export default function CheckoutPage() {
     discountAmount: number;
     discountPercent?: number;
     discountType: string;
+    freeShipping?: boolean;
   } | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
@@ -394,43 +397,42 @@ export default function CheckoutPage() {
     };
   }, []);
 
-  // Pre-fill spin wheel coupon if active
+  // Pre-fill and auto-apply spin wheel coupon if active & eligible
   useEffect(() => {
-    const savedSpin = localStorage.getItem("sportify_spin_coupon_v3");
-    if (savedSpin) {
-      try {
-        const parsed = JSON.parse(savedSpin);
-        if (parsed.expiresAt > Date.now() && parsed.code) {
-          setCouponCode(parsed.code);
-        }
-      } catch {}
+    const savedSpin = getSavedSpinCoupon();
+    if (savedSpin?.code) {
+      setCouponCode(savedSpin.code);
     }
+    const onSpinWon = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.code) setCouponCode(detail.code);
+    };
+    window.addEventListener("sportify:spin-won", onSpinWon);
+    return () => window.removeEventListener("sportify:spin-won", onSpinWon);
   }, []);
+
+  useEffect(() => {
+    const savedSpin = getSavedSpinCoupon();
+    if (!savedSpin?.code || subtotal <= 0 || appliedCoupon?.code === savedSpin.code) return;
+    if (savedSpin.minOrderValue > 0 && subtotal < savedSpin.minOrderValue) return;
+    void validateCouponCode(savedSpin.code, subtotal, true);
+  }, [subtotal]);
 
   const calculateTotals = (items: CartItem[]) => {
     let sub = 0;
     items.forEach((item) => {
       const product = item.productId && typeof item.productId === "object" ? item.productId : (item as any);
-      let price = product.price;
-      if (product.discount && product.discount > 0) {
-        price = price - (price * product.discount) / 100;
-      }
-      sub += price * item.quantity;
+      const { finalPrice } = calculateProductPricing(product.price, product.discount);
+      const fee = Number((item as any).customizationFee || 0);
+      sub += (finalPrice + fee) * item.quantity;
     });
     setSubtotal(sub);
     setTotalAmount(sub);
   };
 
-  const applyCoupon = async () => {
-    if (!couponCode.trim()) {
-      toast.error("Please enter a coupon code");
-      return;
-    }
-
-    if (subtotal <= 0) {
-      toast.error("Your cart is empty");
-      return;
-    }
+  const validateCouponCode = async (rawCode: string, orderSubtotal: number, silent = false) => {
+    const clean = rawCode.trim().toUpperCase();
+    if (!clean || orderSubtotal <= 0) return;
 
     setValidatingCoupon(true);
     try {
@@ -442,8 +444,8 @@ export default function CheckoutPage() {
           ...(token && { Authorization: `Bearer ${token}` }),
         },
         body: JSON.stringify({
-          code: couponCode.trim().toUpperCase(),
-          orderAmount: subtotal,
+          code: clean,
+          orderAmount: orderSubtotal,
         }),
       });
 
@@ -451,19 +453,32 @@ export default function CheckoutPage() {
       if (result.success && result.data) {
         setAppliedCoupon({
           code: result.data.code,
-          discountAmount: result.data.discountAmount,
+          discountAmount: Number(result.data.discountAmount || 0),
           discountPercent: result.data.discountValue,
           discountType: result.data.discountType,
+          freeShipping: Boolean(result.data.freeShipping || result.data.discountType === "Free Shipping"),
         });
-        toast.success(`🎉 ${result.message || "Coupon applied!"}`);
-      } else {
+        if (!silent) toast.success(`🎉 ${result.message || "Coupon applied!"}`);
+      } else if (!silent) {
         toast.error(result.message || "Invalid or expired coupon code");
       }
     } catch {
-      toast.error("Failed to validate coupon");
+      if (!silent) toast.error("Failed to validate coupon");
     } finally {
       setValidatingCoupon(false);
     }
+  };
+
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) {
+      toast.error("Please enter a coupon code");
+      return;
+    }
+    if (subtotal <= 0) {
+      toast.error("Your cart is empty");
+      return;
+    }
+    await validateCouponCode(couponCode, subtotal, false);
   };
 
   const removeCoupon = () => {
@@ -692,11 +707,9 @@ export default function CheckoutPage() {
 
   const getItemPrice = (item: CartItem) => {
     const product = item.productId && typeof item.productId === "object" ? item.productId : (item as any);
-    let price = product.price;
-    if (product.discount && product.discount > 0) {
-      price = price - (price * product.discount) / 100;
-    }
-    return Math.round(price);
+    const { finalPrice } = calculateProductPricing(product.price, product.discount);
+    const fee = Number((item as any).customizationFee || 0);
+    return finalPrice + fee;
   };
 
   const placeOrderCOD = async () => {
@@ -1219,7 +1232,12 @@ const handlePayment = () => {
 };
 
 const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
-const shippingCost = 0;
+const shippingCost = computeCheckoutShipping(
+  subtotal,
+  selectedAddress?.pincode,
+  Boolean(appliedCoupon?.freeShipping),
+  freeShippingThreshold
+);
 const activeCodFee = paymentMethod === "cod" ? codFee : 0;
 const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + activeCodFee);
 
@@ -2037,7 +2055,9 @@ return (
                         {appliedCoupon.code}
                       </span>
                       <span className="text-gray-500 text-[11px] block">
-                        Saved ₹{appliedCoupon.discountAmount.toFixed(2)} on this order
+                        {appliedCoupon.freeShipping
+                          ? "Free Shipping unlocked on this order"
+                          : `Saved ₹${appliedCoupon.discountAmount.toFixed(2)} on this order`}
                       </span>
                     </div>
                   </div>
@@ -2081,9 +2101,15 @@ return (
                   <span>-₹{appliedCoupon.discountAmount.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-gray-600 dark:text-gray-300">
                 <span>Shipping</span>
-                <span className="text-green-600 font-medium">Free</span>
+                {shippingCost === 0 ? (
+                  <span className="text-green-600 font-medium">
+                    Free{appliedCoupon?.freeShipping ? " (Spin Reward)" : ""}
+                  </span>
+                ) : (
+                  <span className="font-semibold">₹{shippingCost.toFixed(2)}</span>
+                )}
               </div>
               {activeCodFee > 0 && (
                 <div className="flex justify-between text-gray-600 dark:text-gray-300">

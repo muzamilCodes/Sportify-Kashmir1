@@ -21,6 +21,12 @@ import {
   Layers,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import {
+  SPIN_WHEEL_DEFAULTS,
+  SPIN_STORAGE_KEYS,
+  getActivePopupLock,
+  setActivePopupLock,
+} from "@/lib/spinWheelConfig";
 
 type PlatformType = "android" | "ios" | "desktop" | "qr";
 
@@ -116,7 +122,9 @@ export default function InstallPrompt() {
       setDeferredPrompt(null);
       if (typeof window !== "undefined") {
         (window as any).__pwaInstallPrompt = null;
+        localStorage.setItem(SPIN_STORAGE_KEYS.INSTALL_COMPLETED, String(Date.now()));
       }
+      setActivePopupLock(null);
       toast.success("Sportify Kashmir App installed successfully! 🎉");
     };
 
@@ -130,14 +138,44 @@ export default function InstallPrompt() {
     window.addEventListener("appinstalled", handleAppInstalled);
     window.addEventListener("show-pwa-install", handleManualTrigger);
 
-    // 7. Auto-show bottom banner gently after 2.5 seconds if not dismissed this session
-    const sessionDismissed = sessionStorage.getItem("sportify-install-minimized");
-    let timer: NodeJS.Timeout | null = null;
-    if (!sessionDismissed) {
-      timer = setTimeout(() => {
-        setShowBanner(true);
-      }, 2500);
-    }
+    // 7. Show Install App banner once after >= 45s AND after spin cycle finishes (respects 7-day "Later" snooze)
+    const completed = localStorage.getItem(SPIN_STORAGE_KEYS.INSTALL_COMPLETED);
+    const dismissedUntil = Number(localStorage.getItem(SPIN_STORAGE_KEYS.INSTALL_DISMISSED_UNTIL) || 0);
+    const isSnoozed = Boolean(completed) || (dismissedUntil > Date.now());
+    const minDelay = Math.max(45000, SPIN_WHEEL_DEFAULTS.installPromptDelayMs || 45000);
+    let minDelayElapsed = false;
+    let spinFinished = Boolean((window as any).__sportifySpinDone);
+
+    const tryOpenBanner = () => {
+      if (!minDelayElapsed || !spinFinished || isSnoozed) return;
+      if (getActivePopupLock() === "spin") return;
+      setActivePopupLock("install");
+      setShowBanner(true);
+    };
+
+    const timer = !isSnoozed
+      ? setTimeout(() => {
+          minDelayElapsed = true;
+          tryOpenBanner();
+        }, minDelay)
+      : null;
+
+    const handleSpinDone = () => {
+      spinFinished = true;
+      tryOpenBanner();
+    };
+    const handlePopupChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.active === "spin") {
+        setShowBanner(false);
+      } else if (detail?.active === null) {
+        spinFinished = true;
+        tryOpenBanner();
+      }
+    };
+
+    window.addEventListener("sportify:spin-done", handleSpinDone);
+    window.addEventListener("sportify:popup-change", handlePopupChange);
 
     return () => {
       if (timer) clearTimeout(timer);
@@ -145,6 +183,8 @@ export default function InstallPrompt() {
       window.removeEventListener("pwa-prompt-available", handlePromptAvailable);
       window.removeEventListener("appinstalled", handleAppInstalled);
       window.removeEventListener("show-pwa-install", handleManualTrigger);
+      window.removeEventListener("sportify:spin-done", handleSpinDone);
+      window.removeEventListener("sportify:popup-change", handlePopupChange);
     };
   }, []);
 
@@ -218,7 +258,9 @@ export default function InstallPrompt() {
 
   const handleDismissBanner = () => {
     setShowBanner(false);
-    sessionStorage.setItem("sportify-install-minimized", "true");
+    setActivePopupLock(null);
+    const sevenDaysMs = SPIN_WHEEL_DEFAULTS.installDismissDays * 24 * 60 * 60 * 1000;
+    localStorage.setItem(SPIN_STORAGE_KEYS.INSTALL_DISMISSED_UNTIL, String(Date.now() + sevenDaysMs));
   };
 
   const handleCopyLink = async () => {
@@ -259,105 +301,61 @@ export default function InstallPrompt() {
 
   return (
     <>
-      {/* ─── 1. Persistent Floating "Install App" Quick Pill Button (Desktop) ─── */}
-      {!showBanner && !isModalOpen && (
-        <button
-          type="button"
-          onClick={() => {
-            if (deferredPrompt) {
-              handleInstallClick();
-            } else {
-              setIsModalOpen(true);
-            }
-          }}
-          className="fixed bottom-6 right-20 md:right-22 z-30 hidden md:flex items-center gap-2.5 bg-gradient-to-r from-orange-500 via-amber-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-4 py-2.5 rounded-full shadow-xl shadow-orange-500/25 hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 font-bold text-xs border border-white/25 cursor-pointer group"
-          aria-label="Install Sportify Kashmir App"
-        >
-          <div className="relative w-5 h-5 rounded-full overflow-hidden shrink-0 border border-white/60 shadow-xs">
-            <Image
-              src="/icons/icon-192x192.png"
-              alt="Sportify"
-              width={20}
-              height={20}
-              className="object-cover"
-            />
-          </div>
-          <span className="tracking-wide">Install App</span>
-          <Download size={14} className="group-hover:translate-y-0.5 transition-transform" />
-        </button>
-      )}
-
-      {/* ─── 2. Auto Bottom Floating Banner ─── */}
+      {/* ─── Auto Bottom Floating Banner (Bottom-Left on Desktop, Slim Bottom Bar on Mobile; never overlaps WhatsApp) ─── */}
       {showBanner && (
         <div
-          className="fixed bottom-20 md:bottom-24 left-3 right-3 md:left-auto md:right-6 md:w-[390px] z-40 animate-slide-up"
+          className="fixed bottom-[64px] md:bottom-20 left-2 right-2 md:left-6 md:right-auto md:w-[360px] z-40 animate-slide-up"
           role="region"
           aria-label="App Installation Banner"
         >
-          <div className="bg-[var(--color-bg-elevated)] border-2 border-orange-500/40 dark:border-orange-500/30 rounded-3xl shadow-[0_12px_40px_rgba(249,115,22,0.18)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] p-4 relative overflow-hidden backdrop-blur-2xl transition-all">
-            {/* Top Accent Gradient Line */}
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-orange-500 via-amber-500 to-red-500 animate-pulse" />
+          <div className="bg-white dark:bg-[#0F172A] border border-[#F97316]/40 rounded-2xl shadow-xl p-2.5 sm:p-4 relative overflow-hidden">
+            {/* Top Accent Line */}
+            <div className="hidden md:block absolute top-0 left-0 right-0 h-1 bg-[#F97316]" />
 
-            {/* Close / Minimize Button */}
-            <button
-              type="button"
-              onClick={handleDismissBanner}
-              className="absolute top-3 right-3 p-1.5 rounded-full bg-[var(--color-bg-tertiary)] hover:bg-gray-200 dark:hover:bg-gray-700 text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] transition cursor-pointer"
-              aria-label="Close banner"
-            >
-              <X size={15} />
-            </button>
-
-            {/* Content Clickable Header */}
-            <div
-              onClick={handleInstallClick}
-              className="flex items-center gap-3.5 mb-3.5 cursor-pointer select-none group"
-            >
-              {/* App Icon with Glow */}
-              <div className="relative w-13 h-13 rounded-2xl overflow-hidden shadow-md shadow-orange-500/25 shrink-0 border-2 border-orange-500/40 bg-white group-hover:scale-105 transition-transform">
+            {/* Mobile slim layout + Desktop card layout */}
+            <div className="flex items-center gap-2.5 md:gap-3">
+              <div
+                onClick={handleInstallClick}
+                className="relative w-9 h-9 md:w-11 md:h-11 rounded-xl overflow-hidden shrink-0 border border-[#F97316]/40 bg-white cursor-pointer"
+              >
                 <Image
                   src="/icons/icon-192x192.png"
                   alt="Sportify Kashmir App Icon"
-                  width={52}
-                  height={52}
+                  width={44}
+                  height={44}
                   className="object-cover w-full h-full"
-                  priority
                 />
               </div>
 
-              <div className="flex-1 min-w-0 pr-6">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-extrabold text-[var(--color-text-primary)] text-base leading-tight truncate group-hover:text-orange-500 transition-colors">
-                    Sportify Kashmir
-                  </h3>
-                  <span className="text-[10px] bg-gradient-to-r from-orange-500 to-red-500 text-white font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
-                    App
-                  </span>
-                </div>
-                <p className="text-[var(--color-text-secondary)] text-xs mt-0.5 font-medium leading-snug">
-                  Fast shopping, live tracking & 1-tap access!
+              <div className="flex-1 min-w-0">
+                <h3 className="font-extrabold text-[#0F172A] dark:text-[#F8FAFC] text-xs md:text-sm leading-tight truncate">
+                  Install Sportify Kashmir App
+                </h3>
+                <p className="hidden md:block text-[#64748B] dark:text-slate-300 text-xs mt-0.5 leading-snug">
+                  Fast Kashmir shopping, order tracking &amp; offline browsing.
+                </p>
+                <p className="md:hidden text-[10px] text-[#64748B] dark:text-slate-300 truncate">
+                  Quick access &amp; order updates
                 </p>
               </div>
-            </div>
 
-            {/* Action Buttons */}
-            <div className="flex items-center gap-2 pt-1 border-t border-[var(--color-border-primary)]">
-              <button
-                type="button"
-                onClick={handleInstallClick}
-                className="flex-1 bg-gradient-to-r from-orange-500 via-orange-600 to-red-500 hover:from-orange-600 hover:to-red-600 text-white py-2.5 px-4 rounded-xl font-bold text-xs shadow-md shadow-orange-500/30 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-              >
-                <Download size={15} className="animate-bounce" />
-                <span>{deferredPrompt ? "Install App (1-Tap)" : "Install App Now"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDismissBanner}
-                className="px-3.5 py-2.5 rounded-xl border border-[var(--color-border-primary)] hover:bg-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)] font-semibold text-xs transition cursor-pointer"
-              >
-                Later
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="min-h-[44px] px-3 bg-[#F97316] hover:bg-orange-600 text-[#0F172A] rounded-xl font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <Download size={14} />
+                  <span>Install</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissBanner}
+                  className="min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[#64748B] dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+                >
+                  Later
+                </button>
+              </div>
             </div>
           </div>
         </div>

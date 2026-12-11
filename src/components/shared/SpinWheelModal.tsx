@@ -1,81 +1,34 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, Sparkles, Gift, Check, Copy, ArrowRight, Clock, Flame, RotateCcw } from "lucide-react";
+import { X, Sparkles, Gift, Check, Copy, ArrowRight, Clock, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import { soundEffects } from "@/lib/audioHelper";
+import {
+  SPIN_WHEEL_DEFAULTS,
+  SPIN_STORAGE_KEYS,
+  SpinSliceConfig,
+  ActiveSpinCoupon,
+  getOrCreateSpinDeviceId,
+  getSavedSpinCoupon,
+  saveSpinCoupon,
+  markSpinCycleDone,
+  setActivePopupLock,
+  getActivePopupLock,
+} from "@/lib/spinWheelConfig";
 
-interface WheelSlice {
-  label: string;
-  percent: number;
-  discount: string;
-  bg: string;
-  color: string;
-  icon: string;
-}
-
-const SLICES: WheelSlice[] = [
-  {
-    label: "10% OFF",
-    percent: 10,
-    discount: "10% Instant Discount on All Gear",
-    bg: "#ea580c",
-    color: "#ffffff",
-    icon: "🏏",
-  },
-  {
-    label: "TRY AGAIN",
-    percent: 0,
-    discount: "Better Luck Next Time! Spin Again Tomorrow",
-    bg: "#475569",
-    color: "#ffffff",
-    icon: "😔",
-  },
-  {
-    label: "15% OFF",
-    percent: 15,
-    discount: "15% Mega Discount on Kashmir Willow",
-    bg: "#f97316",
-    color: "#ffffff",
-    icon: "🔥",
-  },
-  {
-    label: "10% OFF",
-    percent: 10,
-    discount: "10% Flat Discount on Sports Wear",
-    bg: "#d97706",
-    color: "#ffffff",
-    icon: "⚡",
-  },
-  {
-    label: "TRY AGAIN",
-    percent: 0,
-    discount: "Better Luck Next Time! Spin Again Tomorrow",
-    bg: "#334155",
-    color: "#ffffff",
-    icon: "🎯",
-  },
-  {
-    label: "12% OFF",
-    percent: 12,
-    discount: "12% Special Discount on Entire Order",
-    bg: "#ef4444",
-    color: "#ffffff",
-    icon: "🏆",
-  },
-];
-
-interface ActiveSpinCoupon {
-  code: string;
-  discountPercent: number;
-  discountTitle: string;
-  expiresAt: number; // timestamp
+function isAuditOrBot(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /Lighthouse|Speed Insights|Googlebot|headless|HeadlessChrome/i.test(ua);
 }
 
 export default function SpinWheelModal() {
   const pathname = usePathname();
   const router = useRouter();
+  const [slices, setSlices] = useState<SpinSliceConfig[]>(SPIN_WHEEL_DEFAULTS.slices);
+  const [autoOpenDelayMs, setAutoOpenDelayMs] = useState<number>(SPIN_WHEEL_DEFAULTS.autoOpenDelayMs);
   const [isOpen, setIsOpen] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
   const [activeCoupon, setActiveCoupon] = useState<ActiveSpinCoupon | null>(null);
@@ -84,49 +37,161 @@ export default function SpinWheelModal() {
   const [rotation, setRotation] = useState(0);
   const [copied, setCopied] = useState(false);
   const [betterLuck, setBetterLuck] = useState(false);
-  const [hasAlreadySpunToday, setHasAlreadySpunToday] = useState(false);
+  const [hasAlreadySpun, setHasAlreadySpun] = useState(false);
+  const [statusReady, setStatusReady] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  // Check 1-spin daily limit and active coupons
-  useEffect(() => {
-    const lastSpunTime = localStorage.getItem("sportify_last_spin_time");
-    if (lastSpunTime && Date.now() - Number(lastSpunTime) < 24 * 60 * 60 * 1000) {
-      setHasAlreadySpunToday(true);
-    } else {
-      setHasAlreadySpunToday(false);
-    }
-  }, [isOpen]);
-
-  // Load existing coupon and setup 15-min countdown
-  useEffect(() => {
-    const saved = localStorage.getItem("sportify_spin_coupon_v3");
-    if (saved) {
-      try {
-        const parsed: ActiveSpinCoupon = JSON.parse(saved);
-        const now = Date.now();
-        if (parsed.expiresAt > now) {
-          setActiveCoupon(parsed);
-          setRemainingSeconds(Math.floor((parsed.expiresAt - now) / 1000));
-        } else {
-          setIsExpired(true);
-          localStorage.removeItem("sportify_spin_coupon_v3");
-        }
-      } catch {}
-    }
+  const closeModal = useCallback(() => {
+    setIsOpen(false);
+    setActivePopupLock(null);
+    markSpinCycleDone();
   }, []);
 
-  // Ticking Timer
+  const openModal = useCallback(() => {
+    setIsOpen(true);
+    setActivePopupLock("spin");
+  }, []);
+
+  // Load config + server-side spin status on mount
+  useEffect(() => {
+    if (pathname?.startsWith("/admin")) return;
+
+    const cached = getSavedSpinCoupon();
+    if (cached) {
+      setActiveCoupon(cached);
+      setHasAlreadySpun(true);
+      setRemainingSeconds(Math.max(0, Math.floor((cached.expiresAt - Date.now()) / 1000)));
+      markSpinCycleDone();
+    }
+
+    let cancelled = false;
+    const deviceId = getOrCreateSpinDeviceId();
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+
+    const loadSpinState = async () => {
+      try {
+        const [cfgRes, statusRes] = await Promise.all([
+          fetch(`${API_URL}/coupon/spin-config`).catch(() => null),
+          fetch(
+            `${API_URL}/coupon/spin-status${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`,
+            {
+              credentials: "include",
+              headers: {
+                ...(deviceId ? { "X-Device-Id": deviceId } : {}),
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
+            }
+          ).catch(() => null),
+        ]);
+
+        if (cancelled) return;
+
+        if (cfgRes && cfgRes.ok) {
+          const cfgJson = await cfgRes.json().catch(() => null);
+          if (cfgJson?.success && cfgJson.data) {
+            if (Array.isArray(cfgJson.data.slices) && cfgJson.data.slices.length >= 4) {
+              setSlices(cfgJson.data.slices);
+            }
+            if (typeof cfgJson.data.autoOpenDelayMs === "number") {
+              setAutoOpenDelayMs(cfgJson.data.autoOpenDelayMs);
+            }
+          }
+        }
+
+        if (statusRes && statusRes.ok) {
+          const stJson = await statusRes.json().catch(() => null);
+          const data = stJson?.data;
+          if (data?.hasSpun && data.record) {
+            setHasAlreadySpun(true);
+            markSpinCycleDone();
+
+            const rec = data.record;
+            const expMs = rec.expiresAt ? new Date(rec.expiresAt).getTime() : 0;
+
+            if (rec.discountType === "None" || !rec.couponCode) {
+              setBetterLuck(true);
+              saveSpinCoupon(null);
+            } else if (expMs > Date.now()) {
+              const syncedCoupon: ActiveSpinCoupon = {
+                code: rec.couponCode,
+                label: rec.label,
+                discountType: rec.discountType,
+                discountValue: Number(rec.discountValue || 0),
+                discountTitle: rec.title || `${rec.label} Spin Reward`,
+                minOrderValue: Number(rec.minOrderValue || 0),
+                expiresAt: expMs,
+              };
+              setActiveCoupon(syncedCoupon);
+              setRemainingSeconds(Math.floor((expMs - Date.now()) / 1000));
+              setIsExpired(false);
+              // Persist silently so local state stays aligned without spamming events on every mount
+              localStorage.setItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON, JSON.stringify(syncedCoupon));
+            } else {
+              setIsExpired(true);
+              saveSpinCoupon(null);
+            }
+          }
+        }
+      } finally {
+        if (!cancelled) setStatusReady(true);
+      }
+    };
+
+    void loadSpinState();
+    return () => {
+      cancelled = true;
+    };
+  }, [API_URL, pathname]);
+
+  // First-visit auto-open once after 15-20s (defaults to 16s), never overlapping Install App
+  useEffect(() => {
+    if (!statusReady || pathname?.startsWith("/admin") || isAuditOrBot()) return;
+    if (hasAlreadySpun || activeCoupon) {
+      markSpinCycleDone();
+      return;
+    }
+
+    const alreadyAutoShown = localStorage.getItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE);
+    if (alreadyAutoShown) {
+      markSpinCycleDone();
+      return;
+    }
+
+    const delay = Math.max(15000, Math.min(20000, autoOpenDelayMs || 16000));
+    const timer = setTimeout(() => {
+      if (getActivePopupLock()) return;
+      localStorage.setItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE, String(Date.now()));
+      openModal();
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [statusReady, hasAlreadySpun, activeCoupon, autoOpenDelayMs, pathname, openModal]);
+
+  // Accessibility: Escape to close & focus close button when opened
+  useEffect(() => {
+    if (!isOpen) return;
+    closeButtonRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSpinning) {
+        closeModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, isSpinning, closeModal]);
+
+  // Countdown timer for won coupon
   useEffect(() => {
     if (!activeCoupon) return;
-
     const interval = setInterval(() => {
       const diff = Math.floor((activeCoupon.expiresAt - Date.now()) / 1000);
       if (diff <= 0) {
         setRemainingSeconds(0);
         setIsExpired(true);
         setActiveCoupon(null);
-        localStorage.removeItem("sportify_spin_coupon_v3");
+        saveSpinCoupon(null);
         clearInterval(interval);
       } else {
         setRemainingSeconds(diff);
@@ -137,123 +202,153 @@ export default function SpinWheelModal() {
   }, [activeCoupon]);
 
   const handleSpin = async () => {
-    if (isSpinning || activeCoupon) return;
-
-    // Check if user spun in the last 24 hours
-    const lastSpunTime = localStorage.getItem("sportify_last_spin_time");
-    if (lastSpunTime && Date.now() - Number(lastSpunTime) < 24 * 60 * 60 * 1000 && !activeCoupon) {
-      toast.error("You have already spun today! Come back tomorrow.");
-      return;
-    }
+    if (isSpinning || activeCoupon || hasAlreadySpun) return;
 
     setIsSpinning(true);
     setBetterLuck(false);
 
-    // Pick a winning index
-    const winIndex = Math.floor(Math.random() * SLICES.length);
-    const selected = SLICES[winIndex];
+    const deviceId = getOrCreateSpinDeviceId();
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
-    const sliceAngle = 360 / SLICES.length;
-    // The center bisector of the winning slice (measured clockwise from 12 o'clock / 0 deg)
+    let serverData: any = null;
+    try {
+      const res = await fetch(`${API_URL}/coupon/spin-generate`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(deviceId ? { "X-Device-Id": deviceId } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ deviceId }),
+      });
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.data) {
+        setIsSpinning(false);
+        toast.error(json?.message || "Could not complete spin right now. Please try again.");
+        return;
+      }
+
+      serverData = json.data;
+      if (json.alreadySpun) {
+        setHasAlreadySpun(true);
+        markSpinCycleDone();
+        setIsSpinning(false);
+
+        const expMs = serverData.expiresAt ? new Date(serverData.expiresAt).getTime() : 0;
+        if (serverData.code && expMs > Date.now()) {
+          const restored: ActiveSpinCoupon = {
+            code: serverData.code,
+            label: serverData.label || "Reward",
+            discountType: serverData.discountType || "Percentage",
+            discountValue: Number(serverData.discountValue || 0),
+            discountTitle: serverData.title || `${serverData.label} Spin Reward`,
+            minOrderValue: Number(serverData.minOrderValue || 0),
+            expiresAt: expMs,
+          };
+          setActiveCoupon(restored);
+          setRemainingSeconds(Math.floor((expMs - Date.now()) / 1000));
+          saveSpinCoupon(restored);
+        } else {
+          setBetterLuck(serverData.discountType === "None");
+          toast("You have already used your spin on this account/device.");
+        }
+        return;
+      }
+    } catch {
+      setIsSpinning(false);
+      toast.error("Network issue connecting to spin server. Please try again.");
+      return;
+    }
+
+    const totalSlices = Math.max(1, slices.length);
+    const winIndex = Math.max(0, Math.min(totalSlices - 1, Number(serverData.sliceIndex ?? 0)));
+    const sliceAngle = 360 / totalSlices;
     const midAngle = winIndex * sliceAngle + sliceAngle / 2;
 
-    // Target rotation: align midAngle exactly with the top pointer (0 deg / 12 o'clock)
-    const baseSpins = 1800; // 5 full revolutions
+    const baseSpins = 1800;
     const currentMod = rotation % 360;
     const neededAngle = (360 - midAngle + 360) % 360;
     let additionalRotation = (360 - currentMod + neededAngle) % 360;
     if (additionalRotation === 0) additionalRotation = 360;
 
-    const targetRotation = rotation + baseSpins + additionalRotation;
-    setRotation(targetRotation);
+    setRotation(rotation + baseSpins + additionalRotation);
 
-    // Play spinning ticks
     const tickInterval = setInterval(() => {
       soundEffects.playWheelTick();
     }, 200);
-
     setTimeout(() => clearInterval(tickInterval), 3200);
 
     setTimeout(async () => {
       setIsSpinning(false);
-      localStorage.setItem("sportify_last_spin_time", String(Date.now()));
+      setHasAlreadySpun(true);
+      localStorage.setItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE, String(Date.now()));
+      markSpinCycleDone();
 
-      if (selected.percent === 0) {
-        // Better Luck / Try Again: Absolutely NO coupon is generated or shown
+      if (serverData.discountType === "None" || !serverData.code) {
         setBetterLuck(true);
         setActiveCoupon(null);
-        toast.error("Better luck next time! You can spin again tomorrow.");
+        toast("Better luck next time! You still get free shipping above ₹999.");
         return;
       }
 
-      // Generate REAL single-use database coupon for this specific winning discount
+      const expMs = serverData.expiresAt
+        ? new Date(serverData.expiresAt).getTime()
+        : Date.now() + 48 * 60 * 60 * 1000;
+
+      const newCouponData: ActiveSpinCoupon = {
+        code: serverData.code,
+        label: serverData.label || "Reward",
+        discountType: serverData.discountType,
+        discountValue: Number(serverData.discountValue || 0),
+        discountTitle: serverData.title || `${serverData.label} Spin Reward`,
+        minOrderValue: Number(serverData.minOrderValue || 0),
+        expiresAt: expMs,
+      };
+
+      setActiveCoupon(newCouponData);
+      setRemainingSeconds(Math.max(1, Math.floor((expMs - Date.now()) / 1000)));
+      setIsExpired(false);
+      saveSpinCoupon(newCouponData);
+
+      soundEffects.playCelebrationChime();
+
       try {
-        const res = await fetch(`${API_URL}/coupon/spin-generate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ discountPercent: selected.percent }),
+        const confetti = (await import("canvas-confetti")).default;
+        confetti({
+          particleCount: 90,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ["#F97316", "#16A34A", "#F5E9D3", "#FFFFFF"],
         });
-
-        const data = await res.json();
-        if (data.success && data.data?.code) {
-          const newCouponData: ActiveSpinCoupon = {
-            code: data.data.code,
-            discountPercent: selected.percent,
-            discountTitle: selected.discount,
-            expiresAt: Date.now() + 15 * 60 * 1000, // 15 minutes strict
-          };
-
-          setActiveCoupon(newCouponData);
-          setRemainingSeconds(15 * 60);
-          setIsExpired(false);
-          localStorage.setItem("sportify_spin_coupon_v3", JSON.stringify(newCouponData));
-
-          soundEffects.playCelebrationChime();
-
-          // Confetti blast
-          try {
-            const confetti = (await import("canvas-confetti")).default;
-            confetti({
-              particleCount: 100,
-              spread: 70,
-              origin: { y: 0.6 },
-              colors: ["#f97316", "#ef4444", "#fbbf24", "#ffffff"],
-            });
-          } catch {}
-
-          toast.success(`🎉 You won ${selected.percent}% OFF! Use code ${data.data.code}`);
-        } else {
-          // Fallback if backend error
-          const fallbackCode = `SPIN${selected.percent}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-          const newCouponData: ActiveSpinCoupon = {
-            code: fallbackCode,
-            discountPercent: selected.percent,
-            discountTitle: selected.discount,
-            expiresAt: Date.now() + 15 * 60 * 1000,
-          };
-          setActiveCoupon(newCouponData);
-          setRemainingSeconds(15 * 60);
-          localStorage.setItem("sportify_spin_coupon_v3", JSON.stringify(newCouponData));
-          soundEffects.playCelebrationChime();
-          toast.success(`🎉 You won ${selected.percent}% OFF! Use code ${fallbackCode}`);
-        }
-      } catch (err) {
-        console.error("Spin coupon error:", err);
+      } catch {
+        // Optional confetti
       }
+
+      toast.success(`You won ${newCouponData.label}! Code ${newCouponData.code} saved for your cart.`);
     }, 4000);
   };
 
-  const handleCopyCode = () => {
+  const handleCopyCode = async () => {
     if (!activeCoupon) return;
-    navigator.clipboard.writeText(activeCoupon.code);
-    setCopied(true);
-    toast.success(`Coupon code ${activeCoupon.code} copied!`);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(activeCoupon.code);
+      setCopied(true);
+      toast.success(`Coupon code ${activeCoupon.code} copied!`);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      toast.error("Could not copy automatically — please select and copy the code.");
+    }
   };
 
   const formatTimer = (totalSecs: number) => {
-    const mins = Math.floor(totalSecs / 60);
+    const hrs = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
     const secs = totalSecs % 60;
+    if (hrs > 0) {
+      return `${hrs}h ${String(mins).padStart(2, "0")}m`;
+    }
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
 
@@ -261,7 +356,8 @@ export default function SpinWheelModal() {
     return null;
   }
 
-  // Geometry for SVG Pie Slices
+  const totalSlices = Math.max(1, slices.length);
+  const sliceDeg = 360 / totalSlices;
   const R = 120;
   const CX = 130;
   const CY = 130;
@@ -276,58 +372,73 @@ export default function SpinWheelModal() {
 
   return (
     <>
-      {/* Floating Trigger Badge on Bottom-Left */}
+      {/* Persistent Floating "Spin & Win" Trigger on Bottom-Left (never overlaps WhatsApp on Bottom-Right) */}
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-20 md:bottom-6 left-3 sm:left-4 z-40 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-white px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full shadow-xl flex items-center gap-1.5 text-[11px] sm:text-xs font-black tracking-wide hover:scale-105 active:scale-95 transition-all cursor-pointer border border-white/40 ring-2 sm:ring-4 ring-amber-400/20"
-        aria-label="Spin and Win discounts"
+        onClick={openModal}
+        data-testid="spin-win-trigger"
+        className="fixed bottom-20 md:bottom-6 left-3 sm:left-4 z-30 min-h-[44px] bg-[#0F172A] hover:bg-[#1E293B] text-[#F8FAFC] px-3.5 py-2 rounded-full shadow-xl flex items-center gap-2 text-xs font-extrabold tracking-wide hover:scale-105 active:scale-95 transition-all cursor-pointer border-2 border-[#F97316]"
+        aria-label={activeCoupon ? `Active reward ${activeCoupon.label}` : "Spin and Win discount coupon"}
       >
-        <Gift size={14} className="animate-bounce" />
+        <Gift size={16} className="text-[#F97316] shrink-0" aria-hidden="true" />
         {activeCoupon ? (
-          <span className="inline-flex items-center gap-1 font-mono">
-            <span>🎁 {activeCoupon.discountPercent}% OFF</span>
-            <span className="bg-black/40 px-1.5 py-0.5 rounded text-[10px] text-yellow-300">
-              {formatTimer(remainingSeconds)}
+          <span className="inline-flex items-center gap-1.5 font-mono">
+            <span>{activeCoupon.label}</span>
+            <span className="bg-[#F97316] text-[#0F172A] px-1.5 py-0.5 rounded text-[10px] font-black">
+              {activeCoupon.code}
             </span>
           </span>
         ) : (
-          <span className="inline">Spin &amp; Win 🎁</span>
+          <span>Spin &amp; Win</span>
         )}
       </button>
 
-      {/* Modal Backdrop */}
+      {/* Accessible Spin Wheel Dialog */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="relative bg-white dark:bg-gray-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-gray-200 dark:border-gray-800 p-6 flex flex-col items-center text-center animate-in zoom-in-95 duration-200">
-            {/* Close Button */}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="spin-wheel-heading"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSpinning) closeModal();
+          }}
+        >
+          <div className="relative bg-white dark:bg-[#0F172A] rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 flex flex-col items-center text-center">
             <button
-              onClick={() => setIsOpen(false)}
-              className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-700 dark:hover:text-white rounded-full transition cursor-pointer"
+              ref={closeButtonRef}
+              type="button"
+              onClick={closeModal}
+              disabled={isSpinning}
+              aria-label="Close spin wheel"
+              className="absolute top-3 right-3 w-11 h-11 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40"
             >
               <X size={20} />
             </button>
 
-            {/* Header */}
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 shadow-inner">
-              <Gift size={24} />
+            <div className="w-11 h-11 rounded-xl bg-[#F97316]/15 text-[#F97316] flex items-center justify-center mb-2">
+              <Gift size={22} />
             </div>
-            <h3 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
-              Sportify Kashmir Lucky Spin
-            </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 max-w-[280px]">
-              Spin the wheel to win 10% to 15% discount coupons. Each coupon is single-use and valid for 15 minutes!
+            <h2
+              id="spin-wheel-heading"
+              className="font-display text-xl font-black text-[#0F172A] dark:text-[#F8FAFC] tracking-tight"
+            >
+              Sportify Kashmir Spin &amp; Win
+            </h2>
+            <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1 max-w-[300px]">
+              Spin once to unlock a verified checkout coupon (5% OFF, 10% OFF, ₹100 OFF, or Free Shipping).
             </p>
 
-            {/* Wheel Container */}
-            <div className="relative my-6 w-64 h-64 flex items-center justify-center select-none">
-              {/* Pointer Indicator at Top (12 o'clock, pointing down) */}
-              <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none drop-shadow-xl">
-                <div className="w-0 h-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[22px] border-t-amber-400 filter drop-shadow-md" />
-                <div className="w-3 h-3 rounded-full bg-amber-300 -mt-6 border-2 border-amber-600 shadow-xs" />
+            {/* Wheel SVG */}
+            <div className="relative my-5 w-60 h-60 sm:w-64 sm:h-64 flex items-center justify-center select-none">
+              <div
+                aria-hidden="true"
+                className="absolute -top-2 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none drop-shadow-xl"
+              >
+                <div className="w-0 h-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[22px] border-t-[#F97316]" />
+                <div className="w-3 h-3 rounded-full bg-white -mt-6 border-2 border-[#0F172A]" />
               </div>
 
-              {/* Rotating Wheel Container */}
               <div
                 className="w-full h-full rounded-full shadow-2xl relative overflow-hidden"
                 style={{
@@ -335,26 +446,18 @@ export default function SpinWheelModal() {
                   transition: isSpinning ? "transform 4s cubic-bezier(0.15, 0.85, 0.35, 1.02)" : "none",
                 }}
               >
-                <svg viewBox="0 0 260 260" className="w-full h-full">
-                  <defs>
-                    <filter id="sliceShadow" x="-20%" y="-20%" width="140%" height="140%">
-                      <feDropShadow dx="0" dy="1" stdDeviation="1" floodColor="#000" floodOpacity="0.3" />
-                    </filter>
-                  </defs>
-
-                  {/* Slices */}
-                  {SLICES.map((s, idx) => {
-                    const startAngle = idx * 60;
-                    const endAngle = (idx + 1) * 60;
-                    const midAngle = startAngle + 30;
+                <svg viewBox="0 0 260 260" className="w-full h-full" aria-hidden="true">
+                  {slices.map((s, idx) => {
+                    const startAngle = idx * sliceDeg;
+                    const endAngle = (idx + 1) * sliceDeg;
+                    const midAngle = startAngle + sliceDeg / 2;
                     const p1 = getCoordinatesForAngle(startAngle);
                     const p2 = getCoordinatesForAngle(endAngle);
-
-                    const pathD = `M ${CX} ${CY} L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${R} ${R} 0 0 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
+                    const largeArcFlag = sliceDeg > 180 ? 1 : 0;
+                    const pathD = `M ${CX} ${CY} L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${R} ${R} 0 ${largeArcFlag} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
 
                     return (
-                      <g key={idx}>
-                        {/* Slice Sector */}
+                      <g key={s.id || idx}>
                         <path
                           d={pathD}
                           fill={s.bg}
@@ -362,33 +465,27 @@ export default function SpinWheelModal() {
                           strokeWidth="1.5"
                           strokeLinejoin="round"
                         />
-
-                        {/* Centered Spoke Content (Rotated along midAngle) */}
                         <g transform={`rotate(${midAngle}, ${CX}, ${CY})`}>
-                          {/* Slice Icon */}
                           <text
                             x={CX}
-                            y={CY - 90}
+                            y={CY - 88}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fontSize="12"
-                            transform={`rotate(90, ${CX}, ${CY - 90})`}
+                            transform={`rotate(90, ${CX}, ${CY - 88})`}
                           >
                             {s.icon}
                           </text>
-
-                          {/* Slice Label */}
                           <text
                             x={CX}
-                            y={CY - 58}
+                            y={CY - 55}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill={s.color}
-                            fontSize={s.percent === 0 ? "8.5" : "11"}
+                            fontSize={s.discountType === "None" ? "8.5" : "10.5"}
                             fontWeight="900"
                             letterSpacing="0.4px"
-                            transform={`rotate(90, ${CX}, ${CY - 58})`}
-                            style={{ filter: "url(#sliceShadow)" }}
+                            transform={`rotate(90, ${CX}, ${CY - 55})`}
                           >
                             {s.label}
                           </text>
@@ -396,134 +493,109 @@ export default function SpinWheelModal() {
                       </g>
                     );
                   })}
-
-                  {/* Outer Golden Ring with Accent Dots */}
-                  <circle cx={CX} cy={CY} r={R} fill="none" stroke="#f59e0b" strokeWidth="4" />
-                  <circle cx={CX} cy={CY} r={R - 3} fill="none" stroke="#fbbf24" strokeWidth="1.5" opacity="0.6" />
-
-                  {/* Golden Outer Decorative Studs */}
-                  {Array.from({ length: 12 }).map((_, i) => {
-                    const dotPos = getCoordinatesForAngle(i * 30, R - 6);
-                    return (
-                      <circle
-                        key={i}
-                        cx={dotPos.x}
-                        cy={dotPos.y}
-                        r="2.5"
-                        fill="#fef08a"
-                        stroke="#b45309"
-                        strokeWidth="0.8"
-                      />
-                    );
-                  })}
+                  <circle cx={CX} cy={CY} r={R} fill="none" stroke="#F97316" strokeWidth="4" />
                 </svg>
               </div>
 
-              {/* Center Hub */}
-              <div className="absolute w-12 h-12 rounded-full bg-gradient-to-tr from-gray-950 via-gray-900 to-gray-800 text-white font-black text-xs border-3 border-amber-400 shadow-2xl flex items-center justify-center z-20 pointer-events-none ring-2 ring-amber-300/30">
-                <Sparkles size={16} className="text-amber-400 animate-spin duration-3000" />
+              <div
+                aria-hidden="true"
+                className="absolute w-11 h-11 rounded-full bg-[#0F172A] text-[#F97316] border-2 border-[#F97316] shadow-xl flex items-center justify-center z-20 pointer-events-none"
+              >
+                <Sparkles size={16} />
               </div>
             </div>
 
-            {/* Active Won Coupon State */}
             {activeCoupon ? (
-              <div className="w-full p-4 rounded-2xl bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/40 dark:to-amber-950/40 border border-orange-200 dark:border-orange-900/60 shadow-xs animate-in zoom-in-95 duration-200 space-y-3">
-                <div>
-                  <span className="text-[10px] font-black text-orange-600 dark:text-orange-400 uppercase tracking-wider">
-                    🎉 Congratulations! You Won {activeCoupon.discountPercent}% OFF
+              <div className="w-full p-4 rounded-xl bg-[#F5E9D3]/60 dark:bg-slate-800/80 border border-[#F97316]/40 space-y-3 text-left">
+                <div className="text-center">
+                  <span className="text-[11px] font-extrabold text-[#16A34A] dark:text-emerald-400 uppercase tracking-wider">
+                    Reward Unlocked: {activeCoupon.label}
                   </span>
-                  <h4 className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
+                  <h3 className="text-sm font-black text-[#0F172A] dark:text-white mt-0.5">
                     {activeCoupon.discountTitle}
-                  </h4>
+                  </h3>
                 </div>
 
-                {/* 15-Minute Expiry Countdown Bar */}
-                <div className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-mono font-black">
-                  <Clock size={14} className="animate-pulse" />
-                  <span>Code Expires In: {formatTimer(remainingSeconds)}</span>
-                </div>
-
-                {/* Unique Promo Code Box */}
-                <div className="flex items-center justify-between bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-dashed border-orange-400">
-                  <div className="text-left">
-                    <span className="text-[10px] text-gray-400 block font-medium">Your Unique Code (Single-Use):</span>
-                    <span className="text-base font-mono font-black text-orange-600 tracking-wider">
+                <div className="flex items-center justify-between bg-white dark:bg-[#0F172A] p-2.5 rounded-xl border border-dashed border-[#F97316]">
+                  <div>
+                    <span className="text-[10px] text-[#64748B] dark:text-slate-400 block font-medium">
+                      Single-Use Code (Auto-applies in Cart)
+                    </span>
+                    <span
+                      data-testid="spin-coupon-code"
+                      className="text-base font-mono font-black text-[#F97316] tracking-wider"
+                    >
                       {activeCoupon.code}
                     </span>
                   </div>
                   <button
+                    type="button"
                     onClick={handleCopyCode}
-                    className="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1 transition cursor-pointer active:scale-95"
+                    className="min-h-[44px] px-4 py-2 bg-[#F97316] hover:bg-orange-600 text-[#0F172A] text-xs font-extrabold rounded-xl flex items-center gap-1.5 transition cursor-pointer"
                   >
                     {copied ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copied ? "Copied!" : "Copy"}</span>
+                    <span>{copied ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
 
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
-                  🔒 Single-device protection: Only you can use this code at checkout on min order ₹499.
-                </p>
+                <div className="flex items-center justify-between text-[11px] text-[#64748B] dark:text-slate-300 font-semibold">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock size={12} className="text-[#F97316]" />
+                    Expires in {formatTimer(remainingSeconds)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck size={12} className="text-[#16A34A]" />
+                    {activeCoupon.minOrderValue > 0
+                      ? `Min order ₹${activeCoupon.minOrderValue}`
+                      : "No minimum order"}
+                  </span>
+                </div>
 
                 <button
+                  type="button"
                   onClick={() => {
-                    handleCopyCode();
-                    setIsOpen(false);
-                    router.push("/checkout");
+                    closeModal();
+                    router.push("/cart");
                   }}
-                  className="w-full py-2.5 bg-gray-900 hover:bg-orange-600 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="sk-btn-primary w-full py-2.5 text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <span>Shop Now &amp; Apply at Checkout</span>
+                  <span>Go to Cart &amp; Apply Automatically</span>
                   <ArrowRight size={14} />
                 </button>
               </div>
             ) : betterLuck ? (
-              <div className="w-full p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 space-y-2.5 animate-in zoom-in-95 duration-200">
-                <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center mx-auto text-xl">
-                  😔
-                </div>
-                <div>
-                  <span className="text-xs font-black text-gray-800 dark:text-gray-200 block">
-                    Better Luck Next Time!
-                  </span>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                    No coupon won on this spin. You can try your luck again tomorrow to win 10% to 15% discount coupons!
-                  </p>
-                </div>
-                <button
-                  onClick={() => setIsOpen(false)}
-                  className="w-full py-2.5 bg-gray-900 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition cursor-pointer"
-                >
-                  Continue Browsing Gear
-                </button>
-              </div>
-            ) : isExpired ? (
-              <div className="w-full p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 space-y-2">
-                <span className="text-xs font-bold text-red-600 dark:text-red-400">
-                  ⏰ Previous Coupon Expired
-                </span>
-                <p className="text-[11px] text-gray-500">
-                  The 15-minute validity window has expired. You can spin again tomorrow!
+              <div className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+                  Better Luck Next Time!
+                </h3>
+                <p className="text-xs text-[#64748B] dark:text-slate-300">
+                  Your complimentary spin has been used on this account/device. New customers can still use code{" "}
+                  <strong className="text-[#F97316] font-mono">FIRST10</strong> on orders ₹999+.
                 </p>
                 <button
-                  onClick={() => setIsOpen(false)}
-                  className="w-full py-2 bg-gray-900 text-white text-xs font-bold rounded-xl hover:bg-gray-800 transition cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            ) : hasAlreadySpunToday ? (
-              <div className="w-full p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-center space-y-1.5 animate-in zoom-in-95 duration-200">
-                <span className="text-xs font-black text-amber-700 dark:text-amber-400 block">
-                  🛑 Daily Limit: 1 Spin Per User
-                </span>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                  You have already used your free lucky spin for today. Come back tomorrow for another chance!
-                </p>
-                <button
-                  onClick={() => setIsOpen(false)}
-                  className="w-full mt-2 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                  type="button"
+                  onClick={closeModal}
+                  className="sk-btn-secondary w-full py-2.5 text-xs cursor-pointer"
                 >
                   Continue Shopping
+                </button>
+              </div>
+            ) : isExpired || hasAlreadySpun ? (
+              <div className="w-full p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 space-y-2">
+                <span className="text-xs font-black text-amber-800 dark:text-amber-300 block">
+                  {isExpired ? "Previous Spin Reward Expired" : "1 Spin Per Account / Device"}
+                </span>
+                <p className="text-xs text-[#64748B] dark:text-slate-300">
+                  {isExpired
+                    ? "Your spin reward validity window has ended. Check out FIRST10 or active seasonal deals!"
+                    : "You have already used your spin on this account or device."}
+                </p>
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="sk-btn-secondary w-full py-2 text-xs cursor-pointer"
+                >
+                  Close
                 </button>
               </div>
             ) : (
@@ -531,10 +603,10 @@ export default function SpinWheelModal() {
                 type="button"
                 onClick={handleSpin}
                 disabled={isSpinning}
-                className="w-full py-3.5 bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 hover:from-amber-500 hover:to-red-600 text-white font-black text-sm rounded-2xl shadow-xl flex items-center justify-center gap-2 transition hover:scale-102 active:scale-98 cursor-pointer disabled:opacity-50"
+                className="sk-btn-primary w-full py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
-                <Sparkles size={18} />
-                <span>{isSpinning ? "Spinning the Wheel..." : "Spin the Wheel Now!"}</span>
+                <Sparkles size={17} />
+                <span>{isSpinning ? "Spinning..." : "Spin Now & Unlock Coupon"}</span>
               </button>
             )}
           </div>

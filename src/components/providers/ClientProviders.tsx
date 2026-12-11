@@ -14,6 +14,7 @@ const RouteChangeHandler = dynamic(() => import("@/components/shared/RouteChange
 const InstallPrompt = dynamic(() => import("@/components/shared/InstallPrompt"), { ssr: false });
 const PWARegister = dynamic(() => import("@/components/shared/PWARegister"), { ssr: false });
 const FloatingWhatsApp = dynamic(() => import("@/components/shared/FloatingWhatsApp"), { ssr: false });
+const SpinWheelModal = dynamic(() => import("@/components/shared/SpinWheelModal"), { ssr: false });
 
 export default function ClientProviders({
   children,
@@ -78,7 +79,7 @@ export default function ClientProviders({
 
     const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
     events.forEach((ev) => window.addEventListener(ev, activate, { passive: true, once: true }));
-    const timer = setTimeout(activate, 6000);
+    const timer = setTimeout(activate, 3500);
 
     return () => {
       clearTimeout(timer);
@@ -99,6 +100,7 @@ export default function ClientProviders({
               <PWARegister />
               <InstallPrompt />
               <FloatingWhatsApp />
+              <SpinWheelModal />
             </>
           )}
         </CartCountProvider>
