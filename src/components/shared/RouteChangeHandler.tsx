@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
-/** Keep every client-side navigation at the top of the new page. */
+/** Keep client-side route transitions at the top without forcing initial-load reflow. */
 export default function RouteChangeHandler() {
   const pathname = usePathname();
+  const prevPathnameRef = useRef<string | null>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+    if (prevPathnameRef.current !== null && prevPathnameRef.current !== pathname) {
+      if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      }
+    }
+    prevPathnameRef.current = pathname;
   }, [pathname]);
 
   useEffect(() => {

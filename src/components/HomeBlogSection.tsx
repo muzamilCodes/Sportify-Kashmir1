@@ -23,7 +23,8 @@ import { cachedJson } from "@/lib/clientCache";
 export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogPost[] }) {
   const [posts, setPosts] = useState<BlogPost[]>(initialPosts || []);
   const [isPaused, setIsPaused] = useState(false);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [isManual, setIsManual] = useState(false);
+  const [offsetX, setOffsetX] = useState(0);
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   useEffect(() => {
@@ -51,23 +52,21 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
   };
 
   const scrollLeft = () => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: -340, behavior: "smooth" });
-    }
+    setIsManual(true);
+    setOffsetX((prev) => Math.min(0, prev + 340));
   };
 
   const scrollRight = () => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: 340, behavior: "smooth" });
-    }
+    setIsManual(true);
+    setOffsetX((prev) => Math.max(-1020, prev - 340));
   };
 
   // If no blog posts have been added to the database yet, do not render section
   if (posts.length === 0) return null;
 
-  // Infinite seamless repetition: Ensure plenty of items for a non-stop, endless stream
-  const repeatMultiplier = Math.max(2, Math.ceil(8 / Math.max(posts.length, 1)));
-  const marqueeItems = Array.from({ length: repeatMultiplier * 2 }, () => posts).flat();
+  // Duplicate 2x when enough posts exist for seamless -50% marquee without excess DOM nodes
+  const halfTrack = posts.length >= 4 ? posts : [...posts, ...posts];
+  const marqueeItems = [...halfTrack, ...halfTrack];
 
   return (
     <section className="mb-16 relative overflow-hidden group/blog">
@@ -75,7 +74,7 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-orange-500/10 to-amber-500/10 dark:from-orange-950/60 dark:to-amber-950/60 border border-orange-500/30 text-orange-600 dark:text-orange-400 text-[11px] font-black uppercase tracking-wider mb-2">
-            <Flame size={13} className="text-orange-500 fill-orange-500 animate-pulse" />
+            <Flame size={13} className="text-orange-500 fill-orange-500" />
             <span>Kashmir Sports Journal &amp; Guides</span>
           </div>
           <h2 className="sk-section-title text-[22px] sm:text-[28px] md:text-[32px] text-zinc-900 dark:text-white flex items-center gap-2">
@@ -133,14 +132,21 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
         <div className="hidden sm:block absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-zinc-50 dark:from-zinc-950 to-transparent z-10 pointer-events-none" />
 
         <div
-          ref={scrollContainerRef}
-          className="flex overflow-x-auto scrollbar-none scroll-smooth py-2"
+          className="flex overflow-hidden py-2"
         >
           <div
             className="flex gap-5 animate-marquee-rtl-blog py-1"
-            style={{
-              animationPlayState: isPaused ? "paused" : "running",
-            }}
+            style={
+              isManual
+                ? {
+                    animation: "none",
+                    transform: `translate3d(${offsetX}px, 0, 0)`,
+                    transition: "transform 300ms ease-out",
+                  }
+                : {
+                    animationPlayState: isPaused ? "paused" : "running",
+                  }
+            }
           >
           {marqueeItems.map((post, idx) => {
             const isClone = idx >= posts.length;
@@ -167,12 +173,13 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
               <article
                 key={`${post._id}-${idx}`}
                 aria-hidden={isClone || undefined}
-                className="w-[280px] sm:w-[340px] shrink-0 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 overflow-hidden shadow-sm hover:shadow-2xl hover:border-orange-500/60 transition-all duration-300 flex flex-col justify-between group/card hover:-translate-y-1.5"
+                className="w-[280px] sm:w-[340px] shrink-0 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 overflow-hidden shadow-sm hover:shadow-2xl hover:border-orange-500/60 transition-transform duration-300 flex flex-col justify-between group/card hover:-translate-y-1.5"
               >
                 <div>
                   {/* Article Cover Image */}
                   <Link
                     href={`/blog/${post._id}`}
+                    prefetch={false}
                     tabIndex={isClone ? -1 : undefined}
                     aria-label={cleanTitle}
                     className="block relative aspect-video overflow-hidden bg-gradient-to-br from-zinc-800 to-zinc-900"
@@ -197,14 +204,14 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
 
                     {/* Category Pill Tag */}
                     <div className="absolute top-2.5 left-2.5">
-                      <span className="px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md text-orange-400 font-extrabold text-[10px] uppercase tracking-wider border border-white/10 shadow-md">
+                      <span className="px-2.5 py-1 rounded-md bg-black/80 text-orange-400 font-extrabold text-[10px] uppercase tracking-wider border border-white/10 shadow-md">
                         {postCategory}
                       </span>
                     </div>
 
                     {/* Read Time Tag */}
                     <div className="absolute bottom-2.5 right-2.5">
-                      <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-md text-white text-[10px] font-bold flex items-center gap-1 border border-white/10">
+                      <span className="px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-bold flex items-center gap-1 border border-white/10">
                         <Clock size={10} className="text-orange-400" />
                         <span>{readTime}</span>
                       </span>
@@ -213,13 +220,13 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
 
                   {/* Article Text Content */}
                   <div className="p-4 sm:p-5 space-y-2">
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
+                    <div className="flex items-center gap-2 text-[11px] text-zinc-600 dark:text-zinc-300 font-medium">
                       <span>{authorName}</span>
                       <span>•</span>
                       <span>{formatBlogDate(post.createdAt)}</span>
                     </div>
 
-                    <Link href={`/blog/${post._id}`} tabIndex={isClone ? -1 : undefined} className="block group-hover/card:text-orange-500 transition-colors">
+                    <Link href={`/blog/${post._id}`} prefetch={false} tabIndex={isClone ? -1 : undefined} className="block group-hover/card:text-orange-500 transition-colors">
                       <h3 className="font-extrabold text-sm sm:text-base text-zinc-900 dark:text-white leading-snug line-clamp-2">
                         {cleanTitle}
                       </h3>
@@ -237,6 +244,7 @@ export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogP
                 <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-0">
                   <Link
                     href={`/blog/${post._id}`}
+                    prefetch={false}
                     tabIndex={isClone ? -1 : undefined}
                     className="inline-flex items-center gap-1.5 text-xs font-black text-orange-600 dark:text-orange-400 group-hover/card:translate-x-1 transition-transform"
                   >

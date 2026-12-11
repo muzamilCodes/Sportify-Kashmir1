@@ -70,13 +70,22 @@ export default function ClientProviders({
       // Progressive enhancement only
     }
 
-    // Defer non-critical background widgets after main UI hydration (Instant 60fps start)
-    if ("requestIdleCallback" in window) {
-      (window as any).requestIdleCallback(() => setIsIdleLoaded(true), { timeout: 2000 });
-    } else {
-      const timer = setTimeout(() => setIsIdleLoaded(true), 1500);
-      return () => clearTimeout(timer);
-    }
+    // Defer non-critical background widgets until interaction or quiet period
+    let activated = false;
+    const activate = () => {
+      if (activated) return;
+      activated = true;
+      setIsIdleLoaded(true);
+    };
+
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    events.forEach((ev) => window.addEventListener(ev, activate, { passive: true, once: true }));
+    const timer = setTimeout(activate, 6000);
+
+    return () => {
+      clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, activate));
+    };
   }, []);
 
   return (
@@ -87,9 +96,9 @@ export default function ClientProviders({
           <MobileBottomNav />
           <ScrollToTop />
           <RouteChangeHandler />
-          <PWARegister />
           {isIdleLoaded && (
             <>
+              <PWARegister />
               <InstallPrompt />
               <FloatingWhatsApp />
               <LiveSalesPopup />

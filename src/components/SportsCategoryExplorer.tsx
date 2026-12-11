@@ -70,8 +70,9 @@ export default function SportsCategoryExplorer({
       ? buildCategoryTiles(initialCategories, initialProducts || [])
       : []
   );
-  const [isPaused, setIsPaused] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isManual, setIsManual] = useState(false);
+  const [offsetX, setOffsetX] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   useEffect(() => {
@@ -101,23 +102,21 @@ export default function SportsCategoryExplorer({
     };
   }, [API_URL, initialCategories, initialProducts]);
 
-  // Manual instant scroll buttons (No waiting)
+  // Manual instant scroll buttons (Pure transform, zero layout invalidation)
   const handleScrollLeft = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollBy({ left: -320, behavior: "smooth" });
-    }
+    setIsManual(true);
+    setOffsetX((prev) => Math.min(0, prev + 320));
   };
 
   const handleScrollRight = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollBy({ left: 320, behavior: "smooth" });
-    }
+    setIsManual(true);
+    setOffsetX((prev) => Math.max(-1200, prev - 320));
   };
 
   if (categories.length === 0) return null;
 
-  // Duplicate items for infinite seamless scroll
-  const displayItems = [...categories, ...categories, ...categories, ...categories];
+  // Duplicate items 2x for infinite seamless scroll
+  const displayItems = [...categories, ...categories];
 
   return (
     <div className="w-full my-8 relative group/explorer">
@@ -125,13 +124,13 @@ export default function SportsCategoryExplorer({
       <div className="flex items-end justify-between mb-4 gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[11px] font-extrabold uppercase tracking-wider mb-1.5 border border-orange-500/20">
-            <Flame size={12} className="text-orange-500 fill-orange-500 animate-pulse" />
+            <Flame size={12} className="text-orange-500 fill-orange-500" />
             <span>Kashmir Valley Sports</span>
           </div>
           <h2 className="sk-section-title text-xl sm:text-[26px] text-zinc-900 dark:text-white">
             Explore Sports
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-0.5">
             Football, cricket, badminton, fitness, running &amp; outdoor gear
           </p>
         </div>
@@ -198,21 +197,33 @@ export default function SportsCategoryExplorer({
         <div className="hidden sm:block absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-[var(--color-bg-primary)] to-transparent z-10 pointer-events-none" />
         <div className="hidden sm:block absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-[var(--color-bg-primary)] to-transparent z-10 pointer-events-none" />
 
-        {/* Scrollable Ribbon Track */}
+        {/* Ribbon Track */}
         <div
-          ref={scrollRef}
-          className="flex items-center overflow-x-auto scrollbar-none py-1 scroll-smooth select-none px-2"
+          className="flex items-center overflow-hidden py-1 select-none px-2"
         >
-          <div className="flex items-center gap-3 sm:gap-4 animate-marquee-rtl-sports py-1">
+          <div
+            ref={trackRef}
+            className="flex items-center gap-3 sm:gap-4 animate-marquee-rtl-sports py-1"
+            style={
+              isManual
+                ? {
+                    animation: "none",
+                    transform: `translate3d(${offsetX}px, 0, 0)`,
+                    transition: "transform 300ms ease-out",
+                  }
+                : undefined
+            }
+          >
             {displayItems.map((cat, idx) => {
               const isClone = idx >= categories.length;
               return (
               <Link
                 key={`${cat.id}-${idx}`}
                 href={cat.link}
+                prefetch={false}
                 aria-hidden={isClone || undefined}
                 tabIndex={isClone ? -1 : undefined}
-                className="group shrink-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-2xl px-4 py-3 border border-zinc-200/90 dark:border-zinc-800 shadow-xs hover:shadow-xl hover:border-orange-500/60 transition-all duration-300 flex items-center gap-3.5 hover:-translate-y-0.5 min-w-[170px] sm:min-w-[190px] cursor-pointer"
+                className="group shrink-0 bg-white dark:bg-zinc-900 rounded-2xl px-4 py-3 border border-zinc-200/90 dark:border-zinc-800 shadow-xs hover:shadow-xl hover:border-orange-500/60 transition-transform duration-300 flex items-center gap-3.5 hover:-translate-y-0.5 min-w-[170px] sm:min-w-[190px] cursor-pointer"
               >
                 {/* Category Emoji Icon Box */}
                 <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/60 dark:to-zinc-800 border border-orange-200/60 dark:border-orange-500/20 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform duration-300 shadow-xs shrink-0">

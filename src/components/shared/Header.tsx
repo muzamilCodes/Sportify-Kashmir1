@@ -352,12 +352,12 @@ export default function Header() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Lock body scroll when side drawer is open
+  // Lock body scroll only when side drawer transitions open/closed
   useEffect(() => {
     if (isSideDrawerOpen) {
       document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
+    } else if (document.body.style.overflow === "hidden") {
+      document.body.style.overflow = "";
     }
   }, [isSideDrawerOpen]);
 
@@ -805,11 +805,10 @@ export default function Header() {
                 </div>
               </button>
 
-              {/* Mega Dropdown Menu (Fixed sheet on mobile, anchored on desktop) */}
+              {/* Mega Dropdown Menu (mounted lazily only when open) */}
+              {isUserMenuOpen && (
               <div
-                className={`fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-14 sm:top-full mt-1 w-auto sm:w-[580px] lg:w-[660px] max-h-[82vh] overflow-y-auto overscroll-contain bg-white text-gray-900 rounded-2xl sm:rounded-lg shadow-2xl border border-gray-200 transition-all duration-200 z-50 ${
-                  isUserMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-2 pointer-events-none"
-                }`}
+                className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-14 sm:top-full mt-1 w-auto sm:w-[580px] lg:w-[660px] max-h-[82vh] overflow-y-auto overscroll-contain bg-white text-gray-900 rounded-2xl sm:rounded-lg shadow-2xl border border-gray-200 z-50"
               >
                 {/* Top Profile Strip */}
                 <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between sticky top-0 z-10">
@@ -1008,6 +1007,7 @@ export default function Header() {
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
             {/* ── Notification Center Bell (Desktop & Mobile) ── */}
@@ -1446,31 +1446,41 @@ export default function Header() {
           </div>
         </div>
       )}
-      {/* Search Modals (Voice, Visual, QR) */}
-      <VoiceSearchModal
-        isOpen={isVoiceModalOpen}
-        onClose={() => setIsVoiceModalOpen(false)}
-        onTranscript={(text) => {
-          setSearchQuery(text);
-          router.push(`/products?search=${encodeURIComponent(text)}`);
-        }}
-      />
-      <VisualSearchModal
-        isOpen={isVisualModalOpen}
-        onClose={() => setIsVisualModalOpen(false)}
-      />
-      <QrScannerModal
-        isOpen={isQrModalOpen}
-        onClose={() => setIsQrModalOpen(false)}
-      />
-      <PrimeMembershipModal
-        isOpen={isPrimeModalOpen}
-        onClose={() => setIsPrimeModalOpen(false)}
-      />
-      <RufusAIAssistant
-        isOpen={isRufusOpen}
-        onClose={() => setIsRufusOpen(false)}
-      />
+      {/* Search Modals (Voice, Visual, QR) — mounted lazily only when opened */}
+      {isVoiceModalOpen && (
+        <VoiceSearchModal
+          isOpen={isVoiceModalOpen}
+          onClose={() => setIsVoiceModalOpen(false)}
+          onTranscript={(text) => {
+            setSearchQuery(text);
+            router.push(`/products?search=${encodeURIComponent(text)}`);
+          }}
+        />
+      )}
+      {isVisualModalOpen && (
+        <VisualSearchModal
+          isOpen={isVisualModalOpen}
+          onClose={() => setIsVisualModalOpen(false)}
+        />
+      )}
+      {isQrModalOpen && (
+        <QrScannerModal
+          isOpen={isQrModalOpen}
+          onClose={() => setIsQrModalOpen(false)}
+        />
+      )}
+      {isPrimeModalOpen && (
+        <PrimeMembershipModal
+          isOpen={isPrimeModalOpen}
+          onClose={() => setIsPrimeModalOpen(false)}
+        />
+      )}
+      {isRufusOpen && (
+        <RufusAIAssistant
+          isOpen={isRufusOpen}
+          onClose={() => setIsRufusOpen(false)}
+        />
+      )}
     </header>
   );
 }

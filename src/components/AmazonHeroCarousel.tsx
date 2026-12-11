@@ -313,8 +313,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                     loading="eager"
                     fetchPriority={idx === 0 ? "high" : "auto"}
                     decoding={idx === 0 ? "sync" : "async"}
-                    className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-[6000ms] ease-out ${isActive ? "scale-105" : "scale-100"
-                      }`}
+                    className="absolute inset-0 w-full h-full object-cover object-center"
                   />
                 )}
 
@@ -331,7 +330,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
 
                 {/* Hero Copy & CTAs */}
                 <div className="container max-w-[1500px] mx-auto px-5 sm:px-8 md:px-16 lg:px-20 relative z-10 flex items-start justify-between">
-                  <div className="max-w-xl md:max-w-2xl space-y-2.5 md:space-y-3.5 animate-fade-in-up">
+                  <div className="max-w-xl md:max-w-2xl space-y-2.5 md:space-y-3.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 md:px-3 md:py-1 rounded-full text-[10px] md:text-xs font-black uppercase bg-orange-500/25 border border-orange-400/50 text-orange-200 backdrop-blur-md tracking-wider shadow-xs">
                       <Sparkles size={12} className="text-orange-300 shrink-0" />
                       {slide.tag}
@@ -415,7 +414,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
               type="button"
               onClick={() => setCurrentSlide(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${idx === currentSlide
+              className={`h-2 rounded-full transition-colors duration-200 cursor-pointer ${idx === currentSlide
                 ? "w-7 bg-orange-500 shadow-sm shadow-orange-500/50"
                 : "w-2 bg-white/55 hover:bg-white/85"
                 }`}
@@ -535,14 +534,14 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
             {bannerCards.map((card) => (
               <div
                 key={card.id}
-                className="bg-white dark:bg-zinc-900 rounded-2xl p-4.5 shadow-xl border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 hover:border-orange-400/40 group"
+                className="bg-white dark:bg-zinc-900 rounded-2xl p-4.5 shadow-xl border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between transition-transform duration-300 hover:shadow-2xl hover:-translate-y-1 hover:border-orange-400/40 group"
               >
                 <div>
                   {/* Card Title */}
                   <h3 className="text-base lg:text-lg font-black text-gray-900 dark:text-white tracking-tight leading-snug">
                     {card.title}
                   </h3>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5">
                     {card.subtitle}
                   </p>
 
@@ -561,7 +560,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                               alt={prod.name}
                               width={160}
                               height={96}
-                              loading="lazy"
+                              loading="eager"
                               decoding="async"
                               className="w-full h-full object-cover rounded-md group-hover/item:scale-105 transition-transform"
                             />

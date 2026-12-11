@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import QRCode from "qrcode";
 import { 
   Mic, 
   Camera, 
@@ -420,30 +419,33 @@ export function QrScannerModal({ isOpen, onClose }: QrScannerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const currentOrigin = window.location.origin;
-      setWebsiteUrl(currentOrigin);
+    if (!isOpen || typeof window === "undefined") return;
+    const currentOrigin = window.location.origin;
+    setWebsiteUrl(currentOrigin);
+    if (qrCodeDataUrl) return;
 
-      // Generate Website QR Code
-      QRCode.toDataURL(
-        currentOrigin,
-        {
+    let active = true;
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(currentOrigin, {
           width: 320,
           margin: 2,
           color: {
             dark: "#131921",
             light: "#ffffff",
           },
-          errorCorrectionLevel: "H",
-        },
-        (err, url) => {
-          if (!err && url) {
-            setQrCodeDataUrl(url);
-          }
-        }
-      );
-    }
-  }, [isOpen]);
+          errorCorrectionLevel: "M",
+        })
+      )
+      .then((url) => {
+        if (active && url) setQrCodeDataUrl(url);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, qrCodeDataUrl]);
 
   // Handle Camera Feed
   useEffect(() => {

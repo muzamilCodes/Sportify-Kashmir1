@@ -163,7 +163,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${dmSans.className} bg-[var(--color-bg-primary)] font-sans text-[var(--color-text-primary)] transition-colors duration-300`} suppressHydrationWarning>
+      <body className={`${dmSans.className} bg-[var(--color-bg-primary)] font-sans text-[var(--color-text-primary)]`} suppressHydrationWarning>
         <ClientProviders>
           <a
             href="#main-content"

@@ -127,7 +127,7 @@ export default function MobileBottomNav() {
               <div className="relative p-1">
                 <ShoppingCart size={20} strokeWidth={isCart ? 2.6 : 1.9} />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-[9px] font-black rounded-full min-w-[17px] h-[17px] flex items-center justify-center px-1 shadow-md animate-pulse ring-1 ring-white dark:ring-zinc-900">
+                  <span className="absolute -top-1 -right-2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-[9px] font-black rounded-full min-w-[17px] h-[17px] flex items-center justify-center px-1 shadow-md ring-1 ring-white dark:ring-zinc-900">
                     {cartCount > 99 ? "99+" : cartCount}
                   </span>
                 )}
@@ -155,10 +155,9 @@ export default function MobileBottomNav() {
             >
               <div className="relative p-1">
                 <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 text-white flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
-                  <Sparkles size={14} className="animate-spin-slow" />
+                  <Sparkles size={14} />
                 </div>
-                {/* Glowing notification ping dot */}
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-white dark:ring-zinc-900 animate-ping" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-white dark:ring-zinc-900" />
               </div>
               <span className="text-[10px] mt-0.5 font-black text-orange-600 dark:text-orange-400 tracking-tight">
                 Rufus AI
@@ -168,8 +167,10 @@ export default function MobileBottomNav() {
         </div>
       </nav>
 
-      {/* Rufus AI Assistant Modal */}
-      <RufusAIAssistant isOpen={isRufusOpen} onClose={() => setIsRufusOpen(false)} />
+      {/* Rufus AI Assistant Modal (mounted only when opened) */}
+      {isRufusOpen && (
+        <RufusAIAssistant isOpen={isRufusOpen} onClose={() => setIsRufusOpen(false)} />
+      )}
     </>
   );
 }

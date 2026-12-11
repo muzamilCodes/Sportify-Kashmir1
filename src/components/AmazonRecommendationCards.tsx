@@ -199,7 +199,7 @@ export default function AmazonRecommendationCards({ initialProducts }: { initial
             onMouseEnter={() => primeProductCache(item)}
             onTouchStart={() => primeProductCache(item)}
             onClick={() => primeProductCache(item)}
-            className="bg-white dark:bg-zinc-900 rounded-2xl p-4 shadow-xs border border-zinc-200/90 dark:border-zinc-800 flex flex-col justify-between shrink-0 w-[270px] sm:w-auto snap-start hover:shadow-xl hover:border-orange-500/50 transition-all duration-300 group hover:-translate-y-1"
+            className="bg-white dark:bg-zinc-900 rounded-2xl p-4 shadow-xs border border-zinc-200/90 dark:border-zinc-800 flex flex-col justify-between shrink-0 w-[270px] sm:w-auto snap-start hover:shadow-xl hover:border-orange-500/50 transition-transform duration-300 group hover:-translate-y-1"
           >
             {/* Top Tag & Card Title */}
             <div className="space-y-1 mb-3">

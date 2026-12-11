@@ -45,8 +45,9 @@ interface QuickCategory {
 
 export default function AmazonQuickCategories() {
   const { t } = useLanguage();
-  const [isPaused, setIsPaused] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isManual, setIsManual] = useState(false);
+  const [offsetX, setOffsetX] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
 
   const categories: QuickCategory[] = [
     {
@@ -102,7 +103,7 @@ export default function AmazonQuickCategories() {
       bgGradient: "from-rose-500/15 via-red-500/10 to-pink-500/5 dark:from-rose-950/60 dark:to-red-950/60",
       borderColor: "border-red-400/50 dark:border-red-600/50",
       badge: "70% OFF",
-      badgeBg: "bg-gradient-to-r from-red-600 to-rose-600 text-white font-black animate-pulse",
+      badgeBg: "bg-gradient-to-r from-red-600 to-rose-600 text-white font-black",
       icon: (
         <div className="w-8 h-8 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-400/30">
           <Flame size={16} className="text-red-500 fill-red-500" />
@@ -184,21 +185,19 @@ export default function AmazonQuickCategories() {
     },
   ];
 
-  // Manual scroll triggers for fast navigation
+  // Manual scroll triggers for fast navigation (pure transform, zero layout thrash)
   const handleScrollLeft = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollBy({ left: -240, behavior: "smooth" });
-    }
+    setIsManual(true);
+    setOffsetX((prev) => Math.min(0, prev + 240));
   };
 
   const handleScrollRight = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollBy({ left: 240, behavior: "smooth" });
-    }
+    setIsManual(true);
+    setOffsetX((prev) => Math.max(-520, prev - 240));
   };
 
-  // Duplicate items for infinite seamless right-to-left loop
-  const displayItems = [...categories, ...categories, ...categories, ...categories];
+  // Duplicate items 2x for infinite seamless right-to-left loop (-50% keyframe)
+  const displayItems = [...categories, ...categories];
 
   return (
     <div
@@ -228,21 +227,33 @@ export default function AmazonQuickCategories() {
       <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#f3f4f6] dark:from-gray-900 to-transparent z-10" />
       <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#f3f4f6] dark:from-gray-900 to-transparent z-10" />
 
-      {/* Right-to-Left Continuous Moving Track with Instant Manual Scroll */}
+      {/* Right-to-Left Continuous Moving Track with Pure GPU Transform */}
       <div
-        ref={scrollRef}
-        className="flex items-center overflow-x-auto scrollbar-none px-4 py-0.5 scroll-smooth"
+        className="flex items-center overflow-hidden px-4 py-0.5"
       >
-        <div className="flex items-center gap-2.5 animate-marquee-rtl py-0.5">
+        <div
+          ref={trackRef}
+          className="flex items-center gap-2.5 animate-marquee-rtl py-0.5"
+          style={
+            isManual
+              ? {
+                  animation: "none",
+                  transform: `translate3d(${offsetX}px, 0, 0)`,
+                  transition: "transform 300ms ease-out",
+                }
+              : undefined
+          }
+        >
           {displayItems.map((cat, idx) => {
             const isClone = idx >= categories.length;
             return (
             <Link
               key={`${cat.id}-${idx}`}
               href={cat.href}
+              prefetch={false}
               aria-hidden={isClone || undefined}
               tabIndex={isClone ? -1 : undefined}
-              className={`flex flex-col items-center justify-center p-2 rounded-2xl bg-gradient-to-b ${cat.bgGradient} bg-white/70 dark:bg-gray-800/70 backdrop-blur-xs border ${cat.borderColor} shadow-xs shrink-0 w-[72px] sm:w-[76px] text-center hover:scale-106 hover:-translate-y-0.5 transition-all duration-200 active:scale-95 relative group`}
+              className={`flex flex-col items-center justify-center p-2 rounded-2xl bg-gradient-to-b ${cat.bgGradient} bg-white dark:bg-gray-800 border ${cat.borderColor} shadow-xs shrink-0 w-[72px] sm:w-[76px] text-center hover:scale-106 hover:-translate-y-0.5 transition-transform duration-200 active:scale-95 relative group`}
             >
               {/* Top Badge */}
               {cat.badge && (

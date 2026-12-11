@@ -16,10 +16,6 @@ import ProductCard from "@/components/ProductCard";
 import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
-import AmazonHeroCarousel from "@/components/AmazonHeroCarousel";
-import AmazonRecommendationCards from "@/components/AmazonRecommendationCards";
-import SportsCategoryExplorer from "@/components/SportsCategoryExplorer";
-import HomeBlogSection from "@/components/HomeBlogSection";
 import { useLanguage } from "@/context/LanguageContext";
 
 const RecentlyViewed = dynamic(() => import("@/components/RecentlyViewed"), { ssr: false });
@@ -234,19 +230,9 @@ export default function HomeClient({
   };
 
   return (
-    <div className="space-y-6 md:space-y-8 pb-16">
-      {/* 1. Hero Section */}
-      <AmazonHeroCarousel initialProducts={products} />
-
-      <div className="container max-w-[1500px] mx-auto px-3 sm:px-4 md:px-6 relative z-20">
-        {/* 2. Amazon 3-Column Recommendation Widgets */}
-        <AmazonRecommendationCards initialProducts={products} />
-
-        {/* 3. Sports Category Explorer */}
-        <SportsCategoryExplorer initialCategories={initialCategories} initialProducts={products} />
-
-        {/* 4. Featured Products Grid */}
-        <section className="mb-14 cv-auto">
+    <div className="space-y-6 md:space-y-8 pb-12">
+      {/* Featured Products Grid */}
+      <section className="mb-14 cv-auto">
           <div className="flex justify-between items-end mb-6">
             <div>
               <h2 className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-zinc-900 dark:text-white">
@@ -359,11 +345,6 @@ export default function HomeClient({
           <RecentlyViewed products={products} />
         </div>
 
-        {/* 8. Kashmir Sports Blog & Equipment Guides */}
-        <div className="cv-auto">
-          <HomeBlogSection initialPosts={initialPosts} />
-        </div>
-
         {/* 9. Trust & Value Features Grid */}
         <section className="mt-8 mb-8 pt-8 border-t border-zinc-200 dark:border-zinc-800 cv-auto">
           <h2 className="sr-only">Why Shop With Sportify Kashmir</h2>
@@ -425,7 +406,6 @@ export default function HomeClient({
             </div>
           </div>
         </section>
-      </div>
     </div>
   );
 }
