@@ -42,7 +42,7 @@ export default function MobileBottomNav() {
       aria-label="Mobile Bottom Navigation"
       className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-bottom select-none"
     >
-      <div className="bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+      <div className="bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <div className="grid grid-cols-4 px-2 py-1 max-w-md mx-auto">
           {tabs.map(({ href, label, active, Icon, badge }) => (
             <Link

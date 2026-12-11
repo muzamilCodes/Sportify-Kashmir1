@@ -132,22 +132,24 @@ export default function HomeClient({
   };
 
   useEffect(() => {
+    let cacheTimer: ReturnType<typeof setTimeout> | undefined;
     if (initialProducts.length > 0) {
-      initialProducts.forEach((p) => {
-        if (p?._id) {
-          setCachedJson(`${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
+      cacheTimer = setTimeout(() => {
+        initialProducts.forEach((p) => {
+          if (p?._id) {
+            setCachedJson(`${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
+          }
+        });
+        setCachedJson(`${API_URL}/product/getAll`, { success: true, data: initialProducts }, 60_000);
+        if (initialCategories.length > 0) {
+          setCachedJson(`${API_URL}/category/all`, { success: true, data: initialCategories }, 60_000);
         }
-      });
-      setCachedJson(`${API_URL}/product/getAll`, { success: true, data: initialProducts }, 60_000);
+        if (initialPosts.length > 0) {
+          setCachedJson(`${API_URL}/posts/getAll`, { success: true, posts: initialPosts }, 60_000);
+        }
+      }, 1500);
     } else {
       void fetchProducts();
-    }
-
-    if (initialCategories.length > 0) {
-      setCachedJson(`${API_URL}/category/all`, { success: true, data: initialCategories }, 60_000);
-    }
-    if (initialPosts.length > 0) {
-      setCachedJson(`${API_URL}/posts/getAll`, { success: true, posts: initialPosts }, 60_000);
     }
 
     const savedWishlist = localStorage.getItem("wishlist");
@@ -158,6 +160,9 @@ export default function HomeClient({
         setWishlist([]);
       }
     }
+    return () => {
+      if (cacheTimer) clearTimeout(cacheTimer);
+    };
   }, [API_URL]);
 
   const toggleWishlist = (productId: string, e: React.MouseEvent) => {

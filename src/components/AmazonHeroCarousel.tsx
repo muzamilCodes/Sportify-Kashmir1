@@ -207,17 +207,21 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
         <ChevronRight size={22} />
       </button>
 
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1">
         {heroSlides.map((slide, idx) => (
           <button
             key={slide.id}
             type="button"
             onClick={() => setCurrentSlide(idx)}
             aria-label={`Go to slide ${idx + 1}`}
-            className={`h-2 rounded-full transition-all duration-200 cursor-pointer ${
-              idx === currentSlide ? "w-7 bg-[#F97316]" : "w-2 bg-white/55 hover:bg-white/85"
-            }`}
-          />
+            className="w-8 h-8 flex items-center justify-center rounded-full cursor-pointer"
+          >
+            <span
+              className={`h-2 rounded-full transition-all duration-200 ${
+                idx === currentSlide ? "w-7 bg-[#F97316]" : "w-2 bg-white/60 hover:bg-white/90"
+              }`}
+            />
+          </button>
         ))}
       </div>
     </section>

@@ -283,16 +283,19 @@ export default function Header() {
 
   useEffect(() => {
     let isMounted = true;
-    cachedJson<any>(`${API_URL}/admin/public/settings`)
-      .then((res) => {
-        if (isMounted && res?.success && res.data) {
-          setStoreSettings(res.data);
-        }
-      })
-      .catch(() => {});
+    const timer = setTimeout(() => {
+      cachedJson<any>(`${API_URL}/admin/public/settings`)
+        .then((res) => {
+          if (isMounted && res?.success && res.data) {
+            setStoreSettings(res.data);
+          }
+        })
+        .catch(() => {});
+    }, 1500);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
   }, [API_URL]);
 
@@ -462,12 +465,13 @@ export default function Header() {
     };
   }, [pathname]);
 
-  // Load quick buy products + populated category names so empty menus stay hidden
+  // Load quick buy products + populated category names after initial paint
   useEffect(() => {
-    async function loadQuickBuy() {
+    let isMounted = true;
+    const timer = setTimeout(async () => {
       try {
         const res = await cachedJson<{ success: boolean; data: any }>(`${API_URL}/product/getAll`);
-        if (res.success && res.data) {
+        if (isMounted && res.success && res.data) {
           const raw = Array.isArray(res.data) ? res.data : res.data?.items || [];
           const inStock = raw.filter((p: any) => !p?.isArchived && p?.isAvailable !== false && (p?.stock ?? 0) > 0);
           setQuickBuyProducts(inStock.slice(0, 3));
@@ -481,8 +485,11 @@ export default function Header() {
       } catch {
         // silent fallback
       }
-    }
-    loadQuickBuy();
+    }, 1800);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
   }, [API_URL]);
 
   const hasPopulatedCategory = (keyword: string) => {
@@ -642,7 +649,7 @@ export default function Header() {
           </button>
 
           {/* ── Desktop Search Bar (Hidden on mobile, displayed in dedicated row 2 below) ── */}
-          <div className="hidden lg:block flex-1 max-w-3xl relative mx-2" ref={searchContainerRef}>
+          <div className="hidden lg:block flex-1 min-w-0 max-w-2xl relative mx-2" ref={searchContainerRef}>
             <form onSubmit={handleSearch} className="flex h-10 rounded-md overflow-hidden shadow-sm">
               {/* Category Select Pill */}
               <div className="relative flex items-center bg-[#f3f3f3] text-gray-800 border-r border-gray-300 hover:bg-[#e6e6e6] transition cursor-pointer">
@@ -673,7 +680,7 @@ export default function Header() {
                   if (searchQuery.trim().length >= 2) setShowSuggestions(true);
                 }}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 px-3.5 text-sm text-gray-900 bg-white placeholder-gray-500 outline-none"
+                className="flex-1 min-w-0 px-3.5 text-sm text-gray-900 bg-white placeholder-gray-500 outline-none"
               />
 
               {/* Desktop Visual, Voice & QR Suite Action Icons */}

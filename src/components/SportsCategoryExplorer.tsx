@@ -1,9 +1,5 @@
-"use client";
-
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { cachedJson } from "@/lib/clientCache";
 import { isProductInStock } from "@/lib/storeConfig";
 
 interface DbCategory {
@@ -62,51 +58,17 @@ function buildCategoryTiles(catData: DbCategory[], prods: any[]): CategoryTile[]
 }
 
 export default function SportsCategoryExplorer({
-  initialCategories,
-  initialProducts,
+  initialCategories = [],
+  initialProducts = [],
 }: {
   initialCategories?: DbCategory[];
   initialProducts?: any[];
 }) {
-  const [categories, setCategories] = useState<CategoryTile[]>(() =>
-    initialCategories && initialCategories.length > 0
-      ? buildCategoryTiles(initialCategories, initialProducts || [])
-      : []
-  );
-  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
-
-  useEffect(() => {
-    if (initialCategories && initialCategories.length > 0 && initialProducts && initialProducts.length > 0) {
-      setCategories(buildCategoryTiles(initialCategories, initialProducts));
-      return;
-    }
-    let isMounted = true;
-    const fetchCategories = async () => {
-      try {
-        const [catData, prodData] = await Promise.all([
-          cachedJson<any>(`${API_URL}/category/all`),
-          cachedJson<any>(`${API_URL}/product/getAll`),
-        ]);
-
-        if (isMounted && catData?.success && Array.isArray(catData.data)) {
-          const prods: any[] = prodData?.success && Array.isArray(prodData.data) ? prodData.data : [];
-          setCategories(buildCategoryTiles(catData.data, prods));
-        }
-      } catch (err) {
-        console.error("Failed to load categories:", err);
-      }
-    };
-
-    void fetchCategories();
-    return () => {
-      isMounted = false;
-    };
-  }, [API_URL, initialCategories, initialProducts]);
-
+  const categories = buildCategoryTiles(initialCategories, initialProducts);
   if (categories.length === 0) return null;
 
   return (
-    <section aria-labelledby="categories-heading" className="w-full py-2">
+    <section aria-labelledby="categories-heading" className="w-full py-2 cv-auto">
       <div className="flex items-end justify-between mb-4 gap-3">
         <div>
           <h2 id="categories-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-[#F8FAFC]">

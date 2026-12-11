@@ -1,9 +1,5 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, MessageSquare, Star } from "lucide-react";
-import { cachedJson } from "@/lib/clientCache";
 
 export interface PublicReview {
   _id: string;
@@ -24,30 +20,19 @@ export interface PublicReview {
 }
 
 export default function HomeReviewsSection({
-  initialReviews,
+  initialReviews = [],
 }: {
   initialReviews?: PublicReview[];
 }) {
-  const [reviews, setReviews] = useState<PublicReview[]>(initialReviews || []);
-  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
-
-  useEffect(() => {
-    if (initialReviews !== undefined) return;
-    let mounted = true;
-    cachedJson<{ success: boolean; data?: PublicReview[] }>(`${API_URL}/reviews/public/recent?limit=4`)
-      .then((res) => {
-        if (mounted && res?.success && Array.isArray(res.data)) {
-          setReviews(res.data);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, [API_URL, initialReviews]);
+  const apiUrl = (
+    process.env.NEXT_PUBLIC_API_URL ||
+    (process.env.NODE_ENV === "production"
+      ? "https://sportify-kashmir1.onrender.com"
+      : "http://localhost:4000")
+  ).replace(/\/$/, "");
 
   return (
-    <section aria-labelledby="reviews-heading" className="py-4">
+    <section aria-labelledby="reviews-heading" className="py-4 cv-auto">
       <div className="flex items-end justify-between gap-3 mb-5">
         <div>
           <h2
@@ -68,7 +53,7 @@ export default function HomeReviewsSection({
         </Link>
       </div>
 
-      {reviews.length === 0 ? (
+      {initialReviews.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8 text-center">
           <MessageSquare className="w-8 h-8 text-[#F97316] mx-auto mb-2.5" />
           <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
@@ -86,7 +71,7 @@ export default function HomeReviewsSection({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {reviews.map((rev) => {
+          {initialReviews.map((rev) => {
             const reviewer = rev.user?.username || rev.user?.name || "Verified Buyer";
             const stars = Math.min(5, Math.max(1, Math.round(Number(rev.rating || 5))));
             return (
@@ -128,7 +113,7 @@ export default function HomeReviewsSection({
                       {rev.images.slice(0, 3).map((imgUrl, idx) => (
                         <img
                           key={idx}
-                          src={imgUrl.startsWith("/uploads/") ? `${API_URL}${imgUrl}` : imgUrl}
+                          src={imgUrl.startsWith("/uploads/") ? `${apiUrl}${imgUrl}` : imgUrl}
                           alt={`Customer review photo ${idx + 1}`}
                           width={56}
                           height={56}
