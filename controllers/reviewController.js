@@ -56,7 +56,57 @@ exports.listRecentApproved = async (req, res) => {
   }
 };
 
-// 2. Create or Update Review (Customer)
+// 1c. Check Buyer Review Eligibility (Authenticated Customer)
+exports.eligibility = async (req, res) => {
+  try {
+    const orderMatch = await Order.findOne({
+      userId: req.userId,
+      "products.productId": req.params.productId,
+      orderStatus: { $in: ["confirmed", "shipped", "out_for_delivery", "delivered"] },
+    })
+      .select("_id orderStatus")
+      .lean();
+
+    const existingReview = await Review.findOne({
+      product: req.params.productId,
+      user: req.userId,
+    })
+      .select("_id rating title comment images")
+      .lean();
+
+    return res.json({
+      success: true,
+      canReview: Boolean(orderMatch),
+      isVerifiedPurchase: Boolean(orderMatch),
+      existingReview: existingReview || null,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 1d. Upload up to 3 Review Photos (Authenticated Verified Buyer)
+exports.uploadReviewPhoto = async (req, res) => {
+  try {
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (files.length === 0) {
+      return res.status(400).json({ success: false, message: "No photo files selected" });
+    }
+    const urls = files.slice(0, 3).map((file) =>
+      file.filename
+        ? `/uploads/${file.filename}`
+        : `data:${file.mimetype};base64,${file.buffer.toString("base64")}`
+    );
+    return res.status(200).json({
+      success: true,
+      urls,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 2. Create or Update Review (Strictly Verified Purchasers Only)
 exports.create = async (req, res) => {
   try {
     const { rating, title, comment, images } = req.body;
@@ -77,19 +127,23 @@ exports.create = async (req, res) => {
       return res.status(404).json({ success: false, message: "Product not found" });
     }
 
-    // Check if user has purchased this product (Verified Purchase Check)
-    let isVerifiedPurchase = false;
-    let orderMatch = null;
-    try {
-      orderMatch = await Order.findOne({
-        userId: userId,
-        "products.productId": productId,
-        orderStatus: { $in: ["confirmed", "shipped", "out_for_delivery", "delivered"] },
-      }).select("_id");
-      if (orderMatch) isVerifiedPurchase = true;
-    } catch {
-      // Non-blocking
+    // Strict Verified Purchase Check
+    const orderMatch = await Order.findOne({
+      userId: userId,
+      "products.productId": productId,
+      orderStatus: { $in: ["confirmed", "shipped", "out_for_delivery", "delivered"] },
+    }).select("_id");
+
+    if (!orderMatch) {
+      return res.status(403).json({
+        success: false,
+        message: "Only customers who have purchased this product can write a review.",
+      });
     }
+
+    const cleanImages = Array.isArray(images)
+      ? images.filter((u) => typeof u === "string" && u.trim().length > 0).slice(0, 4)
+      : [];
 
     const review = await Review.findOneAndUpdate(
       { product: product._id, user: userId },
@@ -97,9 +151,9 @@ exports.create = async (req, res) => {
         rating: ratingNum,
         title: title ? String(title).trim() : "",
         comment: String(comment).trim(),
-        images: Array.isArray(images) ? images : [],
-        isVerifiedPurchase: isVerifiedPurchase,
-        order: orderMatch?._id,
+        images: cleanImages,
+        isVerifiedPurchase: true,
+        order: orderMatch._id,
         isApproved: true,
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -108,7 +162,7 @@ exports.create = async (req, res) => {
     return res.status(201).json({
       success: true,
       data: review,
-      message: isVerifiedPurchase ? "Verified purchase review submitted successfully!" : "Review submitted successfully!",
+      message: "Verified purchase review submitted successfully!",
     });
   } catch (error) {
     if (error.code === 11000) {

@@ -6,6 +6,7 @@ const Coupon = require("../models/couponModel");
 const { Product } = require("../models/productModel");
 const { User } = require("../models/userModel");
 const { Address } = require("../models/addressModel");
+const Setting = require("../models/settingModel");
 const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
@@ -736,19 +737,24 @@ exports.createCODOrder = async (req, res) => {
       });
     }
 
-    const { products, total } = await getPricedCart(userId);
+    const [{ products, total }, setting] = await Promise.all([
+      getPricedCart(userId),
+      Setting.findOne().select("codFee freeShippingThreshold").lean(),
+    ]);
     const { code: appliedCode, discountAmount: serverDiscount } = await calculateCouponDiscount(
       couponCode,
       total,
       userId
     );
-    const orderFinalValue = Math.max(0, Math.round((total - serverDiscount) * 100) / 100);
+    const codFee = Math.max(0, Math.round(Number(setting?.codFee || 0)));
+    const orderFinalValue = Math.max(0, Math.round((total - serverDiscount + codFee) * 100) / 100);
 
     const orderData = {
       userId: userId,
       shippingAddress: shippingAddress,
       products: products,
       subtotal: total,
+      codFee,
       orderValue: orderFinalValue,
       totalAmount: orderFinalValue,
       paymentMethod: "cod",

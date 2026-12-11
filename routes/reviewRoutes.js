@@ -1,6 +1,7 @@
 const express = require("express");
 const authorize = require("../middlewares/authorize");
 const admin = require("../middlewares/admin");
+const upload = require("../middlewares/multer");
 const controller = require("../controllers/reviewController");
 
 const router = express.Router();
@@ -10,6 +11,8 @@ router.get("/public/recent", controller.listRecentApproved);
 router.get("/:productId", controller.list);
 
 // Customer Authenticated
+router.post("/upload-photo", authorize, upload.array("images", 3), controller.uploadReviewPhoto);
+router.get("/:productId/eligibility", authorize, controller.eligibility);
 router.post("/:productId", authorize, controller.create);
 router.delete("/my/:id", authorize, controller.deleteMyReview);
 

@@ -446,6 +446,7 @@ exports.updateStoreSettings = async (req, res) => {
       currency,
       timezone,
       freeShippingThreshold,
+      codFee,
       maintenanceMode,
       logoUrl,
       bannerUrl,
@@ -465,6 +466,7 @@ exports.updateStoreSettings = async (req, res) => {
     if (currency !== undefined) setting.currency = currency;
     if (timezone !== undefined) setting.timezone = timezone;
     if (freeShippingThreshold !== undefined) setting.freeShippingThreshold = Number(freeShippingThreshold);
+    if (codFee !== undefined) setting.codFee = Math.max(0, Number(codFee) || 0);
     if (maintenanceMode !== undefined) setting.maintenanceMode = maintenanceMode === "true" || maintenanceMode === true;
     if (announcementText !== undefined) setting.announcementText = announcementText;
     if (logoUrl !== undefined) setting.logoUrl = logoUrl;

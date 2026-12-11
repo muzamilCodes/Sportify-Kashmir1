@@ -30,6 +30,11 @@ const settingSchema = new mongoose.Schema(
       type: Number,
       default: 999,
     },
+    codFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     maintenanceMode: {
       type: Boolean,
       default: false,
