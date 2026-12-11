@@ -1,8 +1,38 @@
 const fs = require("fs");
 const path = require("path");
 const { Product } = require("../models/productModel");
+const Review = require("../models/reviewModel");
 const cloudinary = require("../utilities/cloudinary");
 const { resHandler } = require("../utilities/resHandler");
+
+async function attachReviewStats(products) {
+  const list = Array.isArray(products) ? products : [];
+  if (list.length === 0) return list;
+  try {
+    const ids = list.map((p) => p._id).filter(Boolean);
+    const stats = await Review.aggregate([
+      { $match: { product: { $in: ids }, isApproved: true } },
+      { $group: { _id: "$product", rating: { $avg: "$rating" }, reviewCount: { $sum: 1 } } },
+    ]);
+    const statsMap = new Map(
+      stats.map((s) => [
+        String(s._id),
+        { rating: Number(Number(s.rating || 0).toFixed(1)), reviewCount: Number(s.reviewCount || 0) },
+      ])
+    );
+    return list.map((p) => {
+      const s = statsMap.get(String(p._id));
+      return {
+        ...p,
+        rating: s ? s.rating : 0,
+        reviewCount: s ? s.reviewCount : 0,
+      };
+    });
+  } catch (err) {
+    console.warn("attachReviewStats fallback:", err?.message);
+    return list.map((p) => ({ ...p, rating: 0, reviewCount: 0 }));
+  }
+}
 
 const uploadProductImage = async (file) => {
   if (!file) return null;
@@ -417,7 +447,8 @@ exports.getAllProducts = async (req, res) => {
 
     let productsQuery = Product.find(query).populate('category', 'name').populate('brand', 'name').sort({ createdAt: -1 });
     if (hasPagination) productsQuery = productsQuery.skip(skip).limit(limit);
-    const products = await productsQuery.lean();
+    const rawProducts = await productsQuery.lean();
+    const products = await attachReviewStats(rawProducts);
     const total = hasPagination && req.query.includeTotal !== "false" ? await Product.countDocuments(query) : products.length;
 
     res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
@@ -436,10 +467,11 @@ exports.getProductById = async (req, res) => {
   try {
     const { productId } = req.params;
 
-    const product = await Product.findById(productId)
+    const rawProduct = await Product.findById(productId)
       .populate("category", "name")
       .populate("brand", "name")
       .lean();
+    const [product] = rawProduct ? await attachReviewStats([rawProduct]) : [null];
 
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     if (product) {
@@ -515,9 +547,10 @@ exports.getProductsByCategory = async (req, res) => {
       }
     }
 
+    const enrichedProducts = await attachReviewStats(products);
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-    if (products.length > 0) {
-      resHandler(res, 200, "Products Found", products);
+    if (enrichedProducts.length > 0) {
+      resHandler(res, 200, "Products Found", enrichedProducts);
     } else {
       resHandler(res, 200, "No products found in this category", []);
     }
@@ -529,19 +562,21 @@ exports.getProductsByCategory = async (req, res) => {
 
 exports.getSaleProducts = async (req, res) => {
   try {
-    const products = await Product.find({
+    const rawSaleProducts = await Product.find({
       $or: [
         { onSale: true },
         { discount: { $gt: 0 } },
       ],
       isAvailable: true,
       isArchived: false,
+      stock: { $gt: 0 },
     })
       .populate("category", "name")
       .populate("brand", "name")
       .sort({ discount: -1, createdAt: -1 })
       .lean();
 
+    const products = await attachReviewStats(rawSaleProducts);
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     if (products.length > 0) {
       resHandler(res, 200, "Sale Products Found", products);
