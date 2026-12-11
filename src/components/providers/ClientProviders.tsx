@@ -27,6 +27,49 @@ export default function ClientProviders({
   useEffect(() => {
     installRequestDedupe();
 
+    // Progressive WebMCP tool registration for Agentic Browsing when supported
+    try {
+      const navAny = navigator as Navigator & {
+        modelContext?: {
+          provideContext?: (ctx: { tools: Array<Record<string, unknown>> }) => void;
+        };
+      };
+      if (navAny.modelContext?.provideContext) {
+        navAny.modelContext.provideContext({
+          tools: [
+            {
+              name: "search_products",
+              description: "Search Sportify Kashmir sports equipment, cricket bats, football gear, and sportswear",
+              inputSchema: {
+                type: "object",
+                properties: { query: { type: "string", description: "Product search keywords" } },
+                required: ["query"],
+              },
+              execute: async ({ query }: { query: string }) => {
+                window.location.href = `/products?search=${encodeURIComponent(String(query || ""))}`;
+                return { navigated: true };
+              },
+            },
+            {
+              name: "browse_category",
+              description: "Browse products in a sports category such as Cricket, Football, Badminton, Gym & Fitness, or Running",
+              inputSchema: {
+                type: "object",
+                properties: { category: { type: "string", description: "Sports category slug" } },
+                required: ["category"],
+              },
+              execute: async ({ category }: { category: string }) => {
+                window.location.href = `/categories/${encodeURIComponent(String(category || "cricket").toLowerCase())}`;
+                return { navigated: true };
+              },
+            },
+          ],
+        });
+      }
+    } catch {
+      // Progressive enhancement only
+    }
+
     // Defer non-critical background widgets after main UI hydration (Instant 60fps start)
     if ("requestIdleCallback" in window) {
       (window as any).requestIdleCallback(() => setIsIdleLoaded(true), { timeout: 2000 });
@@ -44,10 +87,10 @@ export default function ClientProviders({
           <MobileBottomNav />
           <ScrollToTop />
           <RouteChangeHandler />
-          <InstallPrompt />
           <PWARegister />
           {isIdleLoaded && (
             <>
+              <InstallPrompt />
               <FloatingWhatsApp />
               <LiveSalesPopup />
               <SpinWheelModal />

@@ -15,10 +15,6 @@ import {
   AtSign,
   Phone as PhoneIcon,
   Loader2,
-  Facebook,
-  Instagram,
-  Twitter,
-  Youtube,
   Headphones,
   Shield,
   Truck,
@@ -334,21 +330,32 @@ export default function ContactPage() {
               </div>
             </div>
 
-            {/* Social Media */}
+            {/* Quick Direct Support Links */}
             <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
-              <h3 className="text-lg font-bold text-gray-900 mb-4">Connect With Us</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">Connect With Us Directly</h3>
               <div className="flex justify-center gap-4">
-                <a href="#" className="w-12 h-12 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white hover:scale-110 transition">
-                  <Facebook className="w-5 h-5" />
+                <a
+                  href="https://wa.me/919682645127"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Chat on WhatsApp"
+                  className="w-12 h-12 bg-gradient-to-r from-emerald-500 to-green-600 rounded-full flex items-center justify-center text-white hover:scale-110 transition"
+                >
+                  <MessageSquare className="w-5 h-5" />
                 </a>
-                <a href="#" className="w-12 h-12 bg-gradient-to-r from-pink-500 to-purple-500 rounded-full flex items-center justify-center text-white hover:scale-110 transition">
-                  <Instagram className="w-5 h-5" />
+                <a
+                  href="tel:+919682645127"
+                  aria-label="Call Sportify Kashmir"
+                  className="w-12 h-12 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center text-white hover:scale-110 transition"
+                >
+                  <Phone className="w-5 h-5" />
                 </a>
-                <a href="#" className="w-12 h-12 bg-gradient-to-r from-sky-500 to-blue-500 rounded-full flex items-center justify-center text-white hover:scale-110 transition">
-                  <Twitter className="w-5 h-5" />
-                </a>
-                <a href="#" className="w-12 h-12 bg-gradient-to-r from-red-500 to-red-600 rounded-full flex items-center justify-center text-white hover:scale-110 transition">
-                  <Youtube className="w-5 h-5" />
+                <a
+                  href="mailto:sportify68@gmail.com"
+                  aria-label="Email Sportify Kashmir"
+                  className="w-12 h-12 bg-gradient-to-r from-sky-500 to-blue-600 rounded-full flex items-center justify-center text-white hover:scale-110 transition"
+                >
+                  <Mail className="w-5 h-5" />
                 </a>
               </div>
             </div>

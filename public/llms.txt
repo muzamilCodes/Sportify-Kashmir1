@@ -1,0 +1,30 @@
+# Sportify Kashmir
+
+> Kashmir's premier sports equipment, handcrafted Kashmir Willow cricket bats, football gear, badminton rackets, athletic apparel, and fitness store with 24-hour valley delivery and live order tracking.
+
+## Core Storefront Pages
+- [Home](https://sportify-kashmir1.vercel.app/): Featured Kashmir Willow cricket bats, sports deals, quick categories, and equipment guides.
+- [Shop All Products](https://sportify-kashmir1.vercel.app/products): Filterable catalog by category, brand, price, size, color, rating, and availability.
+- [All Categories](https://sportify-kashmir1.vercel.app/categories): Browse sports departments including Cricket, Football, Badminton, Gym & Fitness, Running, Sports Wear, Tennis, Volleyball, Basketball, and Cycling.
+- [Brands](https://sportify-kashmir1.vercel.app/brands): Authorized sports equipment brands.
+- [Flash Deals & Sale](https://sportify-kashmir1.vercel.app/sale): Active discounted gear and limited-time offers.
+- [New Arrivals](https://sportify-kashmir1.vercel.app/new-arrivals): Latest stock added to Sportify Kashmir.
+
+## Guides, Wholesale & Support
+- [Product Buying Guides](https://sportify-kashmir1.vercel.app/product-guides): How to choose Kashmir Willow bats, football boots, badminton rackets, and home gym equipment.
+- [Size Guide](https://sportify-kashmir1.vercel.app/size-guide): Apparel and footwear sizing charts (India/UK/US/EU).
+- [Maintenance Tips](https://sportify-kashmir1.vercel.app/maintenance-tips): Bat knocking, oiling, and gear care instructions.
+- [Wholesale & Institutional Orders](https://sportify-kashmir1.vercel.app/wholesale): Direct B2B pricing for academies, schools, and clubs.
+- [Bulk Purchases](https://sportify-kashmir1.vercel.app/bulk-purchases): Volume discount tiers and bulk quote requests.
+- [Team Orders](https://sportify-kashmir1.vercel.app/team-orders): Custom jerseys and club kit orders.
+- [Blog & Sports Journal](https://sportify-kashmir1.vercel.app/blog): Stories, tournaments, and sports craft articles.
+- [FAQ](https://sportify-kashmir1.vercel.app/faq): Shipping, returns, authenticity, and payment questions.
+- [Contact Us](https://sportify-kashmir1.vercel.app/contact): Handwara & Srinagar store information and support ticket form.
+
+## Policies
+- [Shipping Policy](https://sportify-kashmir1.vercel.app/shipping-policy)
+- [Return Policy](https://sportify-kashmir1.vercel.app/return-policy)
+- [Exchange Policy](https://sportify-kashmir1.vercel.app/exchange-policy)
+- [Cancellation Policy](https://sportify-kashmir1.vercel.app/cancellation-policy)
+- [Privacy Policy](https://sportify-kashmir1.vercel.app/privacy-policy)
+- [Terms & Conditions](https://sportify-kashmir1.vercel.app/terms-conditions)

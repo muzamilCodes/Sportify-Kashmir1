@@ -81,8 +81,9 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     }
   }, [initialProducts]);
 
-  // Fetch real products from database
+  // Fetch real products from database only when not already seeded from SSR
   useEffect(() => {
+    if (initialProducts && initialProducts.length > 0) return;
     let isMounted = true;
     cachedJson<any>(`${API_URL}/product/getAll`)
       .then((data) => {
@@ -97,7 +98,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     return () => {
       isMounted = false;
     };
-  }, [API_URL]);
+  }, [API_URL, initialProducts]);
 
   // Hero Background Carousel Slides
   const heroSlides: HeroSlide[] = [
@@ -224,9 +225,9 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     remainingProds.length > 0
       ? remainingProds
       : [...dbProducts]
-          .sort((a, b) => (b.discount || 0) - (a.discount || 0))
-          .slice(0, 4)
-          .map(toCardProduct);
+        .sort((a, b) => (b.discount || 0) - (a.discount || 0))
+        .slice(0, 4)
+        .map(toCardProduct);
 
   const bannerCards: BannerCategoryCard[] = [
     {
@@ -302,18 +303,20 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                 }`}
             >
               <div className={`w-full h-full ${slide.bgClass} flex items-center pb-10 md:items-start md:pt-12 md:pb-0 relative overflow-hidden`}>
-                {/* Crisp Full-Bleed Background Photography */}
-                <img
-                  src={slide.image}
-                  alt={slide.title}
-                  width={1600}
-                  height={560}
-                  loading={idx === 0 ? "eager" : "lazy"}
-                  fetchPriority={idx === 0 ? "high" : "low"}
-                  decoding="async"
-                  className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-[6000ms] ease-out ${isActive ? "scale-105" : "scale-100"
-                    }`}
-                />
+                {/* Crisp Full-Bleed Background Photography (render active or primary eagerly to avoid lazy above-fold warning) */}
+                {(idx === 0 || isActive) && (
+                  <img
+                    src={slide.image}
+                    alt={slide.title}
+                    width={1600}
+                    height={560}
+                    loading="eager"
+                    fetchPriority={idx === 0 ? "high" : "auto"}
+                    decoding={idx === 0 ? "sync" : "async"}
+                    className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-[6000ms] ease-out ${isActive ? "scale-105" : "scale-100"
+                      }`}
+                  />
+                )}
 
                 {/* Readability Gradient Scrims (Left text contrast + subtle top/bottom framing) */}
                 <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/15 md:via-black/45 md:to-transparent pointer-events-none" />
@@ -334,12 +337,21 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                       {slide.tag}
                     </span>
 
-                    <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.15] drop-shadow-md">
-                      {slide.title}{" "}
-                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-red-400">
-                        {slide.highlight}
-                      </span>
-                    </h1>
+                    {idx === 0 ? (
+                      <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.15] drop-shadow-md">
+                        {slide.title}{" "}
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-red-400">
+                          {slide.highlight}
+                        </span>
+                      </h1>
+                    ) : (
+                      <h2 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.15] drop-shadow-md">
+                        {slide.title}{" "}
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-red-400">
+                          {slide.highlight}
+                        </span>
+                      </h2>
+                    )}
 
                     <p className="text-xs sm:text-sm lg:text-base text-zinc-100/90 leading-relaxed max-w-md md:max-w-xl line-clamp-2 md:line-clamp-none drop-shadow">
                       {slide.subtitle}

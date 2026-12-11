@@ -21,7 +21,6 @@ import {
   Layers,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import QRCode from "qrcode";
 
 type PlatformType = "android" | "ios" | "desktop" | "qr";
 
@@ -92,24 +91,7 @@ export default function InstallPrompt() {
       setActiveTab("desktop");
     }
 
-    // 4. Generate QR Code for Mobile Installation
-    try {
-      const currentOrigin =
-        typeof window !== "undefined" && window.location.origin
-          ? window.location.origin
-          : "https://sportify-kashmir1.vercel.app";
-      QRCode.toDataURL(currentOrigin, {
-        width: 220,
-        margin: 1.5,
-        color: {
-          dark: "#0f172a",
-          light: "#ffffff",
-        },
-      })
-        .then((url) => setQrCodeDataUrl(url))
-        .catch(() => {});
-    } catch (_) {}
-
+    // 4. Generate QR Code lazily only when modal is opened
     // 5. Check if window.__pwaInstallPrompt was already captured by early script
     if (typeof window !== "undefined" && (window as any).__pwaInstallPrompt) {
       setDeferredPrompt((window as any).__pwaInstallPrompt);
@@ -117,7 +99,6 @@ export default function InstallPrompt() {
 
     // 6. Listen for Chrome/Edge/Android beforeinstallprompt event
     const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
       (window as any).__pwaInstallPrompt = e;
       setDeferredPrompt(e);
     };
@@ -166,6 +147,30 @@ export default function InstallPrompt() {
       window.removeEventListener("show-pwa-install", handleManualTrigger);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isModalOpen || qrCodeDataUrl) return;
+    let active = true;
+    const currentOrigin =
+      typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : "https://sportify-kashmir1.vercel.app";
+    import("qrcode")
+      .then((mod) =>
+        mod.default.toDataURL(currentOrigin, {
+          width: 220,
+          margin: 1.5,
+          color: { dark: "#0f172a", light: "#ffffff" },
+        })
+      )
+      .then((url) => {
+        if (active) setQrCodeDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isModalOpen, qrCodeDataUrl]);
 
   // Handle 1-Tap Installation Action
   const handleInstallClick = useCallback(async () => {

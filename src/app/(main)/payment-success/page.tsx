@@ -1,129 +1,100 @@
 "use client";
 
-import { CheckCircle, Home, Package, ShoppingBag } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { CheckCircle, Package, ShoppingBag, Truck } from "lucide-react";
+import LiveOrderTracker, { LiveOrder } from "@/components/LiveOrderTracker";
 
-export default function PaymentSuccessPage() {
-  const [orderId, setOrderId] = useState("");
-  const [countdown, setCountdown] = useState(5);
+function PaymentSuccessContent() {
+  const searchParams = useSearchParams();
+  const orderId = searchParams.get("order_id") || "";
+  const [order, setOrder] = useState<LiveOrder | null>(null);
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   useEffect(() => {
-    // URL se order ID nikal lo
-    const urlParams = new URLSearchParams(window.location.search);
-    const id = urlParams.get("order_id");
-    if (id) {
-      setOrderId(id);
+    if (!orderId || typeof window === "undefined") return;
+    try {
+      const cached = sessionStorage.getItem(`sportify_recent_order_${orderId}`);
+      if (cached) setOrder(JSON.parse(cached));
+    } catch {
+      // Ignore cache parse error
     }
 
-    // Auto redirect to orders page after 5 seconds
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          window.location.href = "/orders";
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    fetch(`${API_URL}/orders/fetchOrderById/${orderId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.success && json.data) setOrder(json.data);
+      })
+      .catch(() => {});
+  }, [orderId, API_URL]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white flex items-center justify-center px-4 py-12">
-      <div className="max-w-2xl w-full">
-        {/* Main Success Card */}
-        <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
-          {/* Green Header Bar */}
-          <div className="bg-green-600 px-6 py-4">
-            <div className="flex items-center justify-center gap-2 text-white">
-              <CheckCircle className="w-6 h-6" />
-              <span className="font-semibold">Payment Successful</span>
-            </div>
+    <div className="sk-page-shell min-h-screen py-10 px-4">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-md border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+          <div className="bg-emerald-600 px-6 py-4 flex items-center justify-center gap-2 text-white">
+            <CheckCircle className="w-5 h-5" />
+            <span className="font-bold text-sm">Payment Confirmed</span>
           </div>
 
-          <div className="p-8 text-center">
-            {/* Big Success Icon */}
-            <div className="flex justify-center mb-6">
-              <div className="bg-green-100 rounded-full p-4 animate-bounce">
-                <CheckCircle className="w-24 h-24 text-green-600" />
-              </div>
-            </div>
-
-            {/* Big Success Message */}
-            <h1 className="text-4xl font-bold text-green-600 mb-2">
-              ORDER CONFIRMED! 🎉
+          <div className="p-6 sm:p-8 text-center">
+            <h1 className="font-display text-3xl font-extrabold text-zinc-900 dark:text-white mb-2">
+              Order Confirmed! Live Tracking Ready
             </h1>
-            
-            <p className="text-gray-600 text-lg mb-6">
-              Thank you for your purchase! Your order has been successfully placed.
+            <p className="text-zinc-600 dark:text-zinc-300 text-sm sm:text-base mb-5">
+              Thank you for shopping with Sportify Kashmir.
+              {orderId ? ` Order #${orderId.slice(-8)}` : ""}
             </p>
 
-            {/* Order ID Card */}
-            {orderId && (
-              <div className="bg-gray-50 rounded-xl p-4 mb-6 inline-block">
-                <p className="text-sm text-gray-500">Order ID</p>
-                <p className="font-mono font-bold text-gray-800 text-lg">
-                  {orderId}
-                </p>
-              </div>
-            )}
-
-            {/* What's Next Section */}
-            <div className="bg-blue-50 rounded-xl p-6 mb-6 text-left">
-              <h3 className="font-bold text-blue-800 mb-3 flex items-center gap-2">
-                <Package className="w-5 h-5" />
-                What's Next?
-              </h3>
-              <ul className="space-y-2 text-blue-700">
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-500" />
-                  <span>You will receive an email confirmation shortly</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-500" />
-                  <span>Order will be processed within 24 hours</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-500" />
-                  <span>Delivery typically takes 3-5 business days</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="space-y-3">
-              <Link href="/orders">
-                <button className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition flex items-center justify-center gap-2">
-                  <Package className="w-5 h-5" />
-                  View My Orders
-                </button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link
+                href={orderId ? `/orders/${orderId}` : "/orders"}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm transition"
+              >
+                <Truck className="w-4 h-4" /> Track Live Order
               </Link>
-              
-              <Link href="/">
-                <button className="w-full border-2 border-gray-300 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-50 transition flex items-center justify-center gap-2">
-                  <ShoppingBag className="w-5 h-5" />
-                  Continue Shopping
-                </button>
+              <Link
+                href="/orders"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold text-sm transition"
+              >
+                <Package className="w-4 h-4" /> My Orders
+              </Link>
+              <Link
+                href="/products"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 font-bold text-sm transition"
+              >
+                <ShoppingBag className="w-4 h-4" /> Continue Shopping
               </Link>
             </div>
-
-            {/* Auto Redirect Message */}
-            <p className="text-sm text-gray-400 mt-6">
-              Redirecting to orders page in {countdown} seconds...
-            </p>
           </div>
         </div>
 
-        {/* Delivery Promise */}
-        <div className="mt-6 text-center">
-          <p className="text-sm text-gray-500">
-            Need help? Contact our support team at support@yourstore.com
-          </p>
-        </div>
+        {orderId && <LiveOrderTracker orderId={orderId} initialOrder={order} showProducts showHistory />}
+
+        <p className="text-center text-xs text-zinc-600 dark:text-zinc-400">
+          Need help? Email <a href="mailto:sportify68@gmail.com" className="text-orange-600 font-semibold hover:underline">sportify68@gmail.com</a> or call +91 9682645127.
+        </p>
       </div>
     </div>
+  );
+}
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-orange-500" />
+        </div>
+      }
+    >
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }

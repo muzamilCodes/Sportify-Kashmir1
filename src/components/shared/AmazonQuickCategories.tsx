@@ -234,10 +234,14 @@ export default function AmazonQuickCategories() {
         className="flex items-center overflow-x-auto scrollbar-none px-4 py-0.5 scroll-smooth"
       >
         <div className="flex items-center gap-2.5 animate-marquee-rtl py-0.5">
-          {displayItems.map((cat, idx) => (
+          {displayItems.map((cat, idx) => {
+            const isClone = idx >= categories.length;
+            return (
             <Link
               key={`${cat.id}-${idx}`}
               href={cat.href}
+              aria-hidden={isClone || undefined}
+              tabIndex={isClone ? -1 : undefined}
               className={`flex flex-col items-center justify-center p-2 rounded-2xl bg-gradient-to-b ${cat.bgGradient} bg-white/70 dark:bg-gray-800/70 backdrop-blur-xs border ${cat.borderColor} shadow-xs shrink-0 w-[72px] sm:w-[76px] text-center hover:scale-106 hover:-translate-y-0.5 transition-all duration-200 active:scale-95 relative group`}
             >
               {/* Top Badge */}
@@ -264,7 +268,8 @@ export default function AmazonQuickCategories() {
                 {cat.sublabel}
               </span>
             </Link>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

@@ -38,13 +38,46 @@ const CATEGORY_ICONS: Record<string, string> = {
   accessories: "🎒",
 };
 
-export default function SportsCategoryExplorer() {
-  const [categories, setCategories] = useState<CategoryTile[]>([]);
+function buildCategoryTiles(catData: DbCategory[], prods: any[]): CategoryTile[] {
+  return catData.map((cat: DbCategory) => {
+    const count = prods.filter((p) => {
+      const pCat = typeof p.category === "object" ? p.category?.name : p.category;
+      return pCat?.toLowerCase() === cat.name?.toLowerCase();
+    }).length;
+
+    const iconKey = cat.name?.toLowerCase() || "";
+    const icon = CATEGORY_ICONS[iconKey] || "🏆";
+
+    return {
+      id: cat._id,
+      name: cat.name,
+      count: `${count} Items`,
+      icon,
+      link: `/products?category=${encodeURIComponent(cat.name)}`,
+    };
+  });
+}
+
+export default function SportsCategoryExplorer({
+  initialCategories,
+  initialProducts,
+}: {
+  initialCategories?: DbCategory[];
+  initialProducts?: any[];
+}) {
+  const [categories, setCategories] = useState<CategoryTile[]>(() =>
+    initialCategories && initialCategories.length > 0
+      ? buildCategoryTiles(initialCategories, initialProducts || [])
+      : []
+  );
   const [isPaused, setIsPaused] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   useEffect(() => {
+    if (initialCategories && initialCategories.length > 0 && initialProducts && initialProducts.length > 0) {
+      return;
+    }
     let isMounted = true;
     const fetchCategories = async () => {
       try {
@@ -55,26 +88,7 @@ export default function SportsCategoryExplorer() {
 
         if (isMounted && catData?.success && Array.isArray(catData.data)) {
           const prods: any[] = prodData?.success && Array.isArray(prodData.data) ? prodData.data : [];
-
-          const tiles: CategoryTile[] = catData.data.map((cat: DbCategory) => {
-            const count = prods.filter((p) => {
-              const pCat = typeof p.category === "object" ? p.category?.name : p.category;
-              return pCat?.toLowerCase() === cat.name?.toLowerCase();
-            }).length;
-
-            const iconKey = cat.name?.toLowerCase() || "";
-            const icon = CATEGORY_ICONS[iconKey] || "🏆";
-
-            return {
-              id: cat._id,
-              name: cat.name,
-              count: `${count} Items`,
-              icon,
-              link: `/products?category=${encodeURIComponent(cat.name)}`,
-            };
-          });
-
-          setCategories(tiles);
+          setCategories(buildCategoryTiles(catData.data, prods));
         }
       } catch (err) {
         console.error("Failed to load categories:", err);
@@ -85,7 +99,7 @@ export default function SportsCategoryExplorer() {
     return () => {
       isMounted = false;
     };
-  }, [API_URL]);
+  }, [API_URL, initialCategories, initialProducts]);
 
   // Manual instant scroll buttons (No waiting)
   const handleScrollLeft = () => {
@@ -190,10 +204,14 @@ export default function SportsCategoryExplorer() {
           className="flex items-center overflow-x-auto scrollbar-none py-1 scroll-smooth select-none px-2"
         >
           <div className="flex items-center gap-3 sm:gap-4 animate-marquee-rtl-sports py-1">
-            {displayItems.map((cat, idx) => (
+            {displayItems.map((cat, idx) => {
+              const isClone = idx >= categories.length;
+              return (
               <Link
                 key={`${cat.id}-${idx}`}
                 href={cat.link}
+                aria-hidden={isClone || undefined}
+                tabIndex={isClone ? -1 : undefined}
                 className="group shrink-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-2xl px-4 py-3 border border-zinc-200/90 dark:border-zinc-800 shadow-xs hover:shadow-xl hover:border-orange-500/60 transition-all duration-300 flex items-center gap-3.5 hover:-translate-y-0.5 min-w-[170px] sm:min-w-[190px] cursor-pointer"
               >
                 {/* Category Emoji Icon Box */}
@@ -206,7 +224,7 @@ export default function SportsCategoryExplorer() {
                   <h3 className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate font-display">
                     {cat.name}
                   </h3>
-                  <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 mt-0.5">
                     {cat.count}
                   </span>
                 </div>
@@ -214,10 +232,11 @@ export default function SportsCategoryExplorer() {
                 {/* Subtle chevron arrow */}
                 <ChevronRight
                   size={14}
-                  className="text-zinc-400 group-hover:text-orange-500 group-hover:translate-x-0.5 transition-all ml-auto shrink-0"
+                  className="text-zinc-500 group-hover:text-orange-500 group-hover:translate-x-0.5 transition-all ml-auto shrink-0"
                 />
               </Link>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

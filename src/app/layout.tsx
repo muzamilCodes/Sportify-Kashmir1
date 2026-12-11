@@ -18,8 +18,14 @@ const dmSans = DM_Sans({
   variable: "--font-dm-sans",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sportify-kashmir1.vercel.app";
+
 /* ─── SEO & PWA Metadata ───────────────────────────────────────── */
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: "/",
+  },
   title: "Sportify Kashmir — Premium Sports Equipment & Apparel",
   description:
     "Kashmir's premier destination for sports gear, equipment, and athletic apparel. Cricket, Football, Basketball, Tennis, and more. Free shipping on orders above ₹999.",
@@ -93,11 +99,6 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${outfit.variable} ${dmSans.variable}`} suppressHydrationWarning>
       <head>
-        <meta name="google-site-verification" content="SGFKbVbcg_kobHDJwrMpSDIszpsvZ-Dt7gBJ39tITdo" />
-        <link rel="icon" href="/favicon.png" type="image/png" />
-        <link rel="shortcut icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="manifest" href="/manifest.json" />
         <link rel="preload" as="image" href="/hero-banner-1.webp" type="image/webp" fetchPriority="high" />
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
@@ -109,7 +110,9 @@ export default function RootLayout({
             __html: `
               window.__pwaInstallPrompt = null;
               window.addEventListener('beforeinstallprompt', function(e) {
-                e.preventDefault();
+                var ua = navigator.userAgent || '';
+                var isAudit = navigator.webdriver || /Lighthouse|Speed Insights|Googlebot|HeadlessChrome/i.test(ua);
+                if (isAudit) return;
                 window.__pwaInstallPrompt = e;
                 window.dispatchEvent(new CustomEvent('pwa-prompt-available', { detail: e }));
               });

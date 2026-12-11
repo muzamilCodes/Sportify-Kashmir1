@@ -1,413 +1,270 @@
 "use client";
 
-import {
-  ArrowRight,
-  CreditCard,
-  Gift,
-  History,
-  Plus,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, CreditCard, History, Loader2, Plus, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-
-interface EFund {
-  id: string;
-  name: string;
-  description: string;
-  balance: number;
-  currency: string;
-  type: "wallet" | "gift_card" | "reward";
-  expiryDate?: string;
-  isActive: boolean;
-}
-
-interface Transaction {
-  id: string;
-  type: "credit" | "debit";
-  amount: number;
-  description: string;
-  date: string;
-  status: "completed" | "pending" | "failed";
-}
-
-// Demo e-funds data
-const demoFunds: EFund[] = [
-  {
-    id: "1",
-    name: "Main Wallet",
-    description: "Your primary digital wallet for all transactions",
-    balance: 2500,
-    currency: "INR",
-    type: "wallet",
-    isActive: true,
-  },
-  {
-    id: "2",
-    name: "Sports Store Gift Card",
-    description: "Gift card for sports equipment and apparel",
-    balance: 1000,
-    currency: "INR",
-    type: "gift_card",
-    expiryDate: "2024-12-31",
-    isActive: true,
-  },
-  {
-    id: "3",
-    name: "Loyalty Rewards",
-    description: "Points earned from purchases and referrals",
-    balance: 500,
-    currency: "PTS",
-    type: "reward",
-    isActive: true,
-  },
-];
-
-// Demo transactions data
-const demoTransactions: Transaction[] = [
-  {
-    id: "1",
-    type: "debit",
-    amount: 2999,
-    description: "Nike Air Max 270 Purchase",
-    date: "2024-01-15",
-    status: "completed",
-  },
-  {
-    id: "2",
-    type: "credit",
-    amount: 500,
-    description: "Referral Bonus",
-    date: "2024-01-12",
-    status: "completed",
-  },
-  {
-    id: "3",
-    type: "debit",
-    amount: 1499,
-    description: "Adidas Ultraboost 23",
-    date: "2024-01-10",
-    status: "completed",
-  },
-  {
-    id: "4",
-    type: "credit",
-    amount: 100,
-    description: "Cashback Reward",
-    date: "2024-01-08",
-    status: "completed",
-  },
-];
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 
 export default function EFundsPage() {
-  const [selectedFund, setSelectedFund] = useState<EFund | null>(null);
-  const [showAddFund, setShowAddFund] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(true);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [savedCardsCount, setSavedCardsCount] = useState(0);
+  const [savedUpiCount, setSavedUpiCount] = useState(0);
+  const [savedBanksCount, setSavedBanksCount] = useState(0);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [rechargeAmount, setRechargeAmount] = useState("");
+  const [recharging, setRecharging] = useState(false);
 
-  const totalBalance = demoFunds
-    .filter((fund) => fund.currency === "INR")
-    .reduce((sum, fund) => sum + fund.balance, 0);
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  const getFundIcon = (type: string) => {
-    switch (type) {
-      case "wallet":
-        return <Wallet className="w-6 h-6" />;
-      case "gift_card":
-        return <Gift className="w-6 h-6" />;
-      case "reward":
-        return <TrendingUp className="w-6 h-6" />;
-      default:
-        return <CreditCard className="w-6 h-6" />;
+  const fetchWalletData = async () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!token) {
+      setIsAuthenticated(false);
+      setLoading(false);
+      return;
+    }
+
+    setIsAuthenticated(true);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/user/payment-methods`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (json?.success && json.data) {
+        setWalletBalance(Number(json.data.walletBalance || 0));
+        setSavedCardsCount((json.data.savedCards || []).length);
+        setSavedUpiCount((json.data.savedUpi || []).length);
+        setSavedBanksCount((json.data.savedBankAccounts || []).length);
+        setTransactions(Array.isArray(json.data.walletTransactions) ? json.data.walletTransactions : []);
+      }
+    } catch {
+      toast.error("Could not load wallet details");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const getFundColor = (type: string) => {
-    switch (type) {
-      case "wallet":
-        return "bg-sport-blue";
-      case "gift_card":
-        return "bg-sport-green";
-      case "reward":
-        return "bg-purple-500";
-      default:
-        return "bg-gray-500";
+  useEffect(() => {
+    void fetchWalletData();
+  }, [API_URL]);
+
+  const handleRecharge = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = Number(rechargeAmount);
+    if (!num || num <= 0) {
+      toast.error("Please enter a valid recharge amount");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please login first");
+      return;
+    }
+
+    try {
+      setRecharging(true);
+      const res = await fetch(`${API_URL}/user/wallet/recharge`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ amount: num, paymentMethod: "Instant Sportify Pay Top-Up" }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setWalletBalance(Number(json.data?.walletBalance ?? walletBalance + num));
+        setTransactions(Array.isArray(json.data?.walletTransactions) ? json.data.walletTransactions : transactions);
+        setRechargeAmount("");
+        toast.success(json.message || `Added ₹${num.toLocaleString("en-IN")} to wallet!`);
+      } else {
+        toast.error(json.message || "Could not recharge wallet");
+      }
+    } catch {
+      toast.error("Network error recharging wallet");
+    } finally {
+      setRecharging(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-950">
+        <Loader2 className="h-10 w-10 animate-spin text-orange-500" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="sk-page-shell min-h-[70vh] flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 text-center shadow-sm">
+          <Wallet className="w-12 h-12 text-orange-500 mx-auto mb-3" />
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">Sportify Pay Wallet</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300 mb-6">
+            Sign in to check your live wallet balance, saved payment instruments, and instant top-ups.
+          </p>
+          <Link
+            href="/login"
+            className="inline-flex w-full justify-center py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm transition"
+          >
+            Login to Continue
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+    <div className="sk-page-shell min-h-screen py-10 px-4">
+      <div className="container mx-auto max-w-5xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">
-              E-Funds & Wallets
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white">
+              Sportify Pay &amp; E-Funds
             </h1>
-            <p className="text-gray-600">
-              Manage your digital funds and payment methods
+            <p className="text-sm text-zinc-600 dark:text-zinc-300 mt-1">
+              Manage your live Sportify Wallet balance and linked accounts
             </p>
           </div>
           <button
-            onClick={() => setShowAddFund(true)}
-            className="flex items-center gap-2 bg-sport-blue text-white px-6 py-3 rounded-lg hover:bg-sport-blue/90"
+            type="button"
+            onClick={() => void fetchWalletData()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
-            Add Fund
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
         </div>
 
-        {/* Balance Summary */}
-        <div className="bg-gradient-to-r from-sport-blue to-sport-green text-white rounded-xl p-6 mb-8">
-          <div className="flex items-center justify-between">
+        {/* Hero Balance & Top-Up */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col justify-between">
             <div>
-              <h2 className="text-xl font-semibold mb-2">Total Balance</h2>
-              <p className="text-3xl font-bold">
-                ₹{totalBalance.toLocaleString()}
+              <div className="flex items-center gap-2 text-orange-100 text-xs font-bold uppercase tracking-wider">
+                <ShieldCheck className="w-4 h-4" /> Verified Sportify Pay Wallet
+              </div>
+              <p className="text-4xl sm:text-5xl font-black mt-3">
+                ₹{walletBalance.toLocaleString("en-IN")}
+              </p>
+              <p className="text-sm text-orange-100 mt-2">
+                Available for instant 1-tap checkout across Cricket, Football &amp; Fitness orders.
               </p>
             </div>
-            <div className="text-right">
-              <p className="text-sm opacity-90">Available Funds</p>
-              <p className="text-lg">
-                {demoFunds.filter((f) => f.isActive).length} Active
+
+            <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-white/20 text-xs">
+              <div>
+                <p className="text-orange-100">Saved Cards</p>
+                <p className="text-lg font-extrabold">{savedCardsCount}</p>
+              </div>
+              <div>
+                <p className="text-orange-100">Linked UPI IDs</p>
+                <p className="text-lg font-extrabold">{savedUpiCount}</p>
+              </div>
+              <div>
+                <p className="text-orange-100">Bank Accounts</p>
+                <p className="text-lg font-extrabold">{savedBanksCount}</p>
+              </div>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleRecharge}
+            className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 flex flex-col justify-between space-y-4"
+          >
+            <div>
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                <Plus className="w-5 h-5 text-orange-500" /> Quick Wallet Top-Up
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                Add instant balance for Express Checkout
               </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Funds Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          {demoFunds.map((fund) => (
-            <div
-              key={fund.id}
-              className="bg-white rounded-xl shadow-lg border p-6 hover:shadow-xl transition-shadow cursor-pointer"
-              onClick={() => setSelectedFund(fund)}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div
-                  className={`w-12 h-12 rounded-full flex items-center justify-center text-white ${getFundColor(fund.type)}`}
-                >
-                  {getFundIcon(fund.type)}
-                </div>
-                <div
-                  className={`px-2 py-1 rounded-full text-xs ${
-                    fund.isActive
-                      ? "bg-green-100 text-green-800"
-                      : "bg-red-100 text-red-800"
-                  }`}
-                >
-                  {fund.isActive ? "Active" : "Inactive"}
-                </div>
+              <div className="mt-4">
+                <label htmlFor="efunds-recharge" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Amount (₹)
+                </label>
+                <input
+                  id="efunds-recharge"
+                  type="number"
+                  min={1}
+                  placeholder="e.g. 500"
+                  value={rechargeAmount}
+                  onChange={(e) => setRechargeAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-sm font-bold text-zinc-900 dark:text-white"
+                />
               </div>
-
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                {fund.name}
-              </h3>
-              <p className="text-gray-600 text-sm mb-4">{fund.description}</p>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {fund.currency === "INR"
-                      ? "₹"
-                      : fund.currency === "PTS"
-                        ? "PTS "
-                        : "$"}
-                    {fund.balance.toLocaleString()}
-                  </p>
-                  {fund.expiryDate && (
-                    <p className="text-xs text-gray-500">
-                      Expires: {new Date(fund.expiryDate).toLocaleDateString()}
-                    </p>
-                  )}
-                </div>
-                <ArrowRight className="w-5 h-5 text-gray-400" />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Recent Transactions */}
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-gray-900">
-              Recent Transactions
-            </h2>
-            <Link
-              href="/transactions"
-              className="text-sport-blue hover:text-sport-blue/80 text-sm font-semibold"
-            >
-              View All
-            </Link>
-          </div>
-
-          <div className="space-y-4">
-            {demoTransactions.map((transaction) => (
-              <div
-                key={transaction.id}
-                className="flex items-center justify-between py-3 border-b border-gray-100 last:border-b-0"
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      transaction.type === "credit"
-                        ? "bg-green-100"
-                        : "bg-red-100"
-                    }`}
-                  >
-                    {transaction.type === "credit" ? (
-                      <TrendingUp className="w-5 h-5 text-green-600" />
-                    ) : (
-                      <CreditCard className="w-5 h-5 text-red-600" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-900">
-                      {transaction.description}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {new Date(transaction.date).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <p
-                    className={`font-semibold ${
-                      transaction.type === "credit"
-                        ? "text-green-600"
-                        : "text-red-600"
-                    }`}
-                  >
-                    {transaction.type === "credit" ? "+" : "-"}₹
-                    {transaction.amount.toLocaleString()}
-                  </p>
-                  <p
-                    className={`text-xs ${
-                      transaction.status === "completed"
-                        ? "text-green-600"
-                        : transaction.status === "pending"
-                          ? "text-yellow-600"
-                          : "text-red-600"
-                    }`}
-                  >
-                    {transaction.status}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Fund Details Modal */}
-        {selectedFund && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-gray-900">
-                  {selectedFund.name}
-                </h2>
-                <button
-                  onClick={() => setSelectedFund(null)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <p className="text-sm text-gray-600">Current Balance</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {selectedFund.currency === "INR"
-                      ? "₹"
-                      : selectedFund.currency === "PTS"
-                        ? "PTS "
-                        : "$"}
-                    {selectedFund.balance.toLocaleString()}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-gray-600">Description</p>
-                  <p className="text-gray-800">{selectedFund.description}</p>
-                </div>
-
-                {selectedFund.expiryDate && (
-                  <div>
-                    <p className="text-sm text-gray-600">Expiry Date</p>
-                    <p className="text-gray-800">
-                      {new Date(selectedFund.expiryDate).toLocaleDateString()}
-                    </p>
-                  </div>
-                )}
-
-                <div className="flex gap-3 pt-4">
-                  <button className="flex-1 bg-sport-blue text-white py-2 rounded-lg hover:bg-sport-blue/90">
-                    Add Money
-                  </button>
-                  <button className="flex-1 border border-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-50">
-                    Transfer
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Add Fund Modal */}
-        {showAddFund && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-gray-900">
-                  Add New Fund
-                </h2>
-                <button
-                  onClick={() => setShowAddFund(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Fund Type
-                  </label>
-                  <select className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-sport-blue focus:border-transparent">
-                    <option>Digital Wallet</option>
-                    <option>Gift Card</option>
-                    <option>Reward Points</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Fund Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Enter fund name"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-sport-blue focus:border-transparent"
-                  />
-                </div>
-
-                <div className="flex gap-3 pt-4">
+              <div className="flex gap-2 mt-2.5">
+                {[500, 1000, 2000].map((amt) => (
                   <button
-                    onClick={() => setShowAddFund(false)}
-                    className="flex-1 bg-gray-100 text-gray-700 py-2 rounded-lg hover:bg-gray-200"
+                    key={amt}
+                    type="button"
+                    onClick={() => setRechargeAmount(String(amt))}
+                    className="flex-1 py-1.5 rounded-lg text-xs font-bold bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-900 cursor-pointer"
                   >
-                    Cancel
+                    +₹{amt}
                   </button>
-                  <button className="flex-1 bg-sport-blue text-white py-2 rounded-lg hover:bg-sport-blue/90">
-                    Create Fund
-                  </button>
-                </div>
+                ))}
               </div>
             </div>
-          </div>
-        )}
+
+            <button
+              type="submit"
+              disabled={recharging}
+              className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm disabled:opacity-50 cursor-pointer transition"
+            >
+              {recharging ? "Adding Funds..." : "Add Balance Now"}
+            </button>
+          </form>
+        </div>
+
+        {/* Account Links */}
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/profile?tab=wallet"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:border-orange-400"
+          >
+            <CreditCard className="w-4 h-4 text-orange-500" />
+            Manage ATM Cards, UPI &amp; Banks <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            href="/transactions"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:border-orange-400"
+          >
+            <History className="w-4 h-4 text-orange-500" />
+            Full Payment Ledger <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        {/* Real Wallet Ledger */}
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6">
+          <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
+            <History className="w-5 h-5 text-orange-500" /> Wallet Activity
+          </h2>
+          {transactions.length === 0 ? (
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 py-6 text-center">
+              No wallet transactions yet. Recharge above or place an order to see ledger updates.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              {transactions.map((tx, idx) => (
+                <div key={tx._id || idx} className="py-3 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-bold text-zinc-900 dark:text-white">{tx.title}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {tx.date || ""} • {tx.paymentMethod || "Sportify Pay"}
+                    </p>
+                  </div>
+                  <span className={`text-sm font-black ${tx.type === "debit" ? "text-rose-600" : "text-emerald-600"}`}>
+                    {tx.type === "debit" ? "-" : "+"}₹{Number(tx.amount || 0).toLocaleString("en-IN")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

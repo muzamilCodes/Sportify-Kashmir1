@@ -20,15 +20,16 @@ import {
 } from "@/lib/blogData";
 import { cachedJson } from "@/lib/clientCache";
 
-export default function HomeBlogSection() {
-  const [posts, setPosts] = useState<BlogPost[]>([]);
+export default function HomeBlogSection({ initialPosts }: { initialPosts?: BlogPost[] }) {
+  const [posts, setPosts] = useState<BlogPost[]>(initialPosts || []);
   const [isPaused, setIsPaused] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   useEffect(() => {
+    if (initialPosts && initialPosts.length > 0) return;
     fetchLatestPosts();
-  }, []);
+  }, [initialPosts]);
 
   const fetchLatestPosts = async () => {
     try {
@@ -142,6 +143,7 @@ export default function HomeBlogSection() {
             }}
           >
           {marqueeItems.map((post, idx) => {
+            const isClone = idx >= posts.length;
             const readTime = calculateReadTime(post.postDesc);
             const postImg = getBlogImageUrl(post.postImgUrl);
             const authorName =
@@ -164,12 +166,15 @@ export default function HomeBlogSection() {
             return (
               <article
                 key={`${post._id}-${idx}`}
+                aria-hidden={isClone || undefined}
                 className="w-[280px] sm:w-[340px] shrink-0 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 overflow-hidden shadow-sm hover:shadow-2xl hover:border-orange-500/60 transition-all duration-300 flex flex-col justify-between group/card hover:-translate-y-1.5"
               >
                 <div>
                   {/* Article Cover Image */}
                   <Link
                     href={`/blog/${post._id}`}
+                    tabIndex={isClone ? -1 : undefined}
+                    aria-label={cleanTitle}
                     className="block relative aspect-video overflow-hidden bg-gradient-to-br from-zinc-800 to-zinc-900"
                   >
                     {postImg ? (
@@ -214,7 +219,7 @@ export default function HomeBlogSection() {
                       <span>{formatBlogDate(post.createdAt)}</span>
                     </div>
 
-                    <Link href={`/blog/${post._id}`} className="block group-hover/card:text-orange-500 transition-colors">
+                    <Link href={`/blog/${post._id}`} tabIndex={isClone ? -1 : undefined} className="block group-hover/card:text-orange-500 transition-colors">
                       <h3 className="font-extrabold text-sm sm:text-base text-zinc-900 dark:text-white leading-snug line-clamp-2">
                         {cleanTitle}
                       </h3>
@@ -232,6 +237,7 @@ export default function HomeBlogSection() {
                 <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-0">
                   <Link
                     href={`/blog/${post._id}`}
+                    tabIndex={isClone ? -1 : undefined}
                     className="inline-flex items-center gap-1.5 text-xs font-black text-orange-600 dark:text-orange-400 group-hover/card:translate-x-1 transition-transform"
                   >
                     <span>Read Full Guide</span>

@@ -33,12 +33,85 @@ interface RecommendationItem {
   product: DbProduct;
 }
 
-export default function AmazonRecommendationCards() {
-  const [items, setItems] = useState<RecommendationItem[]>([]);
+function buildRecommendationItems(rawList: DbProduct[]): RecommendationItem[] {
+  const available: DbProduct[] = rawList.filter(
+    (p: DbProduct) => p.isAvailable !== false && !p.isArchived
+  );
+
+  if (available.length === 0) return [];
+
+  const withDiscount = available
+    .filter((p) => (p.discount || 0) > 0)
+    .sort((a, b) => (b.discount || 0) - (a.discount || 0));
+  const dealProd = withDiscount[0] || available[0];
+
+  const remainingAfterDeal = available.filter((p) => p._id !== dealProd._id);
+  const trendingProd = remainingAfterDeal[0] || available[0];
+
+  const remainingAfterBoth = remainingAfterDeal.filter((p) => p._id !== trendingProd._id);
+  const keepShoppingProd = remainingAfterBoth[0] || remainingAfterDeal[0] || available[0];
+
+  return [
+    {
+      id: dealProd._id,
+      type: "deal",
+      tag: "⚡ Lightning Deal",
+      tagBg: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30",
+      title: "Special Deal for You",
+      productName: dealProd.name,
+      image: resolveProductImage(dealProd),
+      price: dealProd.discount
+        ? Math.round(dealProd.price * (1 - dealProd.discount / 100))
+        : dealProd.price,
+      originalPrice: dealProd.discount ? dealProd.price : undefined,
+      discountBadge: dealProd.discount ? `${dealProd.discount}% OFF` : undefined,
+      link: `/product/${dealProd._id}`,
+      product: dealProd,
+    },
+    {
+      id: trendingProd._id,
+      type: "trending",
+      tag: "🔥 Hot in Kashmir",
+      tagBg: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30",
+      title: "Trending in Valley",
+      productName: trendingProd.name,
+      image: resolveProductImage(trendingProd),
+      price: trendingProd.discount
+        ? Math.round(trendingProd.price * (1 - trendingProd.discount / 100))
+        : trendingProd.price,
+      originalPrice: trendingProd.discount ? trendingProd.price : undefined,
+      discountBadge: trendingProd.discount ? `${trendingProd.discount}% OFF` : undefined,
+      link: `/product/${trendingProd._id}`,
+      product: trendingProd,
+    },
+    {
+      id: keepShoppingProd._id,
+      type: "keep_shopping",
+      tag: "✨ Picked for You",
+      tagBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+      title: "Keep Shopping For",
+      productName: keepShoppingProd.name,
+      image: resolveProductImage(keepShoppingProd),
+      price: keepShoppingProd.discount
+        ? Math.round(keepShoppingProd.price * (1 - keepShoppingProd.discount / 100))
+        : keepShoppingProd.price,
+      originalPrice: keepShoppingProd.discount ? keepShoppingProd.price : undefined,
+      discountBadge: keepShoppingProd.discount ? `${keepShoppingProd.discount}% OFF` : undefined,
+      link: `/product/${keepShoppingProd._id}`,
+      product: keepShoppingProd,
+    },
+  ];
+}
+
+export default function AmazonRecommendationCards({ initialProducts }: { initialProducts?: DbProduct[] }) {
+  const [items, setItems] = useState<RecommendationItem[]>(() =>
+    initialProducts && initialProducts.length > 0 ? buildRecommendationItems(initialProducts) : []
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   useEffect(() => {
+    if (initialProducts && initialProducts.length > 0) return;
     let isMounted = true;
     const fetchRealRecommendations = async () => {
       try {
@@ -50,81 +123,7 @@ export default function AmazonRecommendationCards() {
           : [];
 
         if (isMounted && rawList.length > 0) {
-          const available: DbProduct[] = rawList.filter(
-            (p: DbProduct) => p.isAvailable !== false && !p.isArchived
-          );
-
-          if (available.length === 0) return;
-
-          // 1. Pick Deal Product (Highest Discount)
-          const withDiscount = available
-            .filter((p) => (p.discount || 0) > 0)
-            .sort((a, b) => (b.discount || 0) - (a.discount || 0));
-          const dealProd = withDiscount[0] || available[0];
-
-          // 2. Pick Trending Product (Different from deal product)
-          const remainingAfterDeal = available.filter((p) => p._id !== dealProd._id);
-          const trendingProd = remainingAfterDeal[0] || available[0];
-
-          // 3. Pick Keep Shopping Product (Different from both deal & trending)
-          const remainingAfterBoth = remainingAfterDeal.filter((p) => p._id !== trendingProd._id);
-          const keepShoppingProd = remainingAfterBoth[0] || remainingAfterDeal[0] || available[0];
-
-          const realItems: RecommendationItem[] = [
-            // Card 1: Today's Deal
-            {
-              id: dealProd._id,
-              type: "deal",
-              tag: "⚡ Lightning Deal",
-              tagBg: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30",
-              title: "Special Deal for You",
-              productName: dealProd.name,
-              image: resolveProductImage(dealProd),
-              price: dealProd.discount
-                ? Math.round(dealProd.price * (1 - dealProd.discount / 100))
-                : dealProd.price,
-              originalPrice: dealProd.discount ? dealProd.price : undefined,
-              discountBadge: dealProd.discount ? `${dealProd.discount}% OFF` : undefined,
-              link: `/product/${dealProd._id}`,
-              product: dealProd,
-            },
-            // Card 2: Trending in Kashmir
-            {
-              id: trendingProd._id,
-              type: "trending",
-              tag: "🔥 Hot in Kashmir",
-              tagBg: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30",
-              title: "Trending in Valley",
-              productName: trendingProd.name,
-              image: resolveProductImage(trendingProd),
-              price: trendingProd.discount
-                ? Math.round(trendingProd.price * (1 - trendingProd.discount / 100))
-                : trendingProd.price,
-              originalPrice: trendingProd.discount ? trendingProd.price : undefined,
-              discountBadge: trendingProd.discount ? `${trendingProd.discount}% OFF` : undefined,
-              link: `/product/${trendingProd._id}`,
-              product: trendingProd,
-            },
-            // Card 3: Handpicked / Keep Shopping
-            {
-              id: keepShoppingProd._id,
-              type: "keep_shopping",
-              tag: "✨ Picked for You",
-              tagBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-              title: "Keep Shopping For",
-              productName: keepShoppingProd.name,
-              image: resolveProductImage(keepShoppingProd),
-              price: keepShoppingProd.discount
-                ? Math.round(keepShoppingProd.price * (1 - keepShoppingProd.discount / 100))
-                : keepShoppingProd.price,
-              originalPrice: keepShoppingProd.discount ? keepShoppingProd.price : undefined,
-              discountBadge: keepShoppingProd.discount ? `${keepShoppingProd.discount}% OFF` : undefined,
-              link: `/product/${keepShoppingProd._id}`,
-              product: keepShoppingProd,
-            },
-          ];
-
-          setItems(realItems);
+          setItems(buildRecommendationItems(rawList));
         }
       } catch (err) {
         console.error("Failed to fetch recommendation products:", err);
@@ -135,7 +134,7 @@ export default function AmazonRecommendationCards() {
     return () => {
       isMounted = false;
     };
-  }, [API_URL]);
+  }, [API_URL, initialProducts]);
 
   const primeProductCache = (item: RecommendationItem) => {
     if (item.product?._id) {
@@ -162,6 +161,7 @@ export default function AmazonRecommendationCards() {
 
   return (
     <section className="w-full my-6 select-none relative group/recs">
+      <h2 className="sr-only">Recommended Sports Gear</h2>
       {/* Mobile Scroll Controls */}
       <div className="flex sm:hidden items-center justify-between mb-2.5 px-1">
         <span className="text-xs font-black uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
@@ -226,7 +226,7 @@ export default function AmazonRecommendationCards() {
                 alt={item.productName}
                 width={260}
                 height={176}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-full h-full object-contain rounded-lg transition-transform duration-300 group-hover:scale-105"
               />

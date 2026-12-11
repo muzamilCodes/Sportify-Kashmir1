@@ -598,6 +598,7 @@ export default function Header() {
               {/* Category Select Pill */}
               <div className="relative flex items-center bg-[#f3f3f3] text-gray-800 border-r border-gray-300 hover:bg-[#e6e6e6] transition cursor-pointer">
                 <select
+                  aria-label="Search category"
                   value={selectedSearchCat}
                   onChange={(e) => setSelectedSearchCat(e.target.value)}
                   className="h-full px-2.5 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none pr-6 text-gray-800"
@@ -616,6 +617,7 @@ export default function Header() {
                 id="header-search-desktop"
                 name="search"
                 type="text"
+                aria-label="Search sports products"
                 placeholder={t("nav.searchPlaceholder", "Search Kashmir willow bats, match footballs, gym gear, jerseys...")}
                 value={searchQuery}
                 onFocus={() => {
@@ -836,9 +838,9 @@ export default function Header() {
                   {/* Col 1: Buy It Again */}
                   <div className="sm:col-span-5 pr-0 sm:pr-2">
                     <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-gray-100">
-                      <h4 className="font-extrabold text-gray-900 uppercase tracking-wider">
+                      <p className="font-extrabold text-gray-900 uppercase tracking-wider">
                         Buy it again
-                      </h4>
+                      </p>
                       <Link
                         href="/products"
                         onClick={() => setIsUserMenuOpen(false)}
@@ -905,9 +907,9 @@ export default function Header() {
 
                   {/* Col 2: Your Lists */}
                   <div className="sm:col-span-3 px-0 sm:px-2 pt-2 sm:pt-0">
-                    <h4 className="font-extrabold text-gray-900 uppercase tracking-wider pb-1.5 mb-2 border-b border-gray-100">
+                    <p className="font-extrabold text-gray-900 uppercase tracking-wider pb-1.5 mb-2 border-b border-gray-100">
                       Your Lists
-                    </h4>
+                    </p>
                     <ul className="space-y-2 font-medium text-gray-700">
                       <li>
                         <Link href="/wishlist" onClick={() => setIsUserMenuOpen(false)} className="hover:text-orange-600 flex items-center gap-1.5">
@@ -932,9 +934,9 @@ export default function Header() {
 
                   {/* Col 3: Your Account */}
                   <div className="sm:col-span-4 pl-0 sm:pl-2 pt-2 sm:pt-0">
-                    <h4 className="font-extrabold text-gray-900 uppercase tracking-wider pb-1.5 mb-2 border-b border-gray-100">
+                    <p className="font-extrabold text-gray-900 uppercase tracking-wider pb-1.5 mb-2 border-b border-gray-100">
                       Your Account
-                    </h4>
+                    </p>
                     {isLoggedIn && user ? (
                       <ul className="space-y-2 font-medium text-gray-700">
                         {user?.isAdmin && (
@@ -1058,6 +1060,7 @@ export default function Header() {
               id="header-search-mobile"
               name="search"
               type="text"
+              aria-label="Search sports products"
               placeholder="Search or ask a question"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
