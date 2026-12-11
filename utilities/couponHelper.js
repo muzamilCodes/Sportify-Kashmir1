@@ -8,11 +8,27 @@ function badRequest(message) {
 }
 
 /**
- * Validates a coupon code on the server and returns the exact discount amount.
+ * Calculates shipping charge from subtotal, pincode, threshold, and Free Shipping promo.
+ */
+function calculateShippingCharge(subtotal, pincode, freeShippingThreshold = 999, freeShippingCoupon = false) {
+  const orderSubtotal = Number(subtotal || 0);
+  const threshold = Number(freeShippingThreshold || 999);
+  if (orderSubtotal <= 0 || orderSubtotal >= threshold || freeShippingCoupon) {
+    return 0;
+  }
+  const cleanPin = String(pincode || "").trim();
+  if (cleanPin.startsWith("19")) return 49;
+  const northIndiaPrefixes = ["11", "12", "13", "14", "15", "16", "17", "18", "20", "24"];
+  if (northIndiaPrefixes.some((p) => cleanPin.startsWith(p))) return 79;
+  return 99;
+}
+
+/**
+ * Validates a coupon code on the server and returns the exact discount amount & freeShipping flag.
  */
 async function calculateCouponDiscount(couponCode, subtotal, userId) {
   if (!couponCode || !String(couponCode).trim()) {
-    return { coupon: null, code: "", discountAmount: 0 };
+    return { coupon: null, code: "", discountAmount: 0, freeShipping: false };
   }
 
   const cleanCode = String(couponCode).trim().toUpperCase();
@@ -47,6 +63,7 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
       },
       code: "FIRST10",
       discountAmount,
+      freeShipping: false,
     };
   }
 
@@ -83,7 +100,11 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
   }
 
   let discountAmount = 0;
-  if (coupon.discountType === "Percentage") {
+  let freeShipping = false;
+  if (coupon.discountType === "Free Shipping") {
+    freeShipping = true;
+    discountAmount = 0;
+  } else if (coupon.discountType === "Percentage") {
     discountAmount = (orderSubtotal * coupon.discountValue) / 100;
     if (coupon.maxDiscountAmount > 0 && discountAmount > coupon.maxDiscountAmount) {
       discountAmount = coupon.maxDiscountAmount;
@@ -95,7 +116,7 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
   discountAmount = Math.min(discountAmount, orderSubtotal);
   discountAmount = Math.max(0, Math.round(discountAmount * 100) / 100);
 
-  return { coupon, code: cleanCode, discountAmount };
+  return { coupon, code: cleanCode, discountAmount, freeShipping };
 }
 
 /**
@@ -131,4 +152,4 @@ async function markCouponUsed(code, userId) {
   }
 }
 
-module.exports = { calculateCouponDiscount, markCouponUsed };
+module.exports = { calculateCouponDiscount, markCouponUsed, calculateShippingCharge };

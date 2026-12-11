@@ -6,10 +6,11 @@ const { User } = require("../models/userModel");
 const { Address } = require("../models/addressModel");
 const Order = require("../models/orderModel");
 const Cart = require("../models/cartModel");
+const Setting = require("../models/settingModel");
 const { notifyOrderEvent } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
-const { calculateCouponDiscount, markCouponUsed } = require("../utilities/couponHelper");
+const { calculateCouponDiscount, markCouponUsed, calculateShippingCharge } = require("../utilities/couponHelper");
 const {
   generateTrackingMetadata,
   fetchPopulatedOrder,
@@ -199,13 +200,22 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       metadataDetails = { wallet: "Sportify Pay Wallet" };
     }
 
-    const { products, total: subtotal } = await getPricedCart(userId);
-    const { code: appliedCode, discountAmount } = await calculateCouponDiscount(
+    const [{ products, total: subtotal }, setting] = await Promise.all([
+      getPricedCart(userId),
+      Setting.findOne().select("freeShippingThreshold").lean(),
+    ]);
+    const { code: appliedCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       couponCode,
       subtotal,
       userId
     );
-    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    const shippingCharge = calculateShippingCharge(
+      subtotal,
+      addressDoc?.pincode,
+      setting?.freeShippingThreshold || 999,
+      freeShipping
+    );
+    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
 
     if (instrumentType === "wallet" && finalTotal > 0) {
       debitedTxId = new mongoose.Types.ObjectId();
@@ -253,6 +263,7 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       products,
       subtotal,
       discount: discountAmount,
+      shippingCharge,
       couponCode: appliedCode,
       orderValue: finalTotal,
       totalAmount: finalTotal,
@@ -350,12 +361,13 @@ exports.createPaymentOrder = async (req, res) => {
       });
     }
 
+    let selectedAddressDoc = null;
     if (shippingAddressId) {
       if (!mongoose.Types.ObjectId.isValid(shippingAddressId)) {
         return res.status(400).json({ success: false, message: "Invalid delivery address selected" });
       }
-      const addressDoc = await Address.findOne({ _id: shippingAddressId, userId: req.userId }).lean();
-      if (!addressDoc) {
+      selectedAddressDoc = await Address.findOne({ _id: shippingAddressId, userId: req.userId }).lean();
+      if (!selectedAddressDoc) {
         return res.status(400).json({
           success: false,
           message: "Selected delivery address was not found for your account",
@@ -363,13 +375,22 @@ exports.createPaymentOrder = async (req, res) => {
       }
     }
 
-    const { total: subtotal } = await getPricedCart(req.userId);
-    const { code: appliedCode, discountAmount } = await calculateCouponDiscount(
+    const [{ total: subtotal }, setting] = await Promise.all([
+      getPricedCart(req.userId),
+      Setting.findOne().select("freeShippingThreshold").lean(),
+    ]);
+    const { code: appliedCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       couponCode,
       subtotal,
       req.userId
     );
-    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    const shippingCharge = calculateShippingCharge(
+      subtotal,
+      selectedAddressDoc?.pincode,
+      setting?.freeShippingThreshold || 999,
+      freeShipping
+    );
+    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
     const amountInPaise = Math.round(finalTotal * 100);
 
     if (amountInPaise < 100) {
@@ -491,13 +512,22 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       });
     }
 
-    const { products, total: subtotal } = await getPricedCart(userId);
-    const { code: appliedCode, discountAmount } = await calculateCouponDiscount(
+    const [{ products, total: subtotal }, setting] = await Promise.all([
+      getPricedCart(userId),
+      Setting.findOne().select("freeShippingThreshold").lean(),
+    ]);
+    const { code: appliedCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       couponCode,
       subtotal,
       userId
     );
-    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    const shippingCharge = calculateShippingCharge(
+      subtotal,
+      addressDoc?.pincode,
+      setting?.freeShippingThreshold || 999,
+      freeShipping
+    );
+    const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
     const expectedPaise = Math.round(finalTotal * 100);
 
     const paymentOrder = await razorpay.orders.fetch(razorpay_order_id);
@@ -528,6 +558,7 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       products,
       subtotal,
       discount: discountAmount,
+      shippingCharge,
       couponCode: appliedCode,
       orderValue: finalTotal,
       totalAmount: finalTotal,

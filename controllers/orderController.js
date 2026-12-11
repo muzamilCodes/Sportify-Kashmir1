@@ -11,7 +11,7 @@ const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
-const { calculateCouponDiscount, markCouponUsed } = require("../utilities/couponHelper");
+const { calculateCouponDiscount, markCouponUsed, calculateShippingCharge } = require("../utilities/couponHelper");
 const {
   generateTrackingMetadata,
   getDefaultLocationForStatus,
@@ -609,12 +609,22 @@ exports.verifyAndCreateOrder = async (req, res) => {
     }
 
     const { products, total } = await getPricedCart(userId);
-    const { code: appliedCode, discountAmount: serverDiscount } = await calculateCouponDiscount(
+    const { code: appliedCode, discountAmount: serverDiscount, freeShipping } = await calculateCouponDiscount(
       req.body.couponCode,
       total,
       userId
     );
-    const finalTotal = Math.max(0, Math.round((total - serverDiscount) * 100) / 100);
+    const [addressDoc, setting] = await Promise.all([
+      shippingAddressId ? Address.findById(shippingAddressId).select("pincode").lean() : Promise.resolve(null),
+      Setting.findOne().select("freeShippingThreshold").lean(),
+    ]);
+    const shippingCharge = calculateShippingCharge(
+      total,
+      addressDoc?.pincode || guestAddress?.postalCode,
+      setting?.freeShippingThreshold || 999,
+      freeShipping
+    );
+    const finalTotal = Math.max(0, Math.round((total - serverDiscount + shippingCharge) * 100) / 100);
     const Razorpay = require("razorpay");
     const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
     const paymentOrder = await razorpay.orders.fetch(razorpay_order_id);
@@ -627,6 +637,7 @@ exports.verifyAndCreateOrder = async (req, res) => {
       products,
       subtotal: total,
       discount: serverDiscount,
+      shippingCharge,
       orderValue: finalTotal,
       totalAmount: finalTotal,
       paymentMethod: "razorpay",
@@ -741,19 +752,26 @@ exports.createCODOrder = async (req, res) => {
       getPricedCart(userId),
       Setting.findOne().select("codFee freeShippingThreshold").lean(),
     ]);
-    const { code: appliedCode, discountAmount: serverDiscount } = await calculateCouponDiscount(
+    const { code: appliedCode, discountAmount: serverDiscount, freeShipping } = await calculateCouponDiscount(
       couponCode,
       total,
       userId
     );
+    const shippingCharge = calculateShippingCharge(
+      total,
+      addressDoc?.pincode,
+      setting?.freeShippingThreshold || 999,
+      freeShipping
+    );
     const codFee = Math.max(0, Math.round(Number(setting?.codFee || 0)));
-    const orderFinalValue = Math.max(0, Math.round((total - serverDiscount + codFee) * 100) / 100);
+    const orderFinalValue = Math.max(0, Math.round((total - serverDiscount + shippingCharge + codFee) * 100) / 100);
 
     const orderData = {
       userId: userId,
       shippingAddress: shippingAddress,
       products: products,
       subtotal: total,
+      shippingCharge,
       codFee,
       orderValue: orderFinalValue,
       totalAmount: orderFinalValue,

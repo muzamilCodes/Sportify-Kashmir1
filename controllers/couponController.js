@@ -1,5 +1,41 @@
+const crypto = require("crypto");
 const Coupon = require("../models/couponModel");
+const SpinRecord = require("../models/spinRecordModel");
+const { SPIN_WHEEL_CONFIG, pickWeightedSlice } = require("../config/spinWheelConfig");
 const { calculateCouponDiscount } = require("../utilities/couponHelper");
+
+const DEVICE_COOKIE_NAME = "sk_spin_device";
+
+function extractClientIp(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return fwd || req.ip || req.connection?.remoteAddress || "";
+}
+
+function buildFingerprintHash(req) {
+  const ip = extractClientIp(req);
+  const ua = String(req.headers["user-agent"] || "").slice(0, 120);
+  if (!ip && !ua) return "";
+  return crypto.createHash("sha256").update(`${ip}|${ua}`).digest("hex");
+}
+
+function getOrCreateDeviceId(req) {
+  const cookieId = String(req.cookies?.[DEVICE_COOKIE_NAME] || "").trim();
+  const headerId = String(req.headers["x-device-id"] || req.body?.deviceId || req.query?.deviceId || "").trim();
+  const candidate = cookieId || headerId;
+  if (candidate && /^[a-zA-Z0-9_-]{8,80}$/.test(candidate)) {
+    return { deviceId: candidate, isNew: !cookieId };
+  }
+  return { deviceId: `skdev_${crypto.randomBytes(12).toString("hex")}`, isNew: true };
+}
+
+async function findExistingSpin({ userId, deviceId, fingerprintHash }) {
+  const orConditions = [];
+  if (userId) orConditions.push({ userId });
+  if (deviceId) orConditions.push({ deviceId });
+  if (!userId && fingerprintHash) orConditions.push({ fingerprintHash });
+  if (orConditions.length === 0) return null;
+  return SpinRecord.findOne({ $or: orConditions }).sort({ createdAt: -1 }).lean();
+}
 
 // 1. Get All Coupons (Admin or Public listing of active promo codes)
 exports.getAllCoupons = async (req, res) => {
@@ -185,20 +221,27 @@ exports.validateCoupon = async (req, res) => {
     }
 
     const subtotal = Number(orderAmount);
-    const { coupon, code: cleanCode, discountAmount } = await calculateCouponDiscount(
+    const { coupon, code: cleanCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       code,
       subtotal,
       userId
     );
 
+    const savingsLabel = freeShipping
+      ? `Coupon ${cleanCode} applied! Free shipping unlocked on this order.`
+      : `Coupon applied! You saved ₹${discountAmount}`;
+
     return res.status(200).json({
       success: true,
-      message: `Coupon applied! You saved ₹${discountAmount}`,
+      message: savingsLabel,
       data: {
         code: cleanCode,
         discountType: coupon.discountType,
         discountValue: coupon.discountValue,
         discountAmount: Number(discountAmount.toFixed(2)),
+        freeShipping: Boolean(freeShipping),
+        minOrderValue: Number(coupon.minOrderValue || 0),
+        expiryDate: coupon.expiryDate || null,
         finalAmount: Number(Math.max(0, subtotal - discountAmount).toFixed(2)),
       },
     });
@@ -208,49 +251,191 @@ exports.validateCoupon = async (req, res) => {
   }
 };
 
-// 6. Generate Unique Single-Use Spin Wheel Coupon (15 Minutes Expiry)
-exports.generateSpinCoupon = async (req, res) => {
-  try {
-    const { discountPercent } = req.body;
-    const pct = Number(discountPercent);
+// 5b. Public Spin Wheel Configuration (single editable config on server)
+exports.getSpinConfig = async (_req, res) => {
+  return res.status(200).json({
+    success: true,
+    data: {
+      enabled: SPIN_WHEEL_CONFIG.enabled,
+      autoOpenDelayMs: SPIN_WHEEL_CONFIG.autoOpenDelayMs,
+      installPromptDelayMs: SPIN_WHEEL_CONFIG.installPromptDelayMs,
+      slices: SPIN_WHEEL_CONFIG.slices.map((s) => ({
+        id: s.id,
+        label: s.label,
+        discountType: s.discountType,
+        discountValue: s.discountValue,
+        minOrderValue: s.minOrderValue,
+        validityHours: s.validityHours,
+        weight: s.weight,
+        bg: s.bg,
+        color: s.color,
+        icon: s.icon,
+        title: s.title,
+      })),
+    },
+  });
+};
 
-    if (!pct || (pct !== 10 && pct !== 12 && pct !== 15 && pct !== 5)) {
-      return res.status(400).json({ success: false, message: "Invalid spin discount value" });
+// 5c. Check if current user/device has already spun
+exports.getSpinStatus = async (req, res) => {
+  try {
+    const userId = req.userId || null;
+    const { deviceId, isNew } = getOrCreateDeviceId(req);
+    const fingerprintHash = buildFingerprintHash(req);
+    const existing = await findExistingSpin({ userId, deviceId, fingerprintHash });
+
+    if (isNew || !req.cookies?.[DEVICE_COOKIE_NAME]) {
+      const isProd = process.env.NODE_ENV === "production";
+      res.cookie(DEVICE_COOKIE_NAME, deviceId, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
+        maxAge: 365 * 24 * 60 * 60 * 1000,
+      });
     }
 
-    // Generate unique random 4-character alphanumeric code e.g. SPIN10-7B3F
-    const randSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-    const code = `SPIN${pct}-${randSuffix}`;
+    if (!existing) {
+      return res.status(200).json({
+        success: true,
+        data: { hasSpun: false, deviceId, record: null },
+      });
+    }
 
-    // 15-minute strict expiry
-    const expiryDate = new Date(Date.now() + 15 * 60 * 1000);
+    // Bind anonymous record to logged-in user if missing
+    if (userId && !existing.userId) {
+      await SpinRecord.updateOne({ _id: existing._id }, { $set: { userId } }).catch(() => {});
+    }
 
-    const coupon = await Coupon.create({
-      code,
-      discountType: "Percentage",
-      discountValue: pct,
-      maxDiscountAmount: 1500, // max ₹1,500 cap
-      minOrderValue: 499,
-      startDate: new Date(),
-      expiryDate,
-      usageLimit: 1, // Only 1 use in total across the entire store
-      perUserLimit: 1,
-      isActive: true,
+    return res.status(200).json({
+      success: true,
+      data: {
+        hasSpun: true,
+        deviceId,
+        record: {
+          sliceId: existing.sliceId,
+          sliceIndex: existing.sliceIndex,
+          label: existing.label,
+          title: existing.title,
+          discountType: existing.discountType,
+          discountValue: existing.discountValue,
+          minOrderValue: existing.minOrderValue,
+          couponCode: existing.couponCode,
+          expiresAt: existing.expiresAt,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Spin status error:", error);
+    return res.status(500).json({ success: false, message: "Failed to check spin status" });
+  }
+};
+
+// 6. Execute Server-Verified Single Spin (1 spin per account or per device)
+exports.generateSpinCoupon = async (req, res) => {
+  try {
+    if (!SPIN_WHEEL_CONFIG.enabled) {
+      return res.status(403).json({ success: false, message: "Spin wheel is currently paused" });
+    }
+
+    const userId = req.userId || null;
+    const { deviceId } = getOrCreateDeviceId(req);
+    const fingerprintHash = buildFingerprintHash(req);
+
+    const existing = await findExistingSpin({ userId, deviceId, fingerprintHash });
+    if (existing) {
+      return res.status(200).json({
+        success: true,
+        alreadySpun: true,
+        message: "You have already used your spin!",
+        data: {
+          sliceId: existing.sliceId,
+          sliceIndex: existing.sliceIndex,
+          label: existing.label,
+          title: existing.title,
+          discountType: existing.discountType,
+          discountValue: existing.discountValue,
+          minOrderValue: existing.minOrderValue,
+          code: existing.couponCode || "",
+          expiresAt: existing.expiresAt,
+          deviceId,
+        },
+      });
+    }
+
+    const { slice, sliceIndex } = pickWeightedSlice(SPIN_WHEEL_CONFIG.slices);
+    let createdCode = "";
+    let expiryDate = null;
+
+    if (slice.discountType !== "None") {
+      const randSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();
+      const prefix =
+        slice.discountType === "Free Shipping"
+          ? "SPINSHIP"
+          : slice.discountType === "Fixed Amount"
+            ? `SPIN${slice.discountValue}`
+            : `SPIN${slice.discountValue}`;
+      createdCode = `${prefix}-${randSuffix}`;
+
+      const validityHours = Math.max(1, Number(slice.validityHours || 48));
+      expiryDate = new Date(Date.now() + validityHours * 60 * 60 * 1000);
+
+      await Coupon.create({
+        code: createdCode,
+        discountType: slice.discountType,
+        discountValue: Number(slice.discountValue || 0),
+        maxDiscountAmount: Number(slice.maxDiscountAmount || 0),
+        minOrderValue: Number(slice.minOrderValue || 0),
+        startDate: new Date(),
+        expiryDate,
+        usageLimit: 1,
+        perUserLimit: 1,
+        isActive: true,
+      });
+    }
+
+    const record = await SpinRecord.create({
+      userId,
+      deviceId,
+      fingerprintHash,
+      sliceId: slice.id,
+      sliceIndex,
+      label: slice.label,
+      title: slice.title,
+      discountType: slice.discountType,
+      discountValue: Number(slice.discountValue || 0),
+      minOrderValue: Number(slice.minOrderValue || 0),
+      couponCode: createdCode,
+      expiresAt: expiryDate,
+    });
+
+    const isProd = process.env.NODE_ENV === "production";
+    res.cookie(DEVICE_COOKIE_NAME, deviceId, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? "none" : "lax",
+      maxAge: 365 * 24 * 60 * 60 * 1000,
     });
 
     return res.status(201).json({
       success: true,
-      message: "Unique single-use spin coupon generated successfully",
+      alreadySpun: false,
+      message: createdCode ? `Won ${slice.label}! Code: ${createdCode}` : slice.title,
       data: {
-        code: coupon.code,
-        discountValue: coupon.discountValue,
-        expiryDate: coupon.expiryDate,
-        expiresInSeconds: 15 * 60,
+        sliceId: record.sliceId,
+        sliceIndex: record.sliceIndex,
+        label: record.label,
+        title: record.title,
+        discountType: record.discountType,
+        discountValue: record.discountValue,
+        minOrderValue: record.minOrderValue,
+        code: record.couponCode,
+        expiresAt: record.expiresAt,
+        deviceId,
       },
     });
   } catch (error) {
     console.error("Spin coupon generate error:", error);
-    return res.status(500).json({ success: false, message: error.message || "Failed to generate spin coupon" });
+    return res.status(500).json({ success: false, message: error.message || "Failed to execute spin" });
   }
 };
 
