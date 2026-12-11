@@ -5,50 +5,25 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
-  X,
   User,
   ShoppingCart,
   ChevronDown,
-  ChevronRight,
   Heart,
   LogOut,
-  Home,
-  ShoppingBag,
-  Trophy,
-  Award,
-  Info,
-  Mail,
-  Goal,
-  Dumbbell,
-  Shirt,
   ClipboardList,
   Search,
-  Activity,
-  Bike,
-  Waves,
-  Pocket,
-  Gamepad2,
-  Tent,
-  FileText,
   Sparkles,
-  Percent,
   Loader2,
   Tag,
   Download,
   MapPin,
-  Flame,
-  Crown,
   Building2,
-  CreditCard,
-  Wallet,
-  Phone,
-  Gift,
   Check,
-  Package,
   Camera,
   Mic,
   QrCode,
   Shield,
+  Trophy,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import dynamic from "next/dynamic";
@@ -57,12 +32,10 @@ import { useCartCount } from "@/components/providers/CartCountProvider";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
-import { useLanguage, LANGUAGES, LanguageCode } from "@/context/LanguageContext";
+import { useLanguage, LANGUAGES } from "@/context/LanguageContext";
 import {
   STORE_CONFIG,
   getSavedLocation,
-  resolvePincodeInstant,
-  saveLocationSelection,
   type SavedDeliveryLocation,
 } from "@/lib/storeConfig";
 
@@ -90,13 +63,13 @@ const RufusAIAssistant = dynamic(
   () => import("@/components/shared/RufusAIAssistant"),
   { ssr: false }
 );
-
-const Cricket = ({ size = 24 }: { size?: number }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M11.5 12.5 6 18c-2.5-1.5-5-.5-7 2 2.5 1.5 5 .5 7-2l5.5-5.5Z" />
-    <path d="m12 12 5.5-5.5c2.5 1.5 5 .5 7-2-2.5-1.5-5-.5-7 2L12 12Z" />
-    <circle cx="12" cy="12" r="2" />
-  </svg>
+const HeaderSideDrawer = dynamic(
+  () => import("@/components/shared/HeaderSideDrawer"),
+  { ssr: false }
+);
+const HeaderPincodeModal = dynamic(
+  () => import("@/components/shared/HeaderPincodeModal"),
+  { ssr: false }
 );
 
 const getProfileImageUrl = (profilePic: string | undefined) => {
@@ -121,121 +94,6 @@ const SEARCH_CATEGORIES = [
   { id: "cycling", label: "Cycling", matchKey: "cycling" },
 ];
 
-export interface SubCategory {
-  title: string;
-  query: string;
-}
-
-export interface SportCategory {
-  id: string;
-  name: string;
-  href: string;
-  icon: any;
-  subcategories: SubCategory[];
-}
-
-const DETAILED_SPORTS_CATEGORIES: SportCategory[] = [
-  {
-    id: "cricket",
-    name: "Cricket Willow & Gear",
-    href: "/products?search=cricket",
-    icon: <Cricket size={18} />,
-    subcategories: [
-      { title: "Kashmir Willow Bats (Sangam/Anantnag)", query: "kashmir willow" },
-      { title: "English Willow Grade 1 & 2 Bats", query: "english willow" },
-      { title: "Leather Match & Alum Balls (4-Piece)", query: "cricket leather ball" },
-      { title: "Heavy Tennis & Wind Cricket Balls", query: "tennis cricket ball" },
-      { title: "Batting Pads & Legguards", query: "batting pads" },
-      { title: "Batting & Wicket Keeping Gloves", query: "batting gloves" },
-      { title: "Helmets, Thigh & Chest Guards", query: "cricket helmet guard" },
-      { title: "Full Team Cricket Kit Bags", query: "cricket kit bag" },
-      { title: "Wooden Stumps, Bails & Grips", query: "cricket stumps grip" },
-    ],
-  },
-  {
-    id: "football",
-    name: "Football & Team Sports",
-    href: "/products?search=football",
-    icon: <Goal size={18} />,
-    subcategories: [
-      { title: "Match & Training Footballs (Size 5)", query: "match football" },
-      { title: "Training & Street Turf Balls", query: "training football" },
-      { title: "Studs & Hard Ground Football Cleats", query: "football studs" },
-      { title: "Pro Goalkeeper Gloves with Finger-Save", query: "goalkeeper gloves" },
-      { title: "Shin Guards, Ankle Sleeves & Socks", query: "shin guard football" },
-      { title: "Custom Team Football Jerseys & Shorts", query: "football jersey" },
-      { title: "Agility Ladders, Cones & Goal Nets", query: "football training cones" },
-    ],
-  },
-  {
-    id: "badminton",
-    name: "Badminton & Racket Sports",
-    href: "/products?search=badminton",
-    icon: <Activity size={18} />,
-    subcategories: [
-      { title: "Carbon Graphite Rackets (Attack/Control)", query: "badminton racket" },
-      { title: "Feather Shuttlecocks (Duck/Goose)", query: "feather shuttlecock" },
-      { title: "Nylon Durable Shuttles (Mavis 350)", query: "nylon shuttlecock" },
-      { title: "Non-Marking Badminton Court Shoes", query: "badminton court shoes" },
-      { title: "3-Zip & 6-Racket Thermo Kit Bags", query: "badminton kit bag" },
-      { title: "High-Tension Strings, Grips & Nets", query: "badminton grip string" },
-    ],
-  },
-  {
-    id: "gym-fitness",
-    name: "Gym & Fitness Training",
-    href: "/products?search=gym",
-    icon: <Dumbbell size={18} />,
-    subcategories: [
-      { title: "Rubber Hex Dumbbells & Plate Sets", query: "dumbbell weight" },
-      { title: "Latex Resistance Bands & Pull-up Tubes", query: "resistance band" },
-      { title: "High-Density Yoga Mats & Rollers", query: "yoga mat" },
-      { title: "Leather Weightlifting Belts & Wrist Wraps", query: "gym belt wrist wrap" },
-      { title: "Stainless Steel Shakers & Sipper Bottles", query: "gym shaker bottle" },
-      { title: "Pushup Bars, Ab Rollers & Skipping Ropes", query: "skipping rope ab roller" },
-      { title: "Home Gym Adjustable Benches", query: "gym bench" },
-    ],
-  },
-  {
-    id: "sports-wear",
-    name: "Sports Wear & Team Apparel",
-    href: "/products?search=wear",
-    icon: <Shirt size={18} />,
-    subcategories: [
-      { title: "Dri-FIT Moisture-Wicking T-Shirts", query: "athletic tshirt" },
-      { title: "Full Tracksuits & Training Pants", query: "tracksuit trackpants" },
-      { title: "Compression Inner Sleeves & Tights", query: "compression wear" },
-      { title: "Quick-Dry Sports Shorts & Bibs", query: "sports shorts" },
-      { title: "Kashmir Winter Windcheaters & Hoodies", query: "sports hoodie windcheater" },
-      { title: "Custom Sublimation Team Uniforms", query: "team jersey uniform" },
-    ],
-  },
-  {
-    id: "tennis-tt",
-    name: "Tennis & Table Tennis",
-    href: "/products?search=tennis",
-    icon: <Activity size={18} />,
-    subcategories: [
-      { title: "Lawn Tennis Rackets & Pressurized Balls", query: "lawn tennis racket" },
-      { title: "Table Tennis ITTF Approved Bats", query: "table tennis bat" },
-      { title: "3-Star Table Tennis Balls (Pack of 6/12)", query: "table tennis balls" },
-      { title: "Foldable TT Tables, Posts & Nets", query: "table tennis net" },
-    ],
-  },
-  {
-    id: "basketball-volleyball",
-    name: "Basketball & Volleyball",
-    href: "/products?search=basketball",
-    icon: <Activity size={18} />,
-    subcategories: [
-      { title: "Official Size 7 & 6 Basketballs", query: "basketball" },
-      { title: "Soft-Touch Match Volleyballs (PVA)", query: "volleyball" },
-      { title: "Spring-Loaded Basketball Hoops & Nets", query: "basketball hoop net" },
-      { title: "Knee Pads, Ankle Braces & Supports", query: "knee support brace" },
-    ],
-  },
-];
-
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
@@ -243,7 +101,6 @@ export default function Header() {
   const [isSideDrawerOpen, setIsSideDrawerOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
-  const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>("cricket");
   const { cartCount } = useCartCount();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -263,10 +120,6 @@ export default function Header() {
   const [isRufusOpen, setIsRufusOpen] = useState(false);
   const [deliveryLocation, setDeliveryLocation] = useState<SavedDeliveryLocation | null>(null);
   const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
-  const [pincodeInput, setPincodeInput] = useState("");
-  const [pincodeError, setPincodeError] = useState("");
-  const [pincodeResult, setPincodeResult] = useState<ReturnType<typeof resolvePincodeInstant> | null>(null);
-  const [checkingPin, setCheckingPin] = useState(false);
   const [storeSettings, setStoreSettings] = useState<{
     logoUrl?: string;
     announcementText?: string;
@@ -277,7 +130,6 @@ export default function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
-  const sideDrawerRef = useRef<HTMLDivElement>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -291,7 +143,7 @@ export default function Header() {
           }
         })
         .catch(() => {});
-    }, 1500);
+    }, 3000);
 
     return () => {
       isMounted = false;
@@ -306,58 +158,12 @@ export default function Header() {
   // Load saved delivery location & listen for updates from Product/Cart pages
   useEffect(() => {
     const syncLoc = () => {
-      const saved = getSavedLocation();
-      setDeliveryLocation(saved);
-      if (saved?.pincode) setPincodeInput(saved.pincode);
+      setDeliveryLocation(getSavedLocation());
     };
     syncLoc();
     window.addEventListener("pincodeUpdated", syncLoc);
     return () => window.removeEventListener("pincodeUpdated", syncLoc);
   }, []);
-
-  const handleCheckHeaderPincode = async (pinArg?: string) => {
-    const raw = (pinArg ?? pincodeInput).replace(/\D/g, "").slice(0, 6);
-    setPincodeInput(raw);
-    if (!/^\d{6}$/.test(raw)) {
-      setPincodeError("Enter a valid 6-digit Indian PIN code (e.g. 193221, 190001)");
-      setPincodeResult(null);
-      return;
-    }
-    setPincodeError("");
-    setCheckingPin(true);
-    let instant = resolvePincodeInstant(raw);
-    try {
-      const res = await fetch(`${API_URL}/shipping/check-pincode`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pincode: raw, orderAmount: 0 }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.success && json.data) {
-          instant = {
-            ...instant,
-            speed: json.data.estimatedDelivery || instant.speed,
-            shippingFee: Number(json.data.shippingCharge ?? instant.shippingFee),
-            isFreeShipping: Boolean(json.data.isFreeShipping),
-          };
-        }
-      }
-    } catch {
-      // Fallback to instant local lookup
-    } finally {
-      setCheckingPin(false);
-    }
-    setPincodeResult(instant);
-    const shortArea = (instant.areas[0] || instant.district || instant.location).split("/")[0].trim();
-    saveLocationSelection({
-      pincode: raw,
-      area: shortArea,
-      label: `${shortArea} ${raw}`,
-      speed: instant.speed,
-      express: instant.express,
-    });
-  };
 
   // Listen for custom toggleAmazonSideDrawer event from bottom nav
   useEffect(() => {
@@ -377,9 +183,6 @@ export default function Header() {
       }
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setShowSuggestions(false);
-      }
-      if (sideDrawerRef.current && !sideDrawerRef.current.contains(event.target as Node)) {
-        setIsSideDrawerOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -485,7 +288,7 @@ export default function Header() {
       } catch {
         // silent fallback
       }
-    }, 1800);
+    }, 3000);
     return () => {
       isMounted = false;
       clearTimeout(timer);
@@ -500,11 +303,6 @@ export default function Header() {
   const visibleSearchCategories = SEARCH_CATEGORIES.filter(
     (c) => c.id === "all" || hasPopulatedCategory(c.matchKey)
   );
-
-  const visibleDetailedCategories = DETAILED_SPORTS_CATEGORIES.filter((cat) => {
-    const key = cat.id.split("-")[0];
-    return hasPopulatedCategory(key);
-  });
 
   const handleQuickAddToCart = async (productId: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -560,10 +358,6 @@ export default function Header() {
     toast.success("Logged out successfully");
     window.dispatchEvent(new Event("authUpdated"));
     router.push("/login");
-  };
-
-  const toggleCategoryAccordion = (categoryId: string) => {
-    setExpandedCategoryId((prev) => (prev === categoryId ? null : categoryId));
   };
 
   const profileImageUrl = getProfileImageUrl(user?.profilePic);
@@ -1280,238 +1074,18 @@ export default function Header() {
         </div>
       </div>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          DRAWER: Amazon-Style Full "All" Left Side-Drawer with Sub-Categories
-      ═══════════════════════════════════════════════════════════════════════ */}
+      {/* Lazy-Loaded Side Drawer, Pincode Picker, and Search Modals */}
       {isSideDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsSideDrawerOpen(false)}
-          />
-
-          {/* Drawer Sheet */}
-          <div
-            ref={sideDrawerRef}
-            className="relative w-[85vw] sm:w-[380px] max-w-md bg-white dark:bg-zinc-900 text-gray-900 dark:text-white h-full shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200"
-          >
-            {/* Clean Amazon-Style Header */}
-            <div className="bg-[#232f3e] text-white px-5 py-4 flex items-center justify-between sticky top-0 z-20 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white">
-                  <User size={18} />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-sm sm:text-base text-white leading-tight">
-                    Hello, {isLoggedIn && user ? (user.username || "User") : "Sign In"}
-                  </h3>
-                  {isLoggedIn && user?.isAdmin && (
-                    <span className="text-[10px] bg-orange-500 text-white font-bold px-1.5 py-0.2 rounded-xs uppercase">
-                      Admin
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSideDrawerOpen(false)}
-                className="p-1 rounded text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                aria-label="Close menu"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Flat Scrollable List (No card boxes / No dabbas) */}
-            <div className="flex-1 overflow-y-auto py-2 divide-y divide-gray-200 dark:divide-zinc-800 text-sm">
-              {/* Section 0: Admin Control (If Admin) */}
-              {isLoggedIn && user?.isAdmin && (
-                <div className="py-2">
-                  <div className="px-5 py-1 text-xs font-black text-orange-600 dark:text-orange-400 uppercase tracking-wider">
-                    Admin Tools
-                  </div>
-                  <Link
-                    href="/admin"
-                    onClick={() => setIsSideDrawerOpen(false)}
-                    className="flex items-center justify-between px-5 py-2.5 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 font-bold transition"
-                  >
-                    <span>Admin Dashboard</span>
-                    <ChevronRight size={16} className="text-gray-400" />
-                  </Link>
-                  <Link
-                    href="/admin/orders"
-                    onClick={() => setIsSideDrawerOpen(false)}
-                    className="flex items-center justify-between px-5 py-2.5 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                  >
-                    <span>Manage Orders</span>
-                    <ChevronRight size={16} className="text-gray-400" />
-                  </Link>
-                  <Link
-                    href="/admin/products"
-                    onClick={() => setIsSideDrawerOpen(false)}
-                    className="flex items-center justify-between px-5 py-2.5 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                  >
-                    <span>Manage Products</span>
-                    <ChevronRight size={16} className="text-gray-400" />
-                  </Link>
-                </div>
-              )}
-
-              {/* Section 1: Trending */}
-              <div className="py-2">
-                <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                  Trending in Kashmir
-                </div>
-                <Link
-                  href="/products?search=kashmir+willow"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 dark:hover:text-orange-400 transition"
-                >
-                  <span>Kashmir Willow Cricket Bats</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                <Link
-                  href="/products"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 dark:hover:text-orange-400 transition"
-                >
-                  <span>{STORE_CONFIG.shippingPromiseShort}</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                <Link
-                  href="/sale"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>Season Deals &amp; Offers</span>
-                  <ChevronRight size={16} className="text-red-400" />
-                </Link>
-                <Link
-                  href="/wholesale"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-orange-600 dark:text-orange-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>Academy &amp; School Wholesale</span>
-                  <ChevronRight size={16} className="text-orange-400" />
-                </Link>
-              </div>
-
-              {/* Section 2: Shop by Category (Clean Flat List, only populated sports) */}
-              <div className="py-2">
-                <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                  Shop by Sport
-                </div>
-                {visibleDetailedCategories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    href={cat.href}
-                    onClick={() => setIsSideDrawerOpen(false)}
-                    className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-850 hover:text-orange-600 dark:hover:text-orange-400 font-medium transition"
-                  >
-                    <span>{cat.name}</span>
-                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
-                  </Link>
-                ))}
-              </div>
-
-              {/* Section 3: Programs & Features */}
-              <div className="py-2">
-                <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                  Programs &amp; Features
-                </div>
-                <Link
-                  href="/profile?tab=wallet"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>Sportify Wallet</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSideDrawerOpen(false);
-                    setIsPrimeModalOpen(true);
-                  }}
-                  className="w-full flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition text-left cursor-pointer"
-                >
-                  <span>Sportify Plus Membership</span>
-                  <span className="text-[10px] bg-orange-500 text-white font-bold px-1.5 py-0.5 rounded-xs">Plus</span>
-                </button>
-                <Link
-                  href="/blog"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>Sports Blog &amp; Guides</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                <Link
-                  href="/notifications"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>Notifications &amp; Updates</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                <Link
-                  href="/contact"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>Customer Support</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-              </div>
-
-              {/* Section 4: Help & Settings */}
-              <div className="py-2">
-                <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                  Help &amp; Settings
-                </div>
-                <Link
-                  href="/profile"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>My Account</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                <Link
-                  href="/orders"
-                  onClick={() => setIsSideDrawerOpen(false)}
-                  className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                >
-                  <span>My Orders</span>
-                  <ChevronRight size={16} className="text-gray-400" />
-                </Link>
-                {isLoggedIn ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSideDrawerOpen(false);
-                      handleLogout();
-                    }}
-                    className="w-full text-left px-5 py-2.5 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                  >
-                    Sign Out
-                  </button>
-                ) : (
-                  <Link
-                    href="/login"
-                    onClick={() => setIsSideDrawerOpen(false)}
-                    className="block px-5 py-2.5 text-orange-600 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
-                  >
-                    Sign In
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <HeaderSideDrawer
+          isOpen={isSideDrawerOpen}
+          onClose={() => setIsSideDrawerOpen(false)}
+          isLoggedIn={isLoggedIn}
+          user={user}
+          populatedCatText={populatedCatText}
+          onOpenPlusModal={() => setIsPrimeModalOpen(true)}
+          onLogout={handleLogout}
+        />
       )}
-      {/* Search Modals (Voice, Visual, QR) — mounted lazily only when opened */}
       {isVoiceModalOpen && (
         <VoiceSearchModal
           isOpen={isVoiceModalOpen}
@@ -1547,100 +1121,11 @@ export default function Header() {
         />
       )}
       {isPincodeModalOpen && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setIsPincodeModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-[#0F172A] text-white px-5 py-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <MapPin size={16} className="text-orange-400" />
-                <h3 className="font-bold text-sm">Check Delivery Availability</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPincodeModalOpen(false)}
-                aria-label="Close pincode modal"
-                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <p className="text-xs text-[#64748B] dark:text-slate-400">
-                Dispatched from {STORE_CONFIG.dispatchOrigin}. {STORE_CONFIG.shippingPromiseShort}.
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleCheckHeaderPincode();
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={pincodeInput}
-                  onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  placeholder="Enter 6-digit PIN (e.g. 193221)"
-                  aria-label="Delivery PIN code"
-                  className="flex-1 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] dark:text-white outline-none focus:border-orange-500"
-                />
-                <button
-                  type="submit"
-                  disabled={checkingPin}
-                  className="px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-sm font-bold cursor-pointer disabled:opacity-60"
-                >
-                  {checkingPin ? "Checking..." : "Check"}
-                </button>
-              </form>
-              {pincodeError && (
-                <p className="text-xs font-semibold text-[#DC2626]">{pincodeError}</p>
-              )}
-              {pincodeResult && pincodeResult.valid && (
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 text-xs space-y-1">
-                  <p className="font-bold text-[#16A34A] dark:text-emerald-400">
-                    Delivery available to {pincodeResult.location}
-                  </p>
-                  <p className="text-[#0F172A] dark:text-slate-200 font-medium">
-                    Estimated: {pincodeResult.speed}
-                  </p>
-                  <p className="text-[#64748B] dark:text-slate-400">
-                    COD Available • {STORE_CONFIG.shippingPromiseShort}
-                  </p>
-                </div>
-              )}
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
-                  Quick Kashmir Hubs
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { pin: "193221", label: "Handwara (193221)" },
-                    { pin: "190001", label: "Srinagar (190001)" },
-                    { pin: "192121", label: "Sangam (192121)" },
-                    { pin: "192101", label: "Anantnag (192101)" },
-                    { pin: "193201", label: "Sopore (193201)" },
-                    { pin: "180001", label: "Jammu (180001)" },
-                  ].map((hub) => (
-                    <button
-                      key={hub.pin}
-                      type="button"
-                      onClick={() => void handleCheckHeaderPincode(hub.pin)}
-                      className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-orange-500/15 hover:text-orange-600 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer"
-                    >
-                      {hub.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <HeaderPincodeModal
+          isOpen={isPincodeModalOpen}
+          onClose={() => setIsPincodeModalOpen(false)}
+          apiUrl={API_URL}
+        />
       )}
     </header>
   );

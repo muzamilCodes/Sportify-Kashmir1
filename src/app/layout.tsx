@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins, Inter } from "next/font/google";
-import { Toaster } from "react-hot-toast";
 import Footer from "@/components/shared/Footer";
 import Header from "@/components/shared/Header";
 import ClientProviders from "@/components/providers/ClientProviders";
@@ -177,30 +176,6 @@ export default function RootLayout({
             Skip to main content
           </a>
           <Header />
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              style: {
-                background: "var(--color-bg-elevated)",
-                color: "var(--color-text-primary)",
-                border: "1px solid var(--color-border-primary)",
-              },
-              success: {
-                style: {
-                  background: "#10b981",
-                  color: "#fff",
-                  border: "none",
-                },
-              },
-              error: {
-                style: {
-                  background: "#ef4444",
-                  color: "#fff",
-                  border: "none",
-                },
-              },
-            }}
-          />
           <main id="main-content" tabIndex={-1} className="outline-none">
             {children}
           </main>

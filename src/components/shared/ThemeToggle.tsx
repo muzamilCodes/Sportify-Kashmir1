@@ -44,7 +44,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
         {/* Moon icon — visible in light mode */}
         <Moon
           size={20}
-          className={`absolute inset-0 text-gray-700 transition-all duration-500 ${
+          className={`absolute inset-0 text-slate-200 transition-all duration-500 ${
             currentTheme === "light"
               ? "opacity-100 rotate-0 scale-100"
               : "opacity-0 -rotate-90 scale-0"

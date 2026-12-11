@@ -41,8 +41,6 @@ import { ProductDetailSkeleton } from "@/components/shared/SkeletonLoaders";
 import PriceDisplay from "@/components/shared/PriceDisplay";
 import {
   STORE_CONFIG,
-  KASHMIR_PINCODES,
-  JK_POSTAL_REGIONS,
   calculateProductPricing,
   formatInr,
   isProductInStock,
@@ -276,6 +274,7 @@ export default function ProductDetailPage() {
     }
 
     setPincodeLoading(true);
+    const { KASHMIR_PINCODES, JK_POSTAL_REGIONS } = await import("@/lib/pincodeDirectory");
 
     // 1. Fast local Kashmir & J&K instant match
     if (KASHMIR_PINCODES[pin]) {

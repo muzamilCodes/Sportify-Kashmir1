@@ -115,25 +115,22 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
     >
       {heroSlides.map((slide, idx) => {
         const isActive = idx === currentSlide;
+        if (!isActive) return null;
         return (
           <div
             key={slide.id}
-            className={`absolute inset-0 transition-opacity duration-700 ${
-              isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
-            }`}
+            className="absolute inset-0 transition-opacity duration-500 opacity-100 z-10"
           >
             <div className={`w-full h-full ${slide.bgClass} flex items-center relative overflow-hidden`}>
-              {(idx === 0 || isActive) && (
-                <Image
-                  src={slide.image}
-                  alt={slide.title}
-                  fill
-                  sizes="100vw"
-                  priority={idx === 0}
-                  loading={idx === 0 ? "eager" : "lazy"}
-                  className="object-cover object-center"
-                />
-              )}
+              <Image
+                src={slide.image}
+                alt={slide.title}
+                fill
+                sizes="100vw"
+                priority={idx === 0}
+                loading={idx === 0 ? "eager" : "lazy"}
+                className="object-cover object-center"
+              />
 
               <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/90 via-[#0F172A]/65 to-[#0F172A]/20 pointer-events-none" />
 

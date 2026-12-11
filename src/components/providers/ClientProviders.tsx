@@ -15,6 +15,7 @@ const InstallPrompt = dynamic(() => import("@/components/shared/InstallPrompt"),
 const PWARegister = dynamic(() => import("@/components/shared/PWARegister"), { ssr: false });
 const FloatingWhatsApp = dynamic(() => import("@/components/shared/FloatingWhatsApp"), { ssr: false });
 const SpinWheelModal = dynamic(() => import("@/components/shared/SpinWheelModal"), { ssr: false });
+const LazyToaster = dynamic(() => import("react-hot-toast").then((m) => m.Toaster), { ssr: false });
 
 export default function ClientProviders({
   children,
@@ -95,6 +96,30 @@ export default function ClientProviders({
           <MobileBottomNav />
           <ScrollToTop />
           <RouteChangeHandler />
+          <LazyToaster
+            position="top-right"
+            toastOptions={{
+              style: {
+                background: "var(--color-bg-elevated)",
+                color: "var(--color-text-primary)",
+                border: "1px solid var(--color-border-primary)",
+              },
+              success: {
+                style: {
+                  background: "#16A34A",
+                  color: "#fff",
+                  border: "none",
+                },
+              },
+              error: {
+                style: {
+                  background: "#DC2626",
+                  color: "#fff",
+                  border: "none",
+                },
+              },
+            }}
+          />
           {isIdleLoaded && (
             <>
               <PWARegister />
