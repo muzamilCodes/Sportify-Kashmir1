@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import Image from "next/image";
 import { resolveProductImage } from "@/lib/imageHelper";
 
 const FALLBACK_IMAGE = "/placeholder.svg";
@@ -19,16 +20,12 @@ export type ProductImageProps = {
   loading?: "lazy" | "eager";
 };
 
-/**
- * Lightweight, Zero-Re-Render Product Image Component.
- * Uses native browser lazy loading & async decoding without per-image IntersectionObservers
- * or state-churn transitions so SSR product grids hydrate with near-zero main-thread cost.
- */
 function ProductImageComponent({
   product,
   src,
   url,
   alt = "Sportify Kashmir product",
+  sizes = "(max-width: 640px) 48vw, (max-width: 1024px) 28vw, 240px",
   className = "object-contain",
   priority = false,
   fill = false,
@@ -36,8 +33,17 @@ function ProductImageComponent({
   height = 300,
   loading,
 }: ProductImageProps) {
-  const displaySrc = resolveProductImage(src || url || product) || FALLBACK_IMAGE;
+  const [hasError, setHasError] = useState(false);
+  const resolved = resolveProductImage(src || url || product) || FALLBACK_IMAGE;
+  const displaySrc = hasError ? FALLBACK_IMAGE : resolved;
   const safeAlt = alt || "Sportify Kashmir product gear";
+
+  // Keep Next Image optimizer for remote CDN/WebP/AVIF conversion; bypass optimizer for local/data URLs
+  const bypassOptimizer =
+    displaySrc.startsWith("data:") ||
+    displaySrc.startsWith("http://localhost") ||
+    displaySrc.startsWith("http://127.0.0.1") ||
+    displaySrc.endsWith(".svg");
 
   return (
     <div
@@ -46,23 +52,20 @@ function ProductImageComponent({
       }`}
       style={{ aspectRatio: "1 / 1" }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <Image
         src={displaySrc}
         alt={safeAlt}
-        width={width}
-        height={height}
-        loading={priority ? "eager" : loading || "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        decoding={priority ? "sync" : "async"}
-        referrerPolicy="no-referrer"
-        onError={(e) => {
-          const targetEl = e.currentTarget;
-          if (!targetEl.src.endsWith(FALLBACK_IMAGE)) {
-            targetEl.src = FALLBACK_IMAGE;
-          }
+        fill={fill}
+        width={fill ? undefined : width}
+        height={fill ? undefined : height}
+        sizes={sizes}
+        priority={priority}
+        loading={priority ? undefined : loading || "lazy"}
+        unoptimized={bypassOptimizer}
+        onError={() => {
+          if (!hasError) setHasError(true);
         }}
-        className={`${fill ? "w-full h-full" : ""} ${className}`}
+        className={className}
       />
     </div>
   );

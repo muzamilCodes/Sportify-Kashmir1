@@ -19,8 +19,8 @@
   --color-bg-overlay: rgba(0, 0, 0, 0.5);
   --color-nav: #0c0a09;
   --color-nav-secondary: #1c1917;
-  --font-display: var(--font-outfit), "Outfit", system-ui, sans-serif;
-  --font-body: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
+  --font-display: var(--font-poppins), "Poppins", system-ui, sans-serif;
+  --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
 
   /* Text */
   --color-text-primary: #111827;

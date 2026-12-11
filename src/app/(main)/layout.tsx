@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import CompareBar from "@/components/CompareBar";
+import dynamic from "next/dynamic";
+
+const CompareBar = dynamic(() => import("@/components/CompareBar"), { ssr: false });
 
 export default function MainLayout({
   children,

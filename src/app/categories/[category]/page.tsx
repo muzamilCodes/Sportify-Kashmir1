@@ -5,6 +5,7 @@ import { Filter, Grid, List, Search, ChevronDown, Heart, ShoppingCart, Star, Sli
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
 import ProductCard from "@/components/ProductCard";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
 import { resolveProductImage } from "@/lib/imageHelper";
@@ -424,9 +425,7 @@ function CategoryContent() {
 
         {/* Products Grid/List View */}
         {loading ? (
-          <div className="flex justify-center items-center py-20">
-            <div className="inline-block animate-spin rounded-full h-10 w-10 border-3 border-orange-500 border-t-transparent"></div>
-          </div>
+          <ProductGridSkeleton count={8} />
         ) : filteredProducts.length === 0 ? (
           products.length === 0 ? (
             <div className="text-center py-14 px-6 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm max-w-xl mx-auto">

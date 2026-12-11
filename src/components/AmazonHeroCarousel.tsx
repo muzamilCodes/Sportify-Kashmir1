@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ChevronLeft,
   ChevronRight,
@@ -123,15 +124,14 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
           >
             <div className={`w-full h-full ${slide.bgClass} flex items-center relative overflow-hidden`}>
               {(idx === 0 || isActive) && (
-                <img
+                <Image
                   src={slide.image}
                   alt={slide.title}
-                  width={1600}
-                  height={480}
+                  fill
+                  sizes="100vw"
+                  priority={idx === 0}
                   loading={idx === 0 ? "eager" : "lazy"}
-                  fetchPriority={idx === 0 ? "high" : "auto"}
-                  decoding={idx === 0 ? "sync" : "async"}
-                  className="absolute inset-0 w-full h-full object-cover object-center"
+                  className="object-cover object-center"
                 />
               )}
 

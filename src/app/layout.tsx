@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit, DM_Sans } from "next/font/google";
+import { Poppins, Inter } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import Footer from "@/components/shared/Footer";
 import Header from "@/components/shared/Header";
@@ -7,16 +7,17 @@ import ClientProviders from "@/components/providers/ClientProviders";
 import { STORE_CONFIG } from "@/lib/storeConfig";
 import "./globals.css";
 
-const outfit = Outfit({
+const poppins = Poppins({
   subsets: ["latin"],
+  weight: ["600", "700", "800"],
   display: "swap",
-  variable: "--font-outfit",
+  variable: "--font-poppins",
 });
 
-const dmSans = DM_Sans({
+const inter = Inter({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-dm-sans",
+  variable: "--font-inter",
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sportify-kashmir1.vercel.app";
@@ -97,9 +98,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${outfit.variable} ${dmSans.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${poppins.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="preload" as="image" href="/hero-banner-1.webp" type="image/webp" fetchPriority="high" />
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
         <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
@@ -163,7 +163,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${dmSans.className} bg-[var(--color-bg-primary)] font-sans text-[var(--color-text-primary)]`} suppressHydrationWarning>
+      <body className={`${inter.className} bg-[var(--color-bg-primary)] font-sans text-[var(--color-text-primary)]`} suppressHydrationWarning>
         <ClientProviders>
           <a
             href="#main-content"
