@@ -87,8 +87,9 @@ exports.deleteBrand = async (req, res) => {
 
 exports.getAllBrands = async (req, res) => {
   try {
-    const brands = await Brand.find().sort({ name: 1 });
+    const brands = await Brand.find().sort({ name: 1 }).lean();
 
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     if (brands.length > 0) {
       resHandler(res, 200, "Brands found", brands);
     } else {
@@ -104,8 +105,9 @@ exports.getBrandById = async (req, res) => {
   try {
     const { brandId } = req.params;
 
-    const brand = await Brand.findById(brandId);
+    const brand = await Brand.findById(brandId).lean();
     if (brand) {
+      res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
       return resHandler(res, 200, "Brand found", brand);
     } else {
       return resHandler(res, 404, "Brand not found");

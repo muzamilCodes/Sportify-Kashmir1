@@ -59,8 +59,10 @@ exports.getAllPosts = async (req, res) => {
   try {
     const posts = await Post.find()
       .populate("postAuthorId", "username email")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
       message: "Posts fetched",
@@ -106,6 +108,7 @@ exports.getPostById = async (req, res) => {
       });
     }
     
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
       message: "Post found",
@@ -133,6 +136,7 @@ exports.deletePost = async (req, res) => {
       });
     }
     
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
       message: "Post deleted successfully"

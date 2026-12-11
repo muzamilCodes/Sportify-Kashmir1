@@ -89,8 +89,9 @@ exports.deleteCategory = async (req, res) => {
 
 exports.getAllCategories = async (req, res) => {
   try {
-    const categories = await Category.find().sort({ name: 1 });
+    const categories = await Category.find().sort({ name: 1 }).lean();
 
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     if (categories.length > 0) {
       resHandler(res, 200, "Categories found", categories);
     } else {
@@ -106,8 +107,9 @@ exports.getCategoryById = async (req, res) => {
   try {
     const { categoryId } = req.params;
 
-    const category = await Category.findById(categoryId);
+    const category = await Category.findById(categoryId).lean();
     if (category) {
+      res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
       return resHandler(res, 200, "Category found", category);
     } else {
       return resHandler(res, 404, "Category not found");
