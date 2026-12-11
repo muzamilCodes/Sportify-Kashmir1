@@ -51,7 +51,7 @@ const WHOLESALE_CATEGORIES = [
   { name: "Kashmir Willow Bat Crates", desc: "Batch of 10, 25, 50 Handcrafted Kashmiri Willow bats for academies", icon: "🏏" },
   { name: "Match & Practice Leather Balls", desc: "Boxes of 12 / 24 four-piece alum tanned & club practice balls", icon: "🔴" },
   { name: "Complete Team Cricket Kits", desc: "Full team kits with bats, pads, gloves, helmets & wheelie bags", icon: "🎒" },
-  { name: "Football Tournament Sets", desc: "FIFA standard balls, cones, agility ladders, bibs & goal nets", icon: "⚽" },
+  { name: "Football Tournament Sets", desc: "Match-grade stitched footballs, cones, agility ladders, bibs & goal nets", icon: "⚽" },
   { name: "Custom Team Jerseys & Wear", desc: "Sublimation printed club uniforms with team names and sponsor logos", icon: "🎽" },
   { name: "Tournament Trophies & Medals", desc: "Custom engraved championship cups, shields and gold/silver medals", icon: "🏆" },
 ];

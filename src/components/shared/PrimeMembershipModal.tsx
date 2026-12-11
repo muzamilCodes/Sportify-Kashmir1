@@ -301,7 +301,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
           amount: planAmount * 100,
           currency: "INR",
           name: "Sportify Kashmir",
-          description: `Sportify Prime Kashmir VIP (${selectedPlan === "annual" ? "1 Year" : "3 Months"})`,
+          description: `Sportify Plus Kashmir Membership (${selectedPlan === "annual" ? "1 Year" : "3 Months"})`,
           image: "/favicon.png",
           order_id: orderId.startsWith("order_") ? orderId : undefined,
           prefill: {

@@ -48,7 +48,7 @@ const GUIDES: GuideItem[] = [
   {
     id: "football-boots",
     title: "Football Boots & Match Ball Buying Guide",
-    description: "Choose the correct stud soleplate (FG, AG, TF) and FIFA-grade stitched ball size for local grounds and synthetic turf.",
+    description: "Choose the correct stud soleplate (FG, AG, TF) and match-grade hand-stitched ball size for local grounds and synthetic turf.",
     readTime: "4 min read",
     category: "Football",
     shopHref: "/categories/football",

@@ -339,10 +339,10 @@ export default function ProductDetailPage() {
 
         const isValley = pin.startsWith("19");
         const speed = isValley
-          ? "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD Available)"
+          ? "1–3 Business Days • Kashmir Express (Free Shipping on ₹999+ • COD Available)"
           : isJK
-          ? "24–48 Hours J&K Priority Express Delivery (Free Shipping & COD Available)"
-          : "2–4 Days Priority Air Express Delivery (Free Shipping on ₹999+)";
+          ? "2–4 Business Days • J&K Courier (Free Shipping on ₹999+ • COD Available)"
+          : "4–7 Business Days • Pan-India Courier (Free Shipping on ₹999+)";
 
         setDeliveryResult({
           pincode: pin,
@@ -404,9 +404,7 @@ export default function ProductDetailPage() {
 
   const handleWhatsAppOrder = () => {
     if (!product) return;
-    const finalPrice = product.discount && product.discount > 0 
-      ? product.price - (product.price * product.discount) / 100 
-      : product.price;
+    const { finalPrice } = calculateProductPricing(product.price, product.discount);
 
     const currentUrl = typeof window !== "undefined" ? window.location.href : "";
     const sizeText = selectedSize ? `, Size: ${selectedSize}` : "";

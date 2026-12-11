@@ -158,7 +158,7 @@ const DETAILED_SPORTS_CATEGORIES: SportCategory[] = [
     href: "/products?search=football",
     icon: <Goal size={18} />,
     subcategories: [
-      { title: "FIFA Standard Match Footballs (Size 5)", query: "match football" },
+      { title: "Match & Training Footballs (Size 5)", query: "match football" },
       { title: "Training & Street Turf Balls", query: "training football" },
       { title: "Studs & Hard Ground Football Cleats", query: "football studs" },
       { title: "Pro Goalkeeper Gloves with Finger-Save", query: "goalkeeper gloves" },

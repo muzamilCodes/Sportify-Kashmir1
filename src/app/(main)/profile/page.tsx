@@ -1136,7 +1136,7 @@ function ProfileContent() {
                     }`}
                   >
                     <Crown size={11} className={primeData?.isActive ? "fill-current" : ""} />
-                    <span>{primeData?.isActive ? "Kashmir VIP Member" : "Sportify Prime"}</span>
+                    <span>{primeData?.isActive ? "Sportify Plus Active" : "Sportify Plus"}</span>
                   </button>
                 </div>
 
@@ -1418,8 +1418,8 @@ function ProfileContent() {
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
                 {primeData?.isActive
-                  ? `ID: ${primeData.memberId} • Free 24h Valley Express & 5% Cashback Active`
-                  : "Free Kashmir 24h express delivery, priority bat knocking & VIP deals"}
+                  ? `ID: ${primeData.memberId} • Priority Dispatch & 5% Member Cashback Active`
+                  : "Priority dispatch, complimentary bat knocking & member-only deals"}
               </p>
             </div>
           </button>
