@@ -17,11 +17,35 @@ function validateCartProductStock(product, targetQuantity) {
   return null;
 }
 
+const BAT_CUSTOMIZATION_FEE = 199;
+
+function computeCartTotal(cartProducts, catalogList) {
+  const prices = new Map(
+    catalogList.map((item) => [
+      String(item._id),
+      Number(item.price || 0) * (1 - Number(item.discount || 0) / 100),
+    ])
+  );
+  const raw = cartProducts.reduce((total, item) => {
+    const base = prices.get(String(item.productId)) || 0;
+    const fee = Number(item.customizationFee || 0);
+    return total + (base + fee) * item.quantity;
+  }, 0);
+  const rounded = Math.round(raw * 100) / 100;
+  return Number.isNaN(rounded) ? 0 : rounded;
+}
+
 exports.addToCart = async (req, res) => {
   try {
     const userId = req.userId;
     const productId = req.params.productId || req.body.productId;
-    const { quantity = 1 } = req.body;
+    const {
+      quantity = 1,
+      size = "",
+      color = "",
+      customName = "",
+      includeCustomization = false,
+    } = req.body;
     const qty = Number(quantity);
 
     if (!productId || !Number.isInteger(qty) || qty < 1) {
@@ -44,32 +68,46 @@ exports.addToCart = async (req, res) => {
       });
     }
 
-    // Check if product already in cart
+    const cleanSize = String(size || "").trim().toUpperCase();
+    const cleanColor = String(color || "").trim().toLowerCase();
+    const cleanCustomName = String(customName || "").trim().slice(0, 24);
+    const fee = cleanCustomName || includeCustomization ? BAT_CUSTOMIZATION_FEE : 0;
+
+    // Match line item with same product + variant + customization
     const existingIndex = cart.products.findIndex(
-      (item) => item.productId.toString() === productId
+      (item) =>
+        item.productId.toString() === productId &&
+        String(item.size || "") === cleanSize &&
+        String(item.color || "") === cleanColor &&
+        String(item.customName || "") === cleanCustomName &&
+        Number(item.customizationFee || 0) === fee
     );
 
-    const nextQuantity = (existingIndex !== -1 ? cart.products[existingIndex].quantity : 0) + qty;
-    const stockError = validateCartProductStock(product, nextQuantity);
+    const totalProductQtyInCart = cart.products
+      .filter((item) => item.productId.toString() === productId)
+      .reduce((sum, item) => sum + item.quantity, 0);
+
+    const stockError = validateCartProductStock(product, totalProductQtyInCart + qty);
     if (stockError) {
       return resHandler(res, 400, stockError);
     }
 
     if (existingIndex !== -1) {
-      cart.products[existingIndex].quantity = nextQuantity;
+      cart.products[existingIndex].quantity += qty;
     } else {
       cart.products.push({
         productId: productId,
         quantity: qty,
+        size: cleanSize,
+        color: cleanColor,
+        customName: cleanCustomName,
+        customizationFee: fee,
       });
     }
 
-    // Calculate cart value
     const productIds = cart.products.map((item) => item.productId);
     const cartProducts = await Product.find({ _id: { $in: productIds } }).select("price discount").lean();
-    const prices = new Map(cartProducts.map((item) => [String(item._id), item.price * (1 - (item.discount || 0) / 100)]));
-    cart.cartValue = Math.round(cart.products.reduce((total, item) => total + (prices.get(String(item.productId)) || 0) * item.quantity, 0) * 100) / 100;
-    if (Number.isNaN(cart.cartValue)) cart.cartValue = 0;
+    cart.cartValue = computeCartTotal(cart.products, cartProducts);
 
     await cart.save();
 
@@ -115,8 +153,7 @@ exports.removeFromCart = async (req, res) => {
 
     // Recalculate cart value
     const cartProducts = await Product.find({ _id: { $in: cart.products.map((item) => item.productId) } }).select("price discount").lean();
-    const prices = new Map(cartProducts.map((item) => [String(item._id), item.price * (1 - (item.discount || 0) / 100)]));
-    cart.cartValue = Math.round(cart.products.reduce((total, item) => total + (prices.get(String(item.productId)) || 0) * item.quantity, 0) * 100) / 100;
+    cart.cartValue = computeCartTotal(cart.products, cartProducts);
     await cart.save();
 
     const populatedCart = await Cart.findById(cart._id).populate("products.productId");
@@ -164,8 +201,7 @@ exports.updateQuantity = async (req, res) => {
 
     // Recalculate cart value
     const cartProducts = await Product.find({ _id: { $in: cart.products.map((item) => item.productId) } }).select("price discount").lean();
-    const prices = new Map(cartProducts.map((item) => [String(item._id), item.price * (1 - (item.discount || 0) / 100)]));
-    cart.cartValue = Math.round(cart.products.reduce((total, item) => total + (prices.get(String(item.productId)) || 0) * item.quantity, 0) * 100) / 100;
+    cart.cartValue = computeCartTotal(cart.products, cartProducts);
     await cart.save();
 
     const populatedCart = await Cart.findById(cart._id).populate("products.productId");

@@ -50,6 +50,10 @@ router.get("/wishlist", authorize, controller.getWishlist);
 router.post("/wishlist", authorize, controller.addToWishlist);
 router.delete("/wishlist/:productId", authorize, controller.removeFromWishlist);
 
+// Abandoned Cart & Wishlist Price-Drop Alerts
+router.get("/alerts", authorize, controller.getShoppingAlerts);
+router.get("/wishlist-alerts", controller.getWishlistPriceAlerts);
+
 // Recently Viewed Endpoints
 router.get("/recently-viewed", authorize, controller.getRecentlyViewed);
 router.post("/recently-viewed", authorize, controller.addRecentlyViewed);

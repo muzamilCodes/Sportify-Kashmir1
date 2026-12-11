@@ -11,6 +11,8 @@ function badRequestError(message, unavailableItems = []) {
   return error;
 }
 
+const BAT_CUSTOMIZATION_FEE = 199;
+
 function effectivePrice(product) {
   const price = Number(product.price);
   const discount = Number(product.discount || 0);
@@ -23,18 +25,27 @@ async function getPricedCart(userId) {
   const cart = await Cart.findOne({ userId }).lean();
   if (!cart?.products?.length) throw badRequestError("Cart is empty");
 
-  const quantities = new Map();
+  const productTotals = new Map();
+  const normalizedLines = [];
   for (const item of cart.products) {
     const id = String(item?.productId || "");
     const quantity = Number(item?.quantity);
     if (!mongoose.Types.ObjectId.isValid(id) || !Number.isInteger(quantity) || quantity < 1) {
       throw badRequestError("Cart contains an invalid item. Please refresh your cart.");
     }
-    quantities.set(id, (quantities.get(id) || 0) + quantity);
+    productTotals.set(id, (productTotals.get(id) || 0) + quantity);
+    normalizedLines.push({
+      productId: id,
+      quantity,
+      size: item.size || "",
+      color: item.color || "",
+      customName: item.customName || "",
+      customizationFee: Number(item.customizationFee || 0) > 0 ? BAT_CUSTOMIZATION_FEE : 0,
+    });
   }
 
   const products = await Product.find({
-    _id: { $in: [...quantities.keys()] },
+    _id: { $in: [...productTotals.keys()] },
   })
     .select("name price discount stock isAvailable isArchived")
     .lean();
@@ -44,7 +55,7 @@ async function getPricedCart(userId) {
   const orderProducts = [];
   const unavailableItems = [];
 
-  for (const [productId, quantity] of quantities) {
+  for (const [productId, quantity] of productTotals) {
     const product = byId.get(productId);
     if (!product || product.isArchived) {
       unavailableItems.push({
@@ -88,9 +99,23 @@ async function getPricedCart(userId) {
       });
       continue;
     }
+  }
 
-    total += effectivePrice(product) * quantity;
-    orderProducts.push({ productId, quantity });
+  if (unavailableItems.length === 0) {
+    for (const line of normalizedLines) {
+      const product = byId.get(line.productId);
+      const unitBase = effectivePrice(product);
+      total += (unitBase + line.customizationFee) * line.quantity;
+      orderProducts.push({
+        productId: line.productId,
+        quantity: line.quantity,
+        ...(line.size ? { size: line.size } : {}),
+        ...(line.color ? { color: line.color } : {}),
+        ...(line.customName ? { customName: line.customName } : {}),
+        ...(line.customizationFee > 0 ? { customizationFee: line.customizationFee } : {}),
+        price: Math.round((unitBase + line.customizationFee) * 100) / 100,
+      });
+    }
   }
 
   if (unavailableItems.length > 0) {

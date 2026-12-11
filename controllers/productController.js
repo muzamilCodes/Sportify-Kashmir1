@@ -102,6 +102,34 @@ const uploadProductImage = async (file) => {
   throw new Error("Failed to process uploaded image file");
 };
 
+const BAT_SPEC_KEYS = ["weightRange", "willowGrade", "grains", "handleType", "batSize", "pressing", "ballType"];
+
+function extractBatSpecs(body) {
+  if (!body) return undefined;
+  let parsed = {};
+  if (body.batSpecs) {
+    if (typeof body.batSpecs === "string") {
+      try {
+        parsed = JSON.parse(body.batSpecs) || {};
+      } catch {
+        parsed = {};
+      }
+    } else if (typeof body.batSpecs === "object") {
+      parsed = body.batSpecs;
+    }
+  }
+  const result = {};
+  let hasAny = false;
+  for (const key of BAT_SPEC_KEYS) {
+    const val = parsed[key] !== undefined ? parsed[key] : body[key];
+    if (val !== undefined) {
+      result[key] = String(val || "").trim();
+      hasAny = true;
+    }
+  }
+  return hasAny ? result : undefined;
+}
+
 exports.addProduct = async (req, res) => {
   try {
     const { name, description, price, discount, colors, sizes, tags, category, subcategory, brand, stock, onSale } = req.body;
@@ -195,6 +223,7 @@ exports.addProduct = async (req, res) => {
       isArchived: req.body.isArchived !== undefined ? (req.body.isArchived === "true" || req.body.isArchived === true) : false,
       stock: stock !== undefined && stock !== "" ? Math.max(0, Number(stock) || 0) : 0,
       onSale: req.body.onSale !== undefined ? (req.body.onSale === "true" || req.body.onSale === true) : false,
+      ...(extractBatSpecs(req.body) ? { batSpecs: extractBatSpecs(req.body) } : {}),
     });
 
     return resHandler(res, 201, "Product created successfully", product);
@@ -373,6 +402,14 @@ exports.editProduct = async (req, res) => {
     }
     if (req.body.isArchived !== undefined) {
       product.isArchived = req.body.isArchived === "true" || req.body.isArchived === true;
+    }
+
+    const updatedSpecs = extractBatSpecs(req.body);
+    if (updatedSpecs) {
+      product.batSpecs = {
+        ...(product.batSpecs ? product.batSpecs.toObject?.() || product.batSpecs : {}),
+        ...updatedSpecs,
+      };
     }
 
     await product.save();

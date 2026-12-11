@@ -1,4 +1,5 @@
 const Coupon = require("../models/couponModel");
+const { calculateCouponDiscount } = require("../utilities/couponHelper");
 
 // 1. Get All Coupons (Admin or Public listing of active promo codes)
 exports.getAllCoupons = async (req, res) => {
@@ -183,74 +184,27 @@ exports.validateCoupon = async (req, res) => {
       return res.status(400).json({ success: false, message: "Coupon code is required" });
     }
 
-    const cleanCode = String(code).trim().toUpperCase();
-    const coupon = await Coupon.findOne({ code: cleanCode, isActive: true });
-
-    if (!coupon) {
-      return res.status(404).json({ success: false, message: "Invalid or inactive coupon code" });
-    }
-
-    const now = new Date();
-    if (coupon.startDate && now < coupon.startDate) {
-      return res.status(400).json({ success: false, message: "This coupon is not active yet" });
-    }
-
-    if (coupon.expiryDate && now > coupon.expiryDate) {
-      return res.status(400).json({ success: false, message: "This coupon has expired" });
-    }
-
     const subtotal = Number(orderAmount);
-    if (coupon.minOrderValue > 0 && subtotal < coupon.minOrderValue) {
-      return res.status(400).json({
-        success: false,
-        message: `Minimum order amount of ₹${coupon.minOrderValue} required for this coupon`,
-      });
-    }
-
-    // Check usage limits
-    if (coupon.usageLimit > 0 && coupon.usedCount >= coupon.usageLimit) {
-      return res.status(400).json({ success: false, message: "This coupon has reached its maximum total usage limit" });
-    }
-
-    // Check per-user usage limit if logged in
-    if (userId && coupon.perUserLimit > 0) {
-      const userUsage = (coupon.usedBy || []).find((u) => u.user && u.user.toString() === userId.toString());
-      if (userUsage && userUsage.count >= coupon.perUserLimit) {
-        return res.status(400).json({
-          success: false,
-          message: `You have already used this coupon maximum (${coupon.perUserLimit}) allowed time(s)`,
-        });
-      }
-    }
-
-    // Calculate discount
-    let discountAmount = 0;
-    if (coupon.discountType === "Percentage") {
-      discountAmount = (subtotal * coupon.discountValue) / 100;
-      if (coupon.maxDiscountAmount > 0 && discountAmount > coupon.maxDiscountAmount) {
-        discountAmount = coupon.maxDiscountAmount;
-      }
-    } else {
-      discountAmount = coupon.discountValue;
-    }
-
-    discountAmount = Math.min(discountAmount, subtotal);
-    discountAmount = Number(discountAmount.toFixed(2));
+    const { coupon, code: cleanCode, discountAmount } = await calculateCouponDiscount(
+      code,
+      subtotal,
+      userId
+    );
 
     return res.status(200).json({
       success: true,
       message: `Coupon applied! You saved ₹${discountAmount}`,
       data: {
-        code: coupon.code,
+        code: cleanCode,
         discountType: coupon.discountType,
         discountValue: coupon.discountValue,
-        discountAmount: discountAmount,
-        finalAmount: Number((subtotal - discountAmount).toFixed(2)),
+        discountAmount: Number(discountAmount.toFixed(2)),
+        finalAmount: Number(Math.max(0, subtotal - discountAmount).toFixed(2)),
       },
     });
   } catch (error) {
-    console.error("Validate coupon error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    const status = error.statusCode || 500;
+    return res.status(status).json({ success: false, message: error.message });
   }
 };
 

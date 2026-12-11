@@ -7,6 +7,10 @@ const cartSchema = new mongoose.Schema(
       {
         productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
         quantity: { type: Number, required: true, min: 1 },
+        size: { type: String, trim: true, default: "" },
+        color: { type: String, trim: true, default: "" },
+        customName: { type: String, trim: true, maxlength: 24, default: "" },
+        customizationFee: { type: Number, default: 0, min: 0 },
       },
     ],
     cartValue: { type: Number, default: 0 },

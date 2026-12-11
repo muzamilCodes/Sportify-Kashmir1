@@ -1072,3 +1072,100 @@ exports.withdrawWallet = async (req, res) => {
     return res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// ===================== ABANDONED CART & WISHLIST PRICE-DROP ALERTS =====================
+exports.getShoppingAlerts = async (req, res) => {
+  try {
+    const Cart = require("../models/cartModel");
+    const { Product } = require("../models/productModel");
+    const Order = require("../models/orderModel");
+
+    const user = await User.findById(req.userId).select("wishlist").lean();
+    const cart = await Cart.findOne({ userId: req.userId })
+      .populate("products.productId", "name price discount stock productImgUrls")
+      .lean();
+
+    const activeCartItems = (cart?.products || []).filter((item) => item?.productId);
+    const wishlistIds = Array.isArray(user?.wishlist) ? user.wishlist : [];
+    const discountedWishlist = wishlistIds.length
+      ? await Product.find({
+          _id: { $in: wishlistIds },
+          isArchived: false,
+          isAvailable: true,
+          stock: { $gt: 0 },
+          $or: [{ discount: { $gt: 0 } }, { onSale: true }],
+        })
+          .select("name price discount productImgUrls")
+          .lean()
+      : [];
+
+    const priorOrders = await Order.countDocuments({
+      userId: req.userId,
+      orderStatus: { $ne: "cancelled" },
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        abandonedCart: {
+          hasItems: activeCartItems.length > 0,
+          itemCount: activeCartItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0),
+          updatedAt: cart?.updatedAt || null,
+          items: activeCartItems.slice(0, 5),
+        },
+        wishlistPriceDrops: discountedWishlist.map((p) => ({
+          _id: p._id,
+          name: p.name,
+          originalPrice: p.price,
+          discount: p.discount || 0,
+          finalPrice: Math.round(p.price * (1 - Number(p.discount || 0) / 100)),
+          image: Array.isArray(p.productImgUrls) ? p.productImgUrls[0] : "",
+        })),
+        firstOrderEligible: priorOrders === 0,
+        firstOrderCouponCode: priorOrders === 0 ? "FIRST10" : null,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.getWishlistPriceAlerts = async (req, res) => {
+  try {
+    const mongoose = require("mongoose");
+    const { Product } = require("../models/productModel");
+    const rawIds = String(req.query.ids || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .slice(0, 40);
+
+    if (rawIds.length === 0) {
+      return res.status(200).json({ success: true, data: [] });
+    }
+
+    const discounted = await Product.find({
+      _id: { $in: rawIds },
+      isArchived: false,
+      isAvailable: true,
+      stock: { $gt: 0 },
+      $or: [{ discount: { $gt: 0 } }, { onSale: true }],
+    })
+      .select("name price discount productImgUrls")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: discounted.map((p) => ({
+        _id: p._id,
+        name: p.name,
+        originalPrice: p.price,
+        discount: p.discount || 0,
+        finalPrice: Math.round(p.price * (1 - Number(p.discount || 0) / 100)),
+        image: Array.isArray(p.productImgUrls) ? p.productImgUrls[0] : "",
+      })),
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};

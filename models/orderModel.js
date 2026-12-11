@@ -23,6 +23,8 @@ const orderSchema = new mongoose.Schema(
         size: { type: String, trim: true },
         weight: { type: String, trim: true },
         color: { type: String, trim: true },
+        customName: { type: String, trim: true, maxlength: 24 },
+        customizationFee: { type: Number, default: 0 },
         price: { type: Number },
       },
     ],
