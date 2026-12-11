@@ -494,9 +494,6 @@ exports.getProductsByCategory = async (req, res) => {
     const aliasMap = {
       fitness: "gym & fitness",
       "gym-fitness": "gym & fitness",
-      "sports-shoes": "running",
-      shoes: "running",
-      boots: "running",
       apparel: "sports wear",
       "sports-wear": "sports wear",
     };
@@ -519,32 +516,6 @@ exports.getProductsByCategory = async (req, res) => {
         isAvailable: true,
         isArchived: false
       }).populate('category', 'name').populate('brand', 'name').sort({ createdAt: -1 }).lean();
-    }
-
-    // Fallback keyword match for virtual/slug categories (e.g. shoes, trophies, accessories)
-    if (products.length === 0) {
-      const keywordMap = {
-        accessories: "gloves|helmet|guard|mat|bag|sock|grip|bottle|band|net|shuttle|ball",
-        "cups-trophies": "trophy|cup|medal|pro|match|kit|championship|bat",
-      };
-      const keywordPattern =
-        keywordMap[cleanCategory.toLowerCase()] ||
-        cleanCategory.replace(/sports-/i, "").replace(/[-_]+/g, "|");
-      if (keywordPattern) {
-        products = await Product.find({
-          $or: [
-            { name: { $regex: keywordPattern, $options: "i" } },
-            { subcategory: { $regex: keywordPattern, $options: "i" } },
-            { tags: { $elemMatch: { $regex: keywordPattern, $options: "i" } } },
-          ],
-          isAvailable: true,
-          isArchived: false,
-        })
-          .populate("category", "name")
-          .populate("brand", "name")
-          .sort({ createdAt: -1 })
-          .lean();
-      }
     }
 
     const enrichedProducts = await attachReviewStats(products);

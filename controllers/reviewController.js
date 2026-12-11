@@ -35,6 +35,27 @@ exports.list = async (req, res) => {
   }
 };
 
+// 1b. Recent Approved Reviews Across Store (Public for Homepage Reviews Section)
+exports.listRecentApproved = async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 6, 1), 12);
+    const reviews = await Review.find({ isApproved: true })
+      .populate("user", "username profilePic")
+      .populate("product", "name productImgUrls")
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    return res.json({
+      success: true,
+      data: reviews,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // 2. Create or Update Review (Customer)
 exports.create = async (req, res) => {
   try {

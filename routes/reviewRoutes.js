@@ -6,6 +6,7 @@ const controller = require("../controllers/reviewController");
 const router = express.Router();
 
 // Public
+router.get("/public/recent", controller.listRecentApproved);
 router.get("/:productId", controller.list);
 
 // Customer Authenticated
