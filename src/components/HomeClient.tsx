@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import {
   Award,
   ChevronRight,
@@ -19,14 +18,14 @@ import { cachedJson, setCachedJson } from "@/lib/clientCache";
 import { isProductInStock } from "@/lib/storeConfig";
 import { useLanguage } from "@/context/LanguageContext";
 
-const RecentlyViewed = dynamic(() => import("@/components/RecentlyViewed"), { ssr: false });
-
 export interface HomeProduct {
   _id: string;
   name: string;
   description: string;
   price: number;
   discount?: number;
+  rating?: number;
+  reviewCount?: number;
   productImgUrls: string[];
   colors: string[];
   sizes: string[];
@@ -44,19 +43,33 @@ interface HomeClientProps {
   initialPosts?: any[];
 }
 
+function isBatProduct(p: HomeProduct) {
+  const catName = (typeof p.category === "object" ? p.category?.name : p.category) || "";
+  const combined = `${catName} ${p.name}`.toLowerCase();
+  return combined.includes("cricket") || combined.includes("willow") || /\bbat\b/.test(combined);
+}
+
 function deriveSections(rawList: HomeProduct[]) {
   const availableProducts = rawList.filter((product) => isProductInStock(product));
-  const featured = [...availableProducts]
-    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-    .slice(0, 5);
-  const sale = availableProducts
-    .filter((p) => p.onSale === true || (p.discount && p.discount > 0))
-    .slice(0, 5);
+
+  const sortedNewest = [...availableProducts].sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+
+  // Featured Bats section prioritizes cricket bats without duplicating items in Deals
+  const batPool = sortedNewest.filter(isBatProduct);
+  const featuredProducts = (batPool.length > 0 ? batPool : sortedNewest).slice(0, 4);
+  const featuredIds = new Set(featuredProducts.map((p) => p._id));
+
+  // Deals section excludes everything already shown in Featured Bats
+  const disjointPool = sortedNewest.filter((p) => !featuredIds.has(p._id));
+  const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
+  const saleProducts = (discountedDisjoint.length > 0 ? discountedDisjoint : disjointPool).slice(0, 5);
 
   return {
     availableProducts,
-    featuredProducts: featured.length > 0 ? featured : availableProducts.slice(0, 5),
-    saleProducts: sale.length > 0 ? sale : availableProducts.slice(0, 5),
+    featuredProducts,
+    saleProducts,
   };
 }
 
@@ -230,22 +243,22 @@ export default function HomeClient({
 
   return (
     <div className="space-y-6 md:space-y-8 pb-12">
-      {/* Featured Products Grid */}
-      <section className="mb-14 cv-auto">
-          <div className="flex justify-between items-end mb-6">
+      {/* 3. Featured Bats Section */}
+      <section aria-labelledby="featured-bats-heading" className="cv-auto">
+          <div className="flex justify-between items-end mb-5 gap-3">
             <div>
-              <h2 className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-zinc-900 dark:text-white">
-                {t("home.featuredProducts")}
+              <h2 id="featured-bats-heading" className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-[#0F172A] dark:text-white">
+                {t("home.featuredBats", "Featured Cricket Bats")}
               </h2>
-              <p className="text-[13px] sm:text-[14px] text-zinc-600 dark:text-zinc-300 mt-0.5">
-                New arrivals &amp; trending picks for athletes
+              <p className="text-[13px] sm:text-[14px] text-[#64748B] dark:text-slate-400 mt-0.5">
+                In-stock Kashmir willow bats ready for dispatch
               </p>
             </div>
             <Link
-              href="/products"
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 hover:underline group"
+              href="/products?category=Cricket"
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline group shrink-0 min-h-[44px]"
             >
-              <span>{t("home.viewAll")}</span>
+              <span>{t("home.viewAll", "View All")}</span>
               <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
@@ -292,24 +305,21 @@ export default function HomeClient({
           )}
         </section>
 
-        {/* 5. Special Sale Section (Flash Deals) */}
+        {/* 4. Deals & Sports Gear Section (Strictly distinct products) */}
         {saleProducts.length > 0 && (
-          <section className="mb-14 cv-auto">
-            <div className="flex justify-between items-end mb-6">
+          <section aria-labelledby="deals-heading" className="cv-auto">
+            <div className="flex justify-between items-end mb-5 gap-3">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/10 dark:bg-red-950/60 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-extrabold uppercase tracking-wider mb-2">
-                  <span>⚡ Special Deals</span>
-                </div>
-                <h2 className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-zinc-900 dark:text-white">
-                  Limited Time Offers
+                <h2 id="deals-heading" className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-[#0F172A] dark:text-white">
+                  {t("home.specialDeals", "Sports Gear & Season Deals")}
                 </h2>
-                <p className="text-[13px] sm:text-[14px] text-zinc-600 dark:text-zinc-300 mt-0.5">
-                  Exclusive discounts on Kashmir willow, football studs &amp; sportswear
+                <p className="text-[13px] sm:text-[14px] text-[#64748B] dark:text-slate-400 mt-0.5">
+                  {t("home.specialDealsSub", "Transparent pricing across in-stock equipment")}
                 </p>
               </div>
               <Link
                 href="/sale"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 hover:underline group"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline group shrink-0 min-h-[44px]"
               >
                 <span>Explore All Deals</span>
                 <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
@@ -339,14 +349,13 @@ export default function HomeClient({
           </section>
         )}
 
-        {/* 7. Recently Viewed Products */}
-        <div className="cv-auto">
-          <RecentlyViewed products={products} />
-        </div>
-
-        {/* 9. Trust & Value Features Grid */}
-        <section className="mt-8 mb-8 pt-8 border-t border-zinc-200 dark:border-zinc-800 cv-auto">
-          <h2 className="sr-only">Why Shop With Sportify Kashmir</h2>
+        {/* 5. Why Choose Us Grid */}
+        <section aria-labelledby="why-choose-heading" className="pt-6 border-t border-zinc-200 dark:border-zinc-800 cv-auto">
+          <div className="mb-5">
+            <h2 id="why-choose-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-[#F8FAFC]">
+              {t("home.whyChoose", "Why Choose Sportify Kashmir")}
+            </h2>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 flex items-start gap-3.5 shadow-xs">
               <div className="w-10 h-10 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">

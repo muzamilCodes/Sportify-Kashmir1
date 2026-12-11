@@ -147,7 +147,7 @@ export default function MobileBottomNav() {
               <span className="text-[10px] mt-0.5 tracking-tight font-bold">Menu</span>
             </button>
 
-            {/* 6. Rufus (AI Shopping Specialist) */}
+            {/* 6. Sportify Shopping Assistant */}
             <button
               type="button"
               onClick={() => setIsRufusOpen(true)}
@@ -160,14 +160,14 @@ export default function MobileBottomNav() {
                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-white dark:ring-zinc-900" />
               </div>
               <span className="text-[10px] mt-0.5 font-black text-orange-600 dark:text-orange-400 tracking-tight">
-                Rufus AI
+                Assistant
               </span>
             </button>
           </div>
         </div>
       </nav>
 
-      {/* Rufus AI Assistant Modal (mounted only when opened) */}
+      {/* Sportify Assistant Modal (mounted only when opened) */}
       {isRufusOpen && (
         <RufusAIAssistant isOpen={isRufusOpen} onClose={() => setIsRufusOpen(false)} />
       )}

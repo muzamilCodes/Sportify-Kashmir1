@@ -99,7 +99,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                 isActive: true,
                 plan: u.primePlan || "trial",
                 planName: u.primePlan === "annual" ? "Annual VIP Master Pass" : u.primePlan === "quarterly" ? "Quarterly VIP Pass" : "30-Day VIP Free Trial",
-                memberId: u.primeMemberId || "SK-PRIME-890124",
+                memberId: u.primeMemberId || "SK-PLUS-890124",
                 memberName: u.username || "Kashmir Athlete",
                 startDate: new Date(u.createdAt || Date.now()).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
                 validUntil: u.primeExpiresAt ? new Date(u.primeExpiresAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "Aug 2027",
@@ -141,7 +141,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
             localStorage.setItem("sportify_prime_membership", JSON.stringify(json.data));
             setPrimeData(json.data);
             window.dispatchEvent(new Event("primeMembershipUpdated"));
-            toast.success("🎉 Welcome to Sportify Prime Kashmir VIP! 30-Day Free Trial activated.");
+            toast.success("Welcome to Sportify Plus! 30-Day Free Trial activated.");
             setIsActivating(false);
             return;
           }
@@ -179,7 +179,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
       localStorage.setItem("sportify_prime_membership", JSON.stringify(trialPrime));
       setPrimeData(trialPrime);
       window.dispatchEvent(new Event("primeMembershipUpdated"));
-      toast.success("🎉 Welcome to Sportify Prime Kashmir VIP! 30-Day Free Trial activated.");
+      toast.success("Welcome to Sportify Plus! 30-Day Free Trial activated.");
       setIsActivating(false);
       return;
     }
@@ -379,11 +379,11 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
   };
 
   const handleCancelPrime = () => {
-    if (confirm("Are you sure you want to cancel your Sportify Prime VIP benefits?")) {
+    if (confirm("Are you sure you want to cancel your Sportify Plus benefits?")) {
       localStorage.removeItem("sportify_prime_membership");
       setPrimeData(null);
       window.dispatchEvent(new Event("primeMembershipUpdated"));
-      toast("Prime VIP membership has been cancelled.", { icon: "ℹ️" });
+      toast("Sportify Plus membership has been cancelled.", { icon: "ℹ️" });
     }
   };
 
@@ -423,9 +423,9 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
   const benefitsList = [
     {
       icon: <Truck className="text-amber-500" size={20} />,
-      title: "FREE 24h Kashmir Valley Express Delivery",
-      desc: "Guaranteed fast delivery across Srinagar, Anantnag, Baramulla, Sopore & Pulwama with NO minimum order value (Save ₹99 per order).",
-      badge: "VALLEY EXPRESS",
+      title: "Free Shipping with Priority Handwara Dispatch",
+      desc: "Free shipping across Kashmir & pan-India with no minimum order threshold on standard deliveries.",
+      badge: "PRIORITY DISPATCH",
     },
     {
       icon: <Award className="text-orange-500" size={20} />,
@@ -447,8 +447,8 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     },
     {
       icon: <Sparkles className="text-purple-500" size={20} />,
-      title: "24-Hour Early Access to Flash Sales",
-      desc: "Get exclusive first access to limited edition Sangam bats, player grade willow, and clearance sales before public release.",
+      title: "Early Access to Season Drops",
+      desc: "Get early access to fresh Sangam cricket willow batches and seasonal clearance offers.",
       badge: "EARLY ACCESS",
     },
     {
@@ -487,7 +487,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
 
           <div className="flex items-baseline gap-2">
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              sportify <span className="text-[#00a8e1]">prime</span>
+              sportify <span className="text-orange-400">plus</span>
             </h2>
           </div>
           <p className="text-xs text-cyan-100/90 mt-1 max-w-sm leading-relaxed">
@@ -516,7 +516,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                       </span>
                     </div>
                     <h3 className="text-lg font-black text-white mt-1">
-                      sportify <span className="text-[#00a8e1]">prime</span>
+                      sportify <span className="text-orange-400">plus</span>
                     </h3>
                   </div>
                   <div className="flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
@@ -577,7 +577,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                   <div className="flex items-center gap-2 p-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/60 dark:border-gray-700/60">
                     <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
                     <span className="font-semibold text-gray-800 dark:text-gray-200">
-                      Unlimited Free 24h Valley Express Shipping (No min order)
+                      Free Standard Delivery Across Kashmir &amp; India (No min order)
                     </span>
                   </div>
                   <div className="flex items-center gap-2 p-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/60 dark:border-gray-700/60">
@@ -598,7 +598,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
               {/* ACTION BUTTONS */}
               <div className="pt-2 space-y-2">
                 <a
-                  href="https://wa.me/919682645127?text=Hi%20Sportify%20Kashmir,%20I%20am%20a%20Prime%20VIP%20Member.%20Need%20expert%20assistance."
+                  href="https://wa.me/919682645127?text=Hi%20Sportify%20Kashmir,%20I%20am%20a%20Sportify%20Plus%20Member.%20Need%20expert%20assistance."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"

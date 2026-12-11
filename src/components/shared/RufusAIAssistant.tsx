@@ -80,13 +80,13 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
     {
       id: "init",
       sender: "rufus",
-      text: "👋 Salaam & Welcome! I'm **Rufus**, your AI Sports & Equipment Expert for Sportify Kashmir. How can I help you choose the right gear today?",
+      text: "Salaam & Welcome! I'm **Sportify Assistant**, your sports gear helper for Sportify Kashmir (Handwara). How can I help you choose the right bat or equipment today?",
       category: "welcome",
       followUps: [
         "🏏 Best bat for hard leather ball?",
         "⚖️ Kashmir Willow vs English Willow",
         "🏋️ Home gym starter dumbbell set",
-        "🚚 How fast is Srinagar delivery?",
+        "🚚 Shipping & Kashmir delivery times",
       ],
     },
   ]);
@@ -137,7 +137,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           }
         }
       } catch (err) {
-        console.error("Failed to load DB products in Rufus:", err);
+        console.error("Failed to load DB products in Assistant:", err);
       }
     };
 
@@ -149,8 +149,8 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
     { label: "🏋️ Home Gym", query: "Recommend dumbbells & workout bench" },
     { label: "⚽ Football & Studs", query: "Best match footballs & turf shoes" },
     { label: "🏸 Badminton", query: "Which badminton racket is best for power?" },
-    { label: "🚚 Srinagar Delivery", query: "What is the delivery time in Srinagar 190009?" },
-    { label: "🔥 Today's Deals", query: "Show me today's 70% off flash deals" },
+    { label: "🚚 Shipping & Delivery", query: "What is the delivery time and free shipping threshold?" },
+    { label: "🔥 Today's Deals", query: "Show me today's live deals" },
   ];
 
   useEffect(() => {
@@ -384,30 +384,30 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
       } else if (
         lower.includes("badminton") ||
         lower.includes("racket") ||
-        lower.includes("shuttle") ||
-        lower.includes("yonex")
+        lower.includes("shuttle")
       ) {
         replyText =
-          "🏸 **Badminton Equipment Advice:**\nFor rapid smashes and durable court play, here are the official rackets & shuttles available:";
-        products = matchDbProducts(["badminton", "racket", "shuttle", "yonex"], 3);
+          "🏸 **Badminton Equipment Advice:**\nHere are the badminton rackets & shuttlecocks currently in stock:";
+        products = matchDbProducts(["badminton", "racket", "shuttle"], 3);
         followUps = [
-          "Non-marking court badminton shoes",
           "Racket grip tapes & covers",
-          "Badminton tournament kit bags",
+          "Explore all sports gear",
+          "Check delivery options",
         ];
       } else if (
         lower.includes("srinagar") ||
+        lower.includes("handwara") ||
         lower.includes("delivery") ||
         lower.includes("time") ||
-        lower.includes("190009") ||
+        lower.includes("pincode") ||
         lower.includes("shipping") ||
         lower.includes("cod")
       ) {
         replyText =
-          "🚚 **Kashmir Valley Delivery & Shipping Info:**\n\n• **Srinagar City (PIN 190001 - 190024):** 24-Hour Same/Next Day Express with **Sportify Prime**.\n• **Valley Districts (Anantnag, Baramulla, Pulwama, Budgam):** 1 – 2 Business Days.\n• **Payment Modes:** Cash on Delivery (COD), UPI (Google Pay, PhonePe, Paytm), Cards & **Sportify Pay** with 5% cashback.\n• **Free Shipping:** On all orders above ₹999!";
+          "🚚 **Kashmir & India Dispatch from Handwara:**\n\n• **North & Central Kashmir:** 1 – 2 Business Days.\n• **South Kashmir & Jammu:** 2 – 3 Business Days.\n• **Rest of India:** 4 – 6 Business Days.\n• **Payment Modes:** Cash on Delivery (COD), UPI (Google Pay, PhonePe, Paytm) & Cards.\n• **Free Shipping:** On all orders above ₹999 (or free anytime with Sportify Plus).";
         products = matchDbProducts(["cricket", "football", "gym"], 2);
         followUps = [
-          "How to join Sportify Prime?",
+          "How to join Sportify Plus?",
           "Check returns & exchange policy",
           "Show cricket willow bats",
         ];
@@ -434,7 +434,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
         followUps = [
           "Explore all Flash Sale items",
           "Kashmir Willow Cricket Bats",
-          "Sportify Prime VIP benefits",
+          "Sportify Plus benefits",
         ];
       } else {
         replyText =
@@ -467,7 +467,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center bg-black/65 backdrop-blur-xs animate-fade-in">
       <div className="bg-white dark:bg-gray-900 w-full sm:max-w-xl h-[90vh] sm:h-[680px] rounded-t-3xl sm:rounded-3xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden relative animate-slide-up">
-        {/* ─── Top Rufus Header ─── */}
+        {/* ─── Top Assistant Header ─── */}
         <div className="bg-gradient-to-r from-[#131921] via-[#1a2430] to-[#232f3e] text-white px-4 py-3 flex items-center justify-between border-b border-gray-800 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="relative">
@@ -480,13 +480,13 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
 
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-black tracking-tight text-white">Rufus</span>
+                <span className="text-base font-black tracking-tight text-white">Sportify Assistant</span>
                 <span className="text-[10px] bg-gradient-to-r from-orange-500 to-amber-500 text-gray-950 font-black px-1.5 py-0.2 rounded-full uppercase tracking-wider shadow-xs">
-                  AI v2.4
+                  Guide
                 </span>
               </div>
               <span className="text-[11px] text-gray-300 font-medium leading-none block mt-0.5">
-                Sportify Kashmir Neural Sports Assistant
+                Handwara Sports Gear Helper
               </span>
             </div>
           </div>
@@ -502,7 +502,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
 
             <button
               onClick={onClose}
-              title="Close Rufus"
+              title="Close Sportify Assistant"
               className="p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition cursor-pointer"
             >
               <X size={18} />
@@ -669,8 +669,8 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           ))}
 
           {isTyping && (
-            <div className="flex items-center gap-1.5 p-3 rounded-2xl bg-white dark:bg-gray-800 text-xs w-28 shadow-sm border border-gray-200 dark:border-gray-700">
-              <span className="text-[11px] font-bold text-gray-500 mr-1">Rufus</span>
+            <div className="flex items-center gap-1.5 p-3 rounded-2xl bg-white dark:bg-gray-800 text-xs w-32 shadow-sm border border-gray-200 dark:border-gray-700">
+              <span className="text-[11px] font-bold text-gray-500 mr-1">Assistant</span>
               <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-bounce" />
               <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce [animation-delay:0.2s]" />
               <span className="w-1.5 h-1.5 rounded-full bg-orange-600 animate-bounce [animation-delay:0.4s]" />
@@ -691,7 +691,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
                 ? "bg-red-500 text-white animate-pulse"
                 : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-orange-100 hover:text-orange-600"
             }`}
-            title="Ask Rufus with Voice"
+            title="Ask Sportify Assistant with Voice"
           >
             {isListening ? <MicOff size={16} /> : <Mic size={16} />}
           </button>
@@ -699,7 +699,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           {/* Text Input */}
           <input
             type="text"
-            placeholder={isListening ? "Listening to your voice..." : "Ask Rufus about bats, weights, gym sets or delivery..."}
+            placeholder={isListening ? "Listening to your voice..." : "Ask Sportify Assistant about bats, weights, or delivery..."}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}

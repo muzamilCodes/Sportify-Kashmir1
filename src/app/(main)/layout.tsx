@@ -17,9 +17,9 @@ export default function MainLayout({
   }, []);
 
   return (
-    <main className="min-h-screen bg-[var(--color-bg-primary)] transition-colors duration-300">
+    <div className="min-h-screen bg-[var(--color-bg-primary)] transition-colors duration-300">
       {children}
       <CompareBar />
-    </main>
+    </div>
   );
 }

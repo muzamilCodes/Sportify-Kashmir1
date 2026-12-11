@@ -69,6 +69,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
 
     // Home Page Sections
     "home.featured": "Featured Bats & Gear",
+    "home.featuredBats": "Featured Cricket Bats",
     "home.featuredProducts": "Featured Bats & Gear",
     "home.featuredSub": "In-stock handcrafted bats & trending picks ready to dispatch",
     "home.specialDeals": "Limited Time Offers",
@@ -177,6 +178,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
 
     // Home Page Sections
     "home.featured": "विशेष कश्मीरी बैट व गियर",
+    "home.featuredBats": "विशेष कश्मीरी क्रिकेट बैट",
     "home.featuredProducts": "विशेष कश्मीरी बैट व गियर",
     "home.featuredSub": "तुरंत भेजने के लिए तैयार स्टॉक उत्पाद",
     "home.specialDeals": "सीमित समय के ऑफर",
@@ -284,6 +286,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
 
     // Home Page Sections
     "home.featured": "نمایاں بیٹس اور سامان",
+    "home.featuredBats": "نمایاں کشمیری کرکٹ بیٹس",
     "home.featuredProducts": "نمایاں بیٹس اور سامان",
     "home.featuredSub": "فوری ترسیل کے لیے دستیاب اسٹاک مصنوعات",
     "home.specialDeals": "محدود وقت کی پیشکشیں",
@@ -391,6 +394,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
 
     // Home Page Sections
     "home.featured": "خاص بیٹ تہٕ سامان",
+    "home.featuredBats": "خاص کٔشیٖر کِرکٔٹ بیٹ",
     "home.featuredProducts": "خاص بیٹ تہٕ سامان",
     "home.featuredSub": "سِٹاک منٛز دستیاب اصل دستکٲری سامان",
     "home.specialDeals": "خاص آفر تہٕ ڈسکاؤنٹ",

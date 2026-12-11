@@ -13,6 +13,7 @@ import {
 import { cachedJson } from "@/lib/clientCache";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
+import { isProductInStock } from "@/lib/storeConfig";
 
 // Custom icons for sports (not available in lucide-react)
 const CricketIcon = ({ className }: { className?: string }) => (
@@ -86,6 +87,7 @@ interface Category {
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
 
@@ -96,9 +98,24 @@ export default function CategoriesPage() {
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      const result = await cachedJson<{ success: boolean; data: Category[] }>(`${process.env.NEXT_PUBLIC_API_URL}/category/all`);
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const [result, prodRes] = await Promise.all([
+        cachedJson<{ success: boolean; data: Category[] }>(`${apiBase}/category/all`),
+        cachedJson<{ success: boolean; data: any }>(`${apiBase}/product/getAll`),
+      ]);
       if (result.success && result.data) {
         setCategories(result.data);
+      }
+      if (prodRes?.success && prodRes.data) {
+        const prods = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data?.items || [];
+        const counts: Record<string, number> = {};
+        prods.forEach((p: any) => {
+          if (!isProductInStock(p)) return;
+          const catName = (typeof p.category === "object" ? p.category?.name : p.category) || "";
+          const key = catName.toLowerCase();
+          if (key) counts[key] = (counts[key] || 0) + 1;
+        });
+        setCategoryCounts(counts);
       }
     } catch (error) {
       console.error("Error fetching categories:", error);
@@ -273,14 +290,24 @@ export default function CategoriesPage() {
                   </div>
                 </div>
 
-                {/* Shop Now Button */}
-                <Link
-                  href={`/categories/${category.name.toLowerCase()}`}
-                  className="w-full inline-flex items-center justify-center gap-2 font-semibold bg-orange-50 text-orange-600 hover:bg-orange-500 hover:text-white py-2.5 rounded-lg transition-all"
-                >
-                  Explore {category.name}
-                  <ChevronRight className="w-4 h-4" />
-                </Link>
+                {/* Shop Now / Coming Soon Button */}
+                {(categoryCounts[category.name.toLowerCase()] || 0) > 0 ? (
+                  <Link
+                    href={`/categories/${category.name.toLowerCase()}`}
+                    className="w-full inline-flex items-center justify-center gap-2 font-semibold bg-orange-50 text-orange-600 hover:bg-orange-500 hover:text-white py-2.5 rounded-xl min-h-[44px] transition-all"
+                  >
+                    Explore {category.name} ({categoryCounts[category.name.toLowerCase()]})
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/categories/${category.name.toLowerCase()}`}
+                    className="w-full inline-flex items-center justify-center gap-2 font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 py-2.5 rounded-xl min-h-[44px] transition-all"
+                  >
+                    Coming Soon
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
+                )}
               </div>
             </div>
           ))}

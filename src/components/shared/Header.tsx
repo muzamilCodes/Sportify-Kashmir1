@@ -65,7 +65,6 @@ import {
   saveLocationSelection,
   type SavedDeliveryLocation,
 } from "@/lib/storeConfig";
-import AmazonQuickCategories from "@/components/shared/AmazonQuickCategories";
 
 const VoiceSearchModal = dynamic(
   () => import("@/components/shared/SearchModals").then((m) => m.VoiceSearchModal),
@@ -109,17 +108,17 @@ const getProfileImageUrl = (profilePic: string | undefined) => {
 };
 
 const SEARCH_CATEGORIES = [
-  { id: "all", label: "All" },
-  { id: "cricket", label: "Cricket" },
-  { id: "football", label: "Football" },
-  { id: "badminton", label: "Badminton" },
-  { id: "gym", label: "Gym" },
-  { id: "shoes", label: "Shoes" },
-  { id: "wear", label: "Wear" },
-  { id: "tennis", label: "Tennis" },
-  { id: "basketball", label: "Hoops" },
-  { id: "trophies", label: "Trophies" },
-  { id: "accessories", label: "Gear" },
+  { id: "all", label: "All", matchKey: "all" },
+  { id: "cricket", label: "Cricket", matchKey: "cricket" },
+  { id: "football", label: "Football", matchKey: "football" },
+  { id: "badminton", label: "Badminton", matchKey: "badminton" },
+  { id: "gym", label: "Gym & Fitness", matchKey: "gym" },
+  { id: "running", label: "Running", matchKey: "running" },
+  { id: "wear", label: "Sports Wear", matchKey: "wear" },
+  { id: "tennis", label: "Tennis", matchKey: "tennis" },
+  { id: "basketball", label: "Basketball", matchKey: "basketball" },
+  { id: "volleyball", label: "Volleyball", matchKey: "volleyball" },
+  { id: "cycling", label: "Cycling", matchKey: "cycling" },
 ];
 
 export interface SubCategory {
@@ -212,19 +211,6 @@ const DETAILED_SPORTS_CATEGORIES: SportCategory[] = [
     ],
   },
   {
-    id: "sports-shoes",
-    name: "Sports Shoes & Spikes",
-    href: "/products?search=shoes",
-    icon: <Tent size={18} />,
-    subcategories: [
-      { title: "Cricket Full Metal & Rubber Spikes", query: "cricket spike shoes" },
-      { title: "Football Studs & Turf Boots", query: "football turf studs" },
-      { title: "Running & Marathon Shoes", query: "running shoes" },
-      { title: "Indoor Badminton Non-Marking Shoes", query: "non marking shoes" },
-      { title: "Gym & Cross-Training Trainers", query: "training gym shoes" },
-    ],
-  },
-  {
     id: "tennis-tt",
     name: "Tennis & Table Tennis",
     href: "/products?search=tennis",
@@ -248,31 +234,6 @@ const DETAILED_SPORTS_CATEGORIES: SportCategory[] = [
       { title: "Knee Pads, Ankle Braces & Supports", query: "knee support brace" },
     ],
   },
-  {
-    id: "trophies-awards",
-    name: "Trophies, Medals & Cups",
-    href: "/products?search=trophy",
-    icon: <Trophy size={18} />,
-    subcategories: [
-      { title: "Cricket Tournament Championship Cups", query: "cricket trophy cup" },
-      { title: "Gold, Silver & Bronze Die-Cast Medals", query: "tournament medals" },
-      { title: "Custom Wooden & Acrylic Winner Shields", query: "award shield" },
-      { title: "Man of the Match & Best Bowler Statues", query: "sports statue trophy" },
-    ],
-  },
-  {
-    id: "bags-accessories",
-    name: "Sports Bags & Accessories",
-    href: "/products?search=accessories",
-    icon: <Pocket size={18} />,
-    subcategories: [
-      { title: "Heavy Duty Wheelie Kit Bags", query: "wheelie kit bag" },
-      { title: "Multi-Compartment Gym Duffle Bags", query: "gym duffle bag" },
-      { title: "Hydration Stainless Steel Flasks", query: "sports water bottle" },
-      { title: "Sweatbands, Wristbands & Sports Caps", query: "sports wristband cap" },
-      { title: "Coaching Whistles, Stopwatches & Counters", query: "stopwatch whistle" },
-    ],
-  },
 ];
 
 export default function Header() {
@@ -293,6 +254,7 @@ export default function Header() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [quickBuyProducts, setQuickBuyProducts] = useState<any[]>([]);
+  const [populatedCatText, setPopulatedCatText] = useState<string>("");
   const [addingCartId, setAddingCartId] = useState<string | null>(null);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isVisualModalOpen, setIsVisualModalOpen] = useState(false);
@@ -500,14 +462,21 @@ export default function Header() {
     };
   }, [pathname]);
 
-  // Load quick buy products
+  // Load quick buy products + populated category names so empty menus stay hidden
   useEffect(() => {
     async function loadQuickBuy() {
       try {
         const res = await cachedJson<{ success: boolean; data: any }>(`${API_URL}/product/getAll`);
         if (res.success && res.data) {
           const raw = Array.isArray(res.data) ? res.data : res.data?.items || [];
-          setQuickBuyProducts(raw.slice(0, 3));
+          const inStock = raw.filter((p: any) => !p?.isArchived && p?.isAvailable !== false && (p?.stock ?? 0) > 0);
+          setQuickBuyProducts(inStock.slice(0, 3));
+          const names = inStock
+            .map((p: any) => (typeof p.category === "object" ? p.category?.name : p.category) || "")
+            .filter(Boolean)
+            .join("|")
+            .toLowerCase();
+          setPopulatedCatText(names);
         }
       } catch {
         // silent fallback
@@ -515,6 +484,20 @@ export default function Header() {
     }
     loadQuickBuy();
   }, [API_URL]);
+
+  const hasPopulatedCategory = (keyword: string) => {
+    if (!populatedCatText) return true;
+    return populatedCatText.includes(keyword.toLowerCase());
+  };
+
+  const visibleSearchCategories = SEARCH_CATEGORIES.filter(
+    (c) => c.id === "all" || hasPopulatedCategory(c.matchKey)
+  );
+
+  const visibleDetailedCategories = DETAILED_SPORTS_CATEGORIES.filter((cat) => {
+    const key = cat.id.split("-")[0];
+    return hasPopulatedCategory(key);
+  });
 
   const handleQuickAddToCart = async (productId: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -592,13 +575,8 @@ export default function Header() {
         </div>
       )}
 
-      {/* ── Amazon-Style Top Category Quick Carousel on Mobile (< 1024px) ── */}
-      <div className="lg:hidden">
-        <AmazonQuickCategories />
-      </div>
-
       {/* ═══════════════════════════════════════════════════════════════════════
-          ROW 1: Amazon-Style Main Header Bar (#131921 Navy/Black)
+          ROW 1: Main Header Bar
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="bg-[var(--color-nav)] text-white px-2 sm:px-4 py-1 sm:py-2">
         <div className="max-w-[1500px] mx-auto hidden lg:flex items-center justify-between gap-2 sm:gap-4">
@@ -674,7 +652,7 @@ export default function Header() {
                   onChange={(e) => setSelectedSearchCat(e.target.value)}
                   className="h-full px-2.5 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none pr-6 text-gray-800"
                 >
-                  {SEARCH_CATEGORIES.map((c) => (
+                  {visibleSearchCategories.map((c) => (
                     <option key={c.id} value={c.id} className="text-gray-900 bg-white">
                       {c.label}
                     </option>
@@ -846,13 +824,13 @@ export default function Header() {
               )}
             </div>
 
-            {/* ── Account & Lists Dropdown (Desktop Only, mobile has 'You' in bottom nav) ── */}
+            {/* ── My Account Dropdown (Desktop Only, mobile has 'Account' in bottom nav) ── */}
             <div className="relative hidden lg:block" ref={userMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                 className="flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white text-left cursor-pointer"
-                aria-label="Account and lists"
+                aria-label="My Account"
               >
                 {isLoggedIn && profileImageUrl && !imageError ? (
                   <img
@@ -869,8 +847,7 @@ export default function Header() {
                     {isLoggedIn && user ? `Hello, ${user.username || user.email?.split("@")[0]}` : t("nav.helloSignIn", "Hello, Sign in")}
                   </span>
                   <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-0.5 whitespace-nowrap">
-                    <span className="hidden sm:inline">{t("nav.accountLists", "Account & Lists")}</span>
-                    <span className="sm:hidden">{t("nav.accountLists", "Account")}</span>
+                    <span>{t("nav.myAccount", "My Account")}</span>
                     <ChevronDown size={10} className={`text-gray-400 transition-transform ${isUserMenuOpen ? "rotate-180" : ""}`} />
                   </span>
                 </div>
@@ -909,7 +886,7 @@ export default function Header() {
                   <div className="sm:col-span-5 pr-0 sm:pr-2">
                     <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-gray-100">
                       <p className="font-extrabold text-gray-900 uppercase tracking-wider">
-                        Buy it again
+                        {t("nav.reorder", "Reorder")}
                       </p>
                       <Link
                         href="/products"
@@ -975,10 +952,10 @@ export default function Header() {
                     </div>
                   </div>
 
-                  {/* Col 2: Your Lists */}
+                  {/* Col 2: Quick Links */}
                   <div className="sm:col-span-3 px-0 sm:px-2 pt-2 sm:pt-0">
                     <p className="font-extrabold text-gray-900 uppercase tracking-wider pb-1.5 mb-2 border-b border-gray-100">
-                      Your Lists
+                      Quick Links
                     </p>
                     <ul className="space-y-2 font-medium text-gray-700">
                       <li>
@@ -1002,10 +979,10 @@ export default function Header() {
                     </ul>
                   </div>
 
-                  {/* Col 3: Your Account */}
+                  {/* Col 3: My Account */}
                   <div className="sm:col-span-4 pl-0 sm:pl-2 pt-2 sm:pt-0">
                     <p className="font-extrabold text-gray-900 uppercase tracking-wider pb-1.5 mb-2 border-b border-gray-100">
-                      Your Account
+                      {t("nav.myAccount", "My Account")}
                     </p>
                     {isLoggedIn && user ? (
                       <ul className="space-y-2 font-medium text-gray-700">
@@ -1019,19 +996,19 @@ export default function Header() {
                         <li>
                           <Link href="/profile" onClick={() => setIsUserMenuOpen(false)} className="hover:text-orange-600 flex items-center gap-1.5">
                             <User size={13} className="text-gray-500" />
-                            <span>Your Account</span>
+                            <span>{t("nav.myAccount", "My Account")}</span>
                           </Link>
                         </li>
                         <li>
                           <Link href="/orders" onClick={() => setIsUserMenuOpen(false)} className="hover:text-orange-600 flex items-center gap-1.5">
                             <ClipboardList size={13} className="text-gray-500" />
-                            <span>Your Orders</span>
+                            <span>My Orders</span>
                           </Link>
                         </li>
                         <li>
                           <Link href="/address" onClick={() => setIsUserMenuOpen(false)} className="hover:text-orange-600 flex items-center gap-1.5">
                             <MapPin size={13} className="text-gray-500" />
-                            <span>Your Addresses</span>
+                            <span>My Addresses</span>
                           </Link>
                         </li>
                         <li>
@@ -1201,18 +1178,18 @@ export default function Header() {
           </Link>
         )}
 
-        {/* Join Prime button */}
+        {/* Join Sportify Plus button */}
         <button
           type="button"
           onClick={() => setIsPrimeModalOpen(true)}
-          className="ml-2 px-3 py-0.8 bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold rounded-full shadow-xs shrink-0 transition active:scale-95 cursor-pointer"
+          className="ml-2 px-3 py-1 bg-[#F97316] hover:bg-orange-600 text-[#0F172A] text-[11px] font-extrabold rounded-full shadow-xs shrink-0 transition active:scale-95 cursor-pointer"
         >
-          Join Prime
+          Join Plus
         </button>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          ROW 3: Amazon-Style Sub-Navigation Bar (#232f3e Navy) - Desktop Only
+          ROW 3: Sub-Navigation Bar - Desktop Only
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="hidden lg:block bg-[var(--color-nav-secondary)] text-white px-2 sm:px-4 py-1.5 text-xs font-medium border-t border-zinc-700/80 overflow-x-auto scrollbar-none">
         <div className="max-w-[1500px] mx-auto flex items-center justify-between gap-4">
@@ -1227,45 +1204,52 @@ export default function Header() {
               <span>{t("nav.all", "All")}</span>
             </button>
 
-            {/* AI Assistant Badge / Rufus Trigger */}
+            {/* Sportify Assistant Trigger */}
             <button
               type="button"
               onClick={() => setIsRufusOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-gradient-to-r from-orange-500/25 via-amber-500/25 to-red-500/25 border border-orange-400/50 text-amber-300 font-extrabold hover:bg-orange-500/40 transition cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/50 text-amber-200 font-bold hover:bg-orange-500/35 transition cursor-pointer shadow-xs"
             >
-              <Sparkles size={13} className="text-orange-400 fill-orange-400" />
-              <span>✨ Ask Rufus AI</span>
+              <Sparkles size={13} className="text-orange-300" />
+              <span>Ask Assistant</span>
             </button>
 
-            {/* Sports Links */}
-            <Link href="/products?search=cricket" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.cricket", "Cricket Willow")}
-            </Link>
-            <Link href="/products?search=football" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.football", "Football")}
-            </Link>
-            <Link href="/products?search=badminton" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.badminton", "Badminton")}
-            </Link>
-            <Link href="/products?search=gym" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.gym", "Gym & Fitness")}
-            </Link>
+            {/* Sports Links (only show categories with available products) */}
+            {hasPopulatedCategory("cricket") && (
+              <Link href="/products?search=cricket" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+                {t("nav.cricket", "Cricket Willow")}
+              </Link>
+            )}
+            {hasPopulatedCategory("football") && (
+              <Link href="/products?search=football" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+                {t("nav.football", "Football")}
+              </Link>
+            )}
+            {hasPopulatedCategory("badminton") && (
+              <Link href="/products?search=badminton" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+                {t("nav.badminton", "Badminton")}
+              </Link>
+            )}
+            {hasPopulatedCategory("gym") && (
+              <Link href="/products?search=gym" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+                {t("nav.gym", "Gym & Fitness")}
+              </Link>
+            )}
             <Link href="/products" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.buyAgain", "Buy Again")}
+              {t("nav.reorder", "Reorder")}
             </Link>
             <button
               type="button"
               onClick={() => setIsPrimeModalOpen(true)}
               className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white text-left cursor-pointer flex items-center gap-1"
             >
-              <span>{t("nav.prime", "Sportify Prime")}</span>
-              <span className="text-[9px] bg-amber-400 text-gray-950 font-black px-1 rounded-xs">VIP</span>
+              <span>{t("nav.plus", "Sportify Plus")}</span>
             </button>
             <Link href="/wholesale" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white font-bold text-amber-300">
               {t("nav.wholesale", "Academy Wholesale")}
             </Link>
             <Link href="/blog" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white font-semibold text-orange-300">
-              📰 Sports Blog &amp; Guides
+              Sports Blog &amp; Guides
             </Link>
             <Link href="/contact" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
               {t("nav.service", "Customer Service")}
@@ -1273,18 +1257,18 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsQrModalOpen(true)}
-              className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-bold hover:bg-cyan-500/30 transition cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold hover:bg-cyan-500/30 transition cursor-pointer"
             >
               <QrCode size={13} className="text-cyan-300" />
-              <span>📱 QR &amp; AI Scanner</span>
+              <span>QR Scanner</span>
             </button>
           </div>
 
-          {/* Right Banner Promo Tag */}
-          <div className="hidden xl:flex items-center gap-2 text-[11px] font-bold text-amber-400 shrink-0">
-            <span>🏆 KASHMIR&apos;S #1 SPORTS HUB</span>
+          {/* Right Store Location & Shipping Promise */}
+          <div className="hidden xl:flex items-center gap-2 text-[11px] font-bold text-amber-300 shrink-0">
+            <span>{STORE_CONFIG.dispatchOrigin}</span>
             <span className="text-white/40">|</span>
-            <span className="text-gray-200">100% Genuine Handcrafted Willow</span>
+            <span className="text-gray-200">{STORE_CONFIG.shippingPromiseShort}</span>
           </div>
         </div>
       </div>
@@ -1377,7 +1361,7 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 dark:hover:text-orange-400 transition"
                 >
-                  <span>Handcrafted Kashmir Willow Bats</span>
+                  <span>Kashmir Willow Cricket Bats</span>
                   <ChevronRight size={16} className="text-gray-400" />
                 </Link>
                 <Link
@@ -1385,7 +1369,7 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 dark:hover:text-orange-400 transition"
                 >
-                  <span>24h Express Valley Delivery</span>
+                  <span>{STORE_CONFIG.shippingPromiseShort}</span>
                   <ChevronRight size={16} className="text-gray-400" />
                 </Link>
                 <Link
@@ -1393,7 +1377,7 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
                 >
-                  <span>Clearance &amp; Crazy Deals (70% OFF)</span>
+                  <span>Season Deals &amp; Offers</span>
                   <ChevronRight size={16} className="text-red-400" />
                 </Link>
                 <Link
@@ -1401,17 +1385,17 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-orange-600 dark:text-orange-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
                 >
-                  <span>Academy Bulk Wholesale (25% OFF)</span>
+                  <span>Academy &amp; School Wholesale</span>
                   <ChevronRight size={16} className="text-orange-400" />
                 </Link>
               </div>
 
-              {/* Section 2: Shop by Category (Clean Flat List, No Boxes, No Heavy Icons) */}
+              {/* Section 2: Shop by Category (Clean Flat List, only populated sports) */}
               <div className="py-2">
                 <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
                   Shop by Sport
                 </div>
-                {DETAILED_SPORTS_CATEGORIES.map((cat) => (
+                {visibleDetailedCategories.map((cat) => (
                   <Link
                     key={cat.id}
                     href={cat.href}
@@ -1434,8 +1418,8 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
                 >
-                  <span>Sportify Pay &amp; Wallet</span>
-                  <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded-xs">₹50 Back</span>
+                  <span>Sportify Wallet</span>
+                  <ChevronRight size={16} className="text-gray-400" />
                 </Link>
                 <button
                   type="button"
@@ -1445,8 +1429,8 @@ export default function Header() {
                   }}
                   className="w-full flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition text-left cursor-pointer"
                 >
-                  <span>Sportify Prime Membership</span>
-                  <span className="text-[10px] bg-amber-400 text-gray-950 font-black px-1.5 py-0.5 rounded-xs">VIP</span>
+                  <span>Sportify Plus Membership</span>
+                  <span className="text-[10px] bg-orange-500 text-white font-bold px-1.5 py-0.5 rounded-xs">Plus</span>
                 </button>
                 <Link
                   href="/blog"
@@ -1484,7 +1468,7 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
                 >
-                  <span>Your Account</span>
+                  <span>My Account</span>
                   <ChevronRight size={16} className="text-gray-400" />
                 </Link>
                 <Link
@@ -1492,7 +1476,7 @@ export default function Header() {
                   onClick={() => setIsSideDrawerOpen(false)}
                   className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition"
                 >
-                  <span>Your Orders</span>
+                  <span>My Orders</span>
                   <ChevronRight size={16} className="text-gray-400" />
                 </Link>
                 {isLoggedIn ? (

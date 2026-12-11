@@ -1256,10 +1256,10 @@ function ProfileContent() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate group-hover:text-orange-600 transition">
-                Buy Again
+                Reorder
               </p>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                Fast reorder
+                Quick repeat order
               </p>
             </div>
           </a>
@@ -1402,7 +1402,7 @@ function ProfileContent() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-orange-600 transition">
-                    Sportify Prime
+                    Sportify Plus
                   </h2>
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
                     primeData?.isActive
@@ -1609,7 +1609,7 @@ function ProfileContent() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-base sm:text-xl font-black text-gray-900 dark:text-white">
-                Buy it again
+                Reorder Favorites
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Frequently purchased Kashmir sports items &amp; recommendations

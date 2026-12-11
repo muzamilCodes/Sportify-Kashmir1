@@ -428,20 +428,53 @@ function CategoryContent() {
             <div className="inline-block animate-spin rounded-full h-10 w-10 border-3 border-orange-500 border-t-transparent"></div>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-xl shadow-sm">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Search className="w-8 h-8 text-gray-400" />
+          products.length === 0 ? (
+            <div className="text-center py-14 px-6 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm max-w-xl mx-auto">
+              <div className="w-16 h-16 bg-amber-50 dark:bg-amber-950/40 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                🏏
+              </div>
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+                Coming Soon
+              </span>
+              <h3 className="text-xl font-bold text-[#0F172A] dark:text-white mb-2">
+                {categoryTitle} Collection Restocking Soon
+              </h3>
+              <p className="text-sm text-[#64748B] dark:text-slate-400 mb-6">
+                We are adding fresh inventory for {categoryTitle} at our Handwara hub. Need specific gear urgently or ordering for a school/academy?
+              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <a
+                  href={`https://wa.me/919682645127?text=${encodeURIComponent(`Hi Sportify Kashmir, please notify me when ${categoryTitle} products are available.`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 bg-[#16A34A] hover:bg-green-700 text-white px-5 py-2.5 text-sm font-bold rounded-xl min-h-[44px] transition"
+                >
+                  Notify Me on WhatsApp
+                </a>
+                <Link
+                  href="/products"
+                  className="inline-flex items-center justify-center bg-[#F97316] hover:bg-orange-600 text-white px-5 py-2.5 text-sm font-bold rounded-xl min-h-[44px] transition"
+                >
+                  Browse Available Products
+                </Link>
+              </div>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-1">No products found</h3>
-            <p className="text-sm text-gray-600 mb-4">
-              {selectedSubcategory 
-                ? `No ${selectedSubcategory.toLowerCase()} available in ${categoryTitle} category yet.` 
-                : "Try adjusting your search or filter criteria"}
-            </p>
-            <button onClick={clearFilters} className="bg-orange-500 text-white px-5 py-2 text-sm rounded-lg">
-              Clear Filters
-            </button>
-          </div>
+          ) : (
+            <div className="text-center py-12 bg-white dark:bg-zinc-900 rounded-xl shadow-sm">
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <Search className="w-8 h-8 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">No matching products</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                {selectedSubcategory
+                  ? `No ${selectedSubcategory.toLowerCase()} matched in ${categoryTitle}.`
+                  : "Try adjusting your search or price filters"}
+              </p>
+              <button onClick={clearFilters} className="bg-[#F97316] text-white px-5 py-2.5 text-sm font-bold rounded-xl min-h-[44px] cursor-pointer">
+                Clear Filters
+              </button>
+            </div>
+          )
         ) : viewMode === "grid" ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 md:gap-4.5">
             {filteredProducts.map((product) => {

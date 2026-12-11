@@ -14,8 +14,6 @@ const RouteChangeHandler = dynamic(() => import("@/components/shared/RouteChange
 const InstallPrompt = dynamic(() => import("@/components/shared/InstallPrompt"), { ssr: false });
 const PWARegister = dynamic(() => import("@/components/shared/PWARegister"), { ssr: false });
 const FloatingWhatsApp = dynamic(() => import("@/components/shared/FloatingWhatsApp"), { ssr: false });
-const LiveSalesPopup = dynamic(() => import("@/components/shared/LiveSalesPopup"), { ssr: false });
-const SpinWheelModal = dynamic(() => import("@/components/shared/SpinWheelModal"), { ssr: false });
 
 export default function ClientProviders({
   children,
@@ -101,8 +99,6 @@ export default function ClientProviders({
               <PWARegister />
               <InstallPrompt />
               <FloatingWhatsApp />
-              <LiveSalesPopup />
-              <SpinWheelModal />
             </>
           )}
         </CartCountProvider>

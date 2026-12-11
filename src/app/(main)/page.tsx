@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import HomeClient, { type HomeProduct } from "@/components/HomeClient";
 import AmazonHeroCarousel from "@/components/AmazonHeroCarousel";
-import AmazonRecommendationCards from "@/components/AmazonRecommendationCards";
 import SportsCategoryExplorer from "@/components/SportsCategoryExplorer";
-import HomeBlogSection from "@/components/HomeBlogSection";
+import WorkshopStorySection from "@/components/WorkshopStorySection";
+import HomeReviewsSection, { type PublicReview } from "@/components/HomeReviewsSection";
 
 export const revalidate = 30;
 
@@ -28,12 +28,14 @@ export default async function HomePage() {
       : "http://localhost:4000")
   ).replace(/\/$/, "");
 
-  const [prodRes, catRes, postRes] = await Promise.all([
+  const [prodRes, catRes, reviewRes] = await Promise.all([
     safeServerFetch<{ success: boolean; data?: HomeProduct[] | { items?: HomeProduct[] } }>(
       `${apiUrl}/product/getAll`
     ),
     safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/category/all`),
-    safeServerFetch<{ success: boolean; posts?: any[]; data?: any[] }>(`${apiUrl}/posts/getAll`),
+    safeServerFetch<{ success: boolean; data?: PublicReview[] }>(
+      `${apiUrl}/reviews/public/recent?limit=4`
+    ),
   ]);
 
   const rawProducts: HomeProduct[] = Array.isArray(prodRes?.data)
@@ -42,13 +44,14 @@ export default async function HomePage() {
     ? prodRes.data.items
     : [];
 
-  // Trim oversized product descriptions & extra gallery images to minimize SSR Flight payload
   const initialProducts: HomeProduct[] = rawProducts.map((p) => ({
     _id: p._id,
     name: p.name,
     description: "",
     price: p.price,
     discount: p.discount,
+    rating: p.rating ?? 0,
+    reviewCount: p.reviewCount ?? 0,
     productImgUrls: Array.isArray(p.productImgUrls) ? p.productImgUrls.slice(0, 1) : [],
     colors: [],
     sizes: [],
@@ -65,37 +68,17 @@ export default async function HomePage() {
     name: c.name,
   }));
 
-  const rawPosts = Array.isArray(postRes?.posts)
-    ? postRes.posts
-    : Array.isArray(postRes?.data)
-    ? postRes.data
-    : [];
-
-  const initialPosts = rawPosts.map((p: any) => ({
-    _id: p._id,
-    postTitle: p.postTitle,
-    shortDesc: p.shortDesc || "",
-    postDesc: typeof p.postDesc === "string" ? p.postDesc.slice(0, 320) : "",
-    postImgUrl: p.postImgUrl,
-    category: p.category,
-    postAuthorId:
-      typeof p.postAuthorId === "object" && p.postAuthorId?.username
-        ? { username: p.postAuthorId.username }
-        : undefined,
-    createdAt: p.createdAt,
-  }));
+  const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
 
   return (
-    <div className="space-y-6 md:space-y-8 pb-4">
-      <Suspense fallback={<div className="min-h-[300px] sm:min-h-[360px] md:min-h-[560px] bg-zinc-950" />}>
-        <AmazonHeroCarousel initialProducts={initialProducts} />
+    <div className="space-y-8 md:space-y-10 pb-8">
+      {/* 1. Hero */}
+      <Suspense fallback={<div className="h-[320px] sm:h-[380px] md:h-[440px] lg:h-[480px] bg-[#0F172A]" />}>
+        <AmazonHeroCarousel />
       </Suspense>
 
-      <div className="container max-w-[1500px] mx-auto px-3 sm:px-4 md:px-6 relative z-20 space-y-6 md:space-y-8">
-        <Suspense fallback={<div className="min-h-[220px]" />}>
-          <AmazonRecommendationCards initialProducts={initialProducts} />
-        </Suspense>
-
+      <div className="container max-w-[1500px] mx-auto px-3 sm:px-4 md:px-6 space-y-8 md:space-y-10">
+        {/* 2. Categories (populated sports only) */}
         <Suspense fallback={<div className="min-h-[120px]" />}>
           <SportsCategoryExplorer
             initialCategories={initialCategories}
@@ -103,19 +86,19 @@ export default async function HomePage() {
           />
         </Suspense>
 
+        {/* 3. Featured Bats + 4. Deals (disjoint items) + 5. Why Choose Us */}
         <Suspense fallback={<div className="min-h-[360px]" />}>
           <HomeClient
             initialProducts={initialProducts}
             initialCategories={initialCategories}
-            initialPosts={initialPosts}
           />
         </Suspense>
 
-        <div className="cv-auto">
-          <Suspense fallback={<div className="min-h-[260px]" />}>
-            <HomeBlogSection initialPosts={initialPosts} />
-          </Suspense>
-        </div>
+        {/* 6. Workshop Story */}
+        <WorkshopStorySection />
+
+        {/* 7. Customer Reviews */}
+        <HomeReviewsSection initialReviews={initialReviews} />
       </div>
     </div>
   );
