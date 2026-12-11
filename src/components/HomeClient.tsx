@@ -16,6 +16,7 @@ import ProductCard from "@/components/ProductCard";
 import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
+import { isProductInStock } from "@/lib/storeConfig";
 import { useLanguage } from "@/context/LanguageContext";
 
 const RecentlyViewed = dynamic(() => import("@/components/RecentlyViewed"), { ssr: false });
@@ -44,9 +45,7 @@ interface HomeClientProps {
 }
 
 function deriveSections(rawList: HomeProduct[]) {
-  const availableProducts = rawList.filter(
-    (product) => product.isAvailable !== false && !product.isArchived
-  );
+  const availableProducts = rawList.filter((product) => isProductInStock(product));
   const featured = [...availableProducts]
     .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
     .slice(0, 5);

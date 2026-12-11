@@ -184,10 +184,12 @@ export default function BrandDetailPage() {
             <h1 className="text-[26px] sm:text-[32px] md:text-[36px] font-extrabold tracking-tight">{brand?.name || formatLabel(slug)}</h1>
             <p className="mt-2 text-[14px] sm:text-[15px] text-white/90 leading-relaxed">{brand?.description}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 backdrop-blur-sm">
-                <Star className="h-3.5 w-3.5 fill-yellow-300 text-yellow-300" />
-                {brand?.rating?.toFixed(1) || "4.5"}
-              </span>
+              {brand?.rating && brand.rating > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 backdrop-blur-sm">
+                  <Star className="h-3.5 w-3.5 fill-yellow-300 text-yellow-300" />
+                  {brand.rating.toFixed(1)}
+                </span>
+              ) : null}
               <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 backdrop-blur-sm">
                 <ShoppingBag className="h-3.5 w-3.5" />
                 {products.length} Products

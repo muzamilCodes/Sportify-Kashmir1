@@ -138,8 +138,8 @@ function ProfileContent() {
     username: "",
     email: "",
     mobile: "",
-    city: "Srinagar",
-    pincode: "190009",
+    city: "",
+    pincode: "",
     newPassword: "",
     confirmPassword: "",
     currentPassword: "",
@@ -546,8 +546,8 @@ function ProfileContent() {
           username: profileUser.username || "",
           email: profileUser.email || "",
           mobile: profileUser.mobile || "",
-          city: "Srinagar",
-          pincode: "190009",
+          city: "",
+          pincode: "",
           newPassword: "",
           confirmPassword: "",
           currentPassword: "",
@@ -1153,7 +1153,7 @@ function ProfileContent() {
                   )}
                   <span className="flex items-center gap-1 shrink-0 hidden sm:inline-flex">
                     <MapPin size={13} className="text-orange-500 shrink-0" />
-                    <span>Srinagar, Kashmir 190009</span>
+                    <span>Handwara / Kashmir</span>
                   </span>
                 </div>
               </div>

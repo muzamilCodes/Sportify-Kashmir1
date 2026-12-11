@@ -16,12 +16,21 @@ import {
 } from "lucide-react";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { cachedJson } from "@/lib/clientCache";
+import {
+  STORE_CONFIG,
+  calculateProductPricing,
+  formatInr,
+  isProductInStock,
+} from "@/lib/storeConfig";
 
 interface DbProduct {
   _id: string;
   name: string;
   price: number;
   discount?: number;
+  stock?: number;
+  isAvailable?: boolean;
+  isArchived?: boolean;
   category?: { _id: string; name: string } | string;
   subcategory?: string;
   brand?: { _id: string; name: string } | string;
@@ -44,6 +53,8 @@ interface BannerCategoryCard {
     name: string;
     image: string;
     price: number;
+    originalPrice: number;
+    discountPercent: number;
     discount?: string;
     link: string;
   }>;
@@ -74,10 +85,10 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  // Sync initial products if provided
+  // Sync initial products if provided (in-stock items only)
   useEffect(() => {
     if (initialProducts && initialProducts.length > 0) {
-      setDbProducts(initialProducts);
+      setDbProducts(initialProducts.filter((p) => isProductInStock(p)));
     }
   }, [initialProducts]);
 
@@ -88,7 +99,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     cachedJson<any>(`${API_URL}/product/getAll`)
       .then((data) => {
         if (isMounted && data?.success && Array.isArray(data.data)) {
-          setDbProducts(data.data);
+          setDbProducts(data.data.filter((p: DbProduct) => isProductInStock(p)));
         }
       })
       .catch((err) => {
@@ -167,18 +178,24 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     if (distance < -40) prevSlide();
   };
 
-  // Helper to find real products by keywords from name/category/subcategory
-  const toCardProduct = (p: DbProduct) => ({
-    id: p._id,
-    name: p.name,
-    image: resolveProductImage(p),
-    price: p.price,
-    discount: p.discount ? `${p.discount}% off` : undefined,
-    link: `/product/${p._id}`,
-  });
+  // Helper to convert DB product with strictly consistent selling price
+  const inStockProducts = dbProducts.filter((p) => isProductInStock(p));
+  const toCardProduct = (p: DbProduct) => {
+    const pricing = calculateProductPricing(p.price, p.discount);
+    return {
+      id: p._id,
+      name: p.name,
+      image: resolveProductImage(p),
+      price: pricing.finalPrice,
+      originalPrice: pricing.originalPrice,
+      discountPercent: pricing.discountPercent,
+      discount: pricing.isDiscounted ? `${pricing.discountPercent}% OFF` : undefined,
+      link: `/product/${p._id}`,
+    };
+  };
 
   const getProductsForKeywords = (keywords: string[], count = 4) => {
-    const matched = dbProducts.filter((p) => {
+    const matched = inStockProducts.filter((p) => {
       const pCat = (typeof p.category === "object" ? p.category?.name : p.category) || "";
       const pSub = p.subcategory || "";
       const pName = p.name || "";
@@ -189,7 +206,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     return matched.slice(0, count).map(toCardProduct);
   };
 
-  // Build Real Banner Cards exclusively from Database Products
+  // Build Real Banner Cards exclusively from in-stock Database Products
   const rawCricketProds = getProductsForKeywords(["cricket", "bat", "wicket", "leather ball", "pad", "willow"], 4);
   const rawGymProds = getProductsForKeywords(["gym", "fitness", "dumbbell", "bench", "band", "yoga", "workout"], 4);
   const rawFootballProds = getProductsForKeywords(["football", "stud", "cleat", "soccer", "glove", "jersey", "shin"], 4);
@@ -201,11 +218,11 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
   ]);
 
   const fillFromCatalog = (preferred: typeof rawCricketProds, excludeIds: Set<string>, count = 4) => {
-    if (preferred.length > 0 || dbProducts.length === 0) {
+    if (preferred.length > 0 || inStockProducts.length === 0) {
       return { items: preferred, isFallback: false };
     }
-    const unused = dbProducts.filter((p) => !excludeIds.has(p._id));
-    const pool = unused.length >= count ? unused : [...unused, ...dbProducts.filter((p) => excludeIds.has(p._id))];
+    const unused = inStockProducts.filter((p) => !excludeIds.has(p._id));
+    const pool = unused.length >= count ? unused : [...unused, ...inStockProducts.filter((p) => excludeIds.has(p._id))];
     const picked = pool.slice(0, count).map(toCardProduct);
     for (const item of picked) {
       excludeIds.add(item.id);
@@ -217,14 +234,14 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
   const gymSlot = fillFromCatalog(rawGymProds, primaryUsedIds, 4);
   const footballSlot = fillFromCatalog(rawFootballProds, primaryUsedIds, 4);
 
-  const remainingProds = dbProducts
+  const remainingProds = inStockProducts
     .filter((p) => !primaryUsedIds.has(p._id))
     .slice(0, 4)
     .map(toCardProduct);
   const trendingProds =
     remainingProds.length > 0
       ? remainingProds
-      : [...dbProducts]
+      : [...inStockProducts]
         .sort((a, b) => (b.discount || 0) - (a.discount || 0))
         .slice(0, 4)
         .map(toCardProduct);
@@ -268,14 +285,14 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
     },
     {
       id: "prime-deals",
-      categoryName: "Prime Deals",
-      badge: "Kashmir VIP Perks",
-      title: "Sportify Prime & Trending Gear",
-      subtitle: "Free 24-Hour Valley Express",
-      brands: "Yonex | Nike | Adidas",
+      categoryName: "Value Deals",
+      badge: "Kashmir Store Picks",
+      title: "Sportify Plus & Value Deals",
+      subtitle: STORE_CONFIG.shippingPromiseShort,
+      brands: "Kashmir Willow | Team Gear",
       bgGradient: "from-[#065F46] via-[#047857] to-[#022C22]",
       link: "/sale",
-      linkText: "Explore Prime perks & deals",
+      linkText: "Explore Sportify Plus & deals",
       products: trendingProds,
     },
   ];
@@ -493,11 +510,16 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                         <span className="text-[10px] font-bold text-gray-800 dark:text-gray-200 line-clamp-1 block">
                           {prod.name}
                         </span>
-                        {prod.price && (
-                          <span className="text-[11px] font-black text-gray-900 dark:text-white block mt-0.5">
-                            ₹{prod.price.toLocaleString()}
+                        <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
+                          <span className="text-[11px] font-black text-gray-900 dark:text-white">
+                            {formatInr(prod.price)}
                           </span>
-                        )}
+                          {prod.discountPercent > 0 && (
+                            <span className="text-[9px] text-gray-500 line-through">
+                              {formatInr(prod.originalPrice)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </Link>
                   ))}
@@ -512,7 +534,7 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
 
               {/* Bottom Explore Link */}
               <div className="mt-2.5 pt-1.5 border-t border-white/10 flex items-center justify-between text-[11px]">
-                <span className="text-white/80 font-medium">Kashmir Express Delivery</span>
+                <span className="text-white/80 font-medium">{STORE_CONFIG.shippingPromiseShort}</span>
                 <Link
                   href={card.link}
                   className="font-bold text-amber-300 hover:text-white flex items-center gap-1"
@@ -574,9 +596,16 @@ export default function AmazonHeroCarousel({ initialProducts }: AmazonHeroCarous
                             <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 line-clamp-1 group-hover/item:text-orange-600 transition-colors">
                               {prod.name}
                             </span>
-                            <span className="text-xs font-black text-gray-900 dark:text-white block mt-0.5">
-                              ₹{prod.price.toLocaleString()}
-                            </span>
+                            <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {formatInr(prod.price)}
+                              </span>
+                              {prod.discountPercent > 0 && (
+                                <span className="text-[10px] text-gray-500 line-through">
+                                  {formatInr(prod.originalPrice)}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </Link>
                       ))}

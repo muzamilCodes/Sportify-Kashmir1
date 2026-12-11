@@ -58,6 +58,13 @@ import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
 import { useLanguage, LANGUAGES, LanguageCode } from "@/context/LanguageContext";
+import {
+  STORE_CONFIG,
+  getSavedLocation,
+  resolvePincodeInstant,
+  saveLocationSelection,
+  type SavedDeliveryLocation,
+} from "@/lib/storeConfig";
 import AmazonQuickCategories from "@/components/shared/AmazonQuickCategories";
 
 const VoiceSearchModal = dynamic(
@@ -292,6 +299,12 @@ export default function Header() {
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isPrimeModalOpen, setIsPrimeModalOpen] = useState(false);
   const [isRufusOpen, setIsRufusOpen] = useState(false);
+  const [deliveryLocation, setDeliveryLocation] = useState<SavedDeliveryLocation | null>(null);
+  const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
+  const [pincodeInput, setPincodeInput] = useState("");
+  const [pincodeError, setPincodeError] = useState("");
+  const [pincodeResult, setPincodeResult] = useState<ReturnType<typeof resolvePincodeInstant> | null>(null);
+  const [checkingPin, setCheckingPin] = useState(false);
   const [storeSettings, setStoreSettings] = useState<{
     logoUrl?: string;
     announcementText?: string;
@@ -324,6 +337,62 @@ export default function Header() {
   useEffect(() => {
     setImageError(false);
   }, [user?.profilePic, user?._id]);
+
+  // Load saved delivery location & listen for updates from Product/Cart pages
+  useEffect(() => {
+    const syncLoc = () => {
+      const saved = getSavedLocation();
+      setDeliveryLocation(saved);
+      if (saved?.pincode) setPincodeInput(saved.pincode);
+    };
+    syncLoc();
+    window.addEventListener("pincodeUpdated", syncLoc);
+    return () => window.removeEventListener("pincodeUpdated", syncLoc);
+  }, []);
+
+  const handleCheckHeaderPincode = async (pinArg?: string) => {
+    const raw = (pinArg ?? pincodeInput).replace(/\D/g, "").slice(0, 6);
+    setPincodeInput(raw);
+    if (!/^\d{6}$/.test(raw)) {
+      setPincodeError("Enter a valid 6-digit Indian PIN code (e.g. 193221, 190001)");
+      setPincodeResult(null);
+      return;
+    }
+    setPincodeError("");
+    setCheckingPin(true);
+    let instant = resolvePincodeInstant(raw);
+    try {
+      const res = await fetch(`${API_URL}/shipping/check-pincode`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pincode: raw, orderAmount: 0 }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success && json.data) {
+          instant = {
+            ...instant,
+            speed: json.data.estimatedDelivery || instant.speed,
+            shippingFee: Number(json.data.shippingCharge ?? instant.shippingFee),
+            isFreeShipping: Boolean(json.data.isFreeShipping),
+          };
+        }
+      }
+    } catch {
+      // Fallback to instant local lookup
+    } finally {
+      setCheckingPin(false);
+    }
+    setPincodeResult(instant);
+    const shortArea = (instant.areas[0] || instant.district || instant.location).split("/")[0].trim();
+    saveLocationSelection({
+      pincode: raw,
+      area: shortArea,
+      label: `${shortArea} ${raw}`,
+      speed: instant.speed,
+      express: instant.express,
+    });
+  };
 
   // Listen for custom toggleAmazonSideDrawer event from bottom nav
   useEffect(() => {
@@ -576,21 +645,23 @@ export default function Header() {
             </Link>
           </div>
 
-          {/* ── Desktop Deliver To Location Button ── */}
-          <Link
-            href={isLoggedIn ? "/profile?tab=addresses" : "/login"}
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs hover:outline-1 hover:outline-white shrink-0 text-left"
+          {/* ── Desktop Deliver To Location Button (Interactive Pincode Picker) ── */}
+          <button
+            type="button"
+            onClick={() => setIsPincodeModalOpen(true)}
+            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs hover:outline-1 hover:outline-white shrink-0 text-left cursor-pointer"
+            aria-label="Choose delivery pincode"
           >
-            <MapPin size={16} className="text-white shrink-0 mt-2" />
+            <MapPin size={16} className="text-orange-400 shrink-0 mt-1" />
             <div className="flex flex-col leading-tight">
-              <span className="text-[11px] text-gray-300 font-normal truncate max-w-[120px]">
-                {t("nav.deliverTo", "Deliver to")} {isLoggedIn && user ? (user.username || "User") : "Kashmir"}
+              <span className="text-[11px] text-gray-300 font-normal truncate max-w-[130px]">
+                {t("nav.deliverTo", "Deliver to")} {isLoggedIn && user ? (user.username || "You") : STORE_CONFIG.dispatchOrigin.split(",")[0]}
               </span>
               <span className="text-xs font-bold text-white whitespace-nowrap">
-                Srinagar 190009
+                {deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}
               </span>
             </div>
-          </Link>
+          </button>
 
           {/* ── Desktop Search Bar (Hidden on mobile, displayed in dedicated row 2 below) ── */}
           <div className="hidden lg:block flex-1 max-w-3xl relative mx-2" ref={searchContainerRef}>
@@ -1104,16 +1175,19 @@ export default function Header() {
           ROW 2: Mobile Delivery Location & Prime Strip
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="lg:hidden bg-[var(--color-nav-secondary)] text-white px-3 py-1.5 text-[11px] flex items-center justify-between border-t border-zinc-700/80">
-        <Link
-          href={isLoggedIn ? "/profile?tab=addresses" : "/login"}
-          className="flex items-center gap-1.5 text-gray-200 hover:text-white truncate flex-1"
+        <button
+          type="button"
+          onClick={() => setIsPincodeModalOpen(true)}
+          className="flex items-center gap-1.5 text-gray-200 hover:text-white truncate flex-1 text-left cursor-pointer"
+          aria-label="Set delivery pincode"
         >
           <MapPin size={13} className="text-amber-400 shrink-0" />
           <span className="truncate">
-            {t("nav.deliverTo", "Deliver to")} <strong>190009</strong>
+            {t("nav.deliverTo", "Deliver to")}{" "}
+            <strong>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</strong>
           </span>
           <ChevronDown size={11} className="text-gray-400 shrink-0" />
-        </Link>
+        </button>
 
         {/* Admin Dashboard button on mobile if logged in as Admin */}
         {isLoggedIn && user?.isAdmin && (
@@ -1480,6 +1554,102 @@ export default function Header() {
           isOpen={isRufusOpen}
           onClose={() => setIsRufusOpen(false)}
         />
+      )}
+      {isPincodeModalOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setIsPincodeModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#0F172A] text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <MapPin size={16} className="text-orange-400" />
+                <h3 className="font-bold text-sm">Check Delivery Availability</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPincodeModalOpen(false)}
+                aria-label="Close pincode modal"
+                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-[#64748B] dark:text-slate-400">
+                Dispatched from {STORE_CONFIG.dispatchOrigin}. {STORE_CONFIG.shippingPromiseShort}.
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleCheckHeaderPincode();
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pincodeInput}
+                  onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="Enter 6-digit PIN (e.g. 193221)"
+                  aria-label="Delivery PIN code"
+                  className="flex-1 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] dark:text-white outline-none focus:border-orange-500"
+                />
+                <button
+                  type="submit"
+                  disabled={checkingPin}
+                  className="px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-sm font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {checkingPin ? "Checking..." : "Check"}
+                </button>
+              </form>
+              {pincodeError && (
+                <p className="text-xs font-semibold text-[#DC2626]">{pincodeError}</p>
+              )}
+              {pincodeResult && pincodeResult.valid && (
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 text-xs space-y-1">
+                  <p className="font-bold text-[#16A34A] dark:text-emerald-400">
+                    Delivery available to {pincodeResult.location}
+                  </p>
+                  <p className="text-[#0F172A] dark:text-slate-200 font-medium">
+                    Estimated: {pincodeResult.speed}
+                  </p>
+                  <p className="text-[#64748B] dark:text-slate-400">
+                    COD Available • {STORE_CONFIG.shippingPromiseShort}
+                  </p>
+                </div>
+              )}
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
+                  Quick Kashmir Hubs
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { pin: "193221", label: "Handwara (193221)" },
+                    { pin: "190001", label: "Srinagar (190001)" },
+                    { pin: "192121", label: "Sangam (192121)" },
+                    { pin: "192101", label: "Anantnag (192101)" },
+                    { pin: "193201", label: "Sopore (193201)" },
+                    { pin: "180001", label: "Jammu (180001)" },
+                  ].map((hub) => (
+                    <button
+                      key={hub.pin}
+                      type="button"
+                      onClick={() => void handleCheckHeaderPincode(hub.pin)}
+                      className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-orange-500/15 hover:text-orange-600 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer"
+                    >
+                      {hub.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </header>
   );

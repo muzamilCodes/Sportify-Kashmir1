@@ -38,6 +38,18 @@ import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson, getCachedJson } from "@/lib/clientCache";
 import { ProductDetailSkeleton } from "@/components/shared/SkeletonLoaders";
+import PriceDisplay from "@/components/shared/PriceDisplay";
+import {
+  STORE_CONFIG,
+  KASHMIR_PINCODES,
+  JK_POSTAL_REGIONS,
+  calculateProductPricing,
+  formatInr,
+  isProductInStock,
+  buildWhatsAppUrl,
+  getSavedLocation,
+  saveLocationSelection,
+} from "@/lib/storeConfig";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -85,155 +97,7 @@ interface RelatedProduct {
   isAvailable: boolean;
 }
 
-interface Review { _id: string; rating: number; title?: string; comment: string; createdAt: string; user?: { username?: string } }
-
-/* ─── Kashmir & J&K Instant Pincode Knowledge Map ─── */
-interface PincodeData {
-  location: string;
-  areas?: string[];
-  district?: string;
-  speed: string;
-  express: boolean;
-}
-
-const KASHMIR_PINCODES: Record<string, PincodeData> = {
-  // ─── 1. SRINAGAR & CENTRAL VALLEY ───
-  "190001": { location: "Lal Chowk / Residency Road / GPO, Srinagar", district: "Srinagar", areas: ["Lal Chowk", "Residency Road", "GPO Srinagar", "Badami Bagh", "Munshi Bagh", "Maisuma", "Polo View", "Amira Kadal"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190002": { location: "SR Gunj / Zaina Kadal / Maharaj Gunj / Downtown, Srinagar", district: "Srinagar", areas: ["SR Gunj", "Zaina Kadal", "Maharaj Gunj", "Downtown Srinagar", "Bohri Kadal", "Fateh Kadal", "Nowhatta"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190003": { location: "Batamaloo / Dalgate / Sonwar / Civil Lines, Srinagar", district: "Srinagar", areas: ["Batamaloo", "Dalgate", "Sonwar Bagh", "Civil Lines", "Boulevard Road", "TRC", "Nehru Park"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190004": { location: "Soura / SKIMS Medical Institute / Buchpora, Srinagar", district: "Srinagar", areas: ["Soura", "SKIMS Institute", "Buchpora", "Illahi Bagh", "Umerhair", "Anchar"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190005": { location: "Hazratbal Shrine / Kashmir University / Naseem Bagh, Srinagar", district: "Srinagar", areas: ["Hazratbal", "Kashmir University Campus", "Naseem Bagh", "Habak", "Saderbal", "Nigeen Lake"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190006": { location: "Nowshera / Hawal / Alamgari Bazar / Zadibal, Srinagar", district: "Srinagar", areas: ["Nowshera", "Hawal", "Alamgari Bazar", "Zadibal", "Gojwara", "Khanyar Road"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190007": { location: "Jawahar Nagar / Rajbagh / Mehjoor Nagar / Kursu, Srinagar", district: "Srinagar", areas: ["Jawahar Nagar", "Rajbagh", "Mehjoor Nagar", "Kursu Rajbagh", "Zero Bridge", "Padshahi Bagh"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190008": { location: "Natipora / Chanapora / Rambagh / Sanat Nagar, Srinagar", district: "Srinagar", areas: ["Natipora", "Chanapora", "Rambagh", "Sanat Nagar", "Methan", "Azad Bast"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190009": { location: "Hyderpora / Rawalpora / Peerbagh / Baghi Mehtab, Srinagar", district: "Srinagar", areas: ["Hyderpora Chowk", "Peerbagh", "Rawalpora", "Baghi Mehtab", "Gulberg Colony", "Airport Road"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190010": { location: "Bemina / Qamarwari / Jhelum Valley Medical College, Srinagar", district: "Srinagar", areas: ["Bemina Main", "Qamarwari Chowk", "JVC Medical College", "Firdousabad", "Hamdania Colony", "Parimpora Crossing"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190011": { location: "Chanapora Main / Housing Colony, Srinagar", district: "Srinagar", areas: ["Chanapora Main Town", "Housing Colony", "Lal Nagar", "Tengpora", "Budshah Nagar"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190012": { location: "Baghat / Barzulla / Bone & Joint Hospital, Srinagar", district: "Srinagar", areas: ["Baghat Kanipora", "Barzulla", "Bone & Joint Hospital", "Parraypora", "Sanat Nagar Byepass"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190013": { location: "Eidgah / Safa Kadal / Ali Jan Road, Srinagar", district: "Srinagar", areas: ["Eidgah", "Safa Kadal", "Ali Jan Road", "Sekidafar", "Wanganpora", "Noorbagh"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190014": { location: "Rawalpora / Rangreth Industrial & IT Park, Srinagar", district: "Srinagar", areas: ["Rawalpora", "Rangreth IT Park", "Wanbal", "Gogoo Land", "Old Airfield Road"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190015": { location: "Rangreth SIDCO Industrial Estate / Airforce Station, Srinagar", district: "Srinagar", areas: ["Rangreth SIDCO", "Airforce Station Area", "Industrial Complex", "Kralpora Crossing"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190017": { location: "Karan Nagar / SMHS Hospital / GMC, Srinagar", district: "Srinagar", areas: ["Karan Nagar", "SMHS Hospital Area", "GMC Srinagar", "Kak Saraf", "Balgarden", "Chotta Bazar"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190018": { location: "Rainawari / JLNM Hospital / Saida Kadal, Srinagar", district: "Srinagar", areas: ["Rainawari", "JLNM Hospital Area", "Saida Kadal", "Naidyar", "Miskeen Bagh", "Kathi Darwaza"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190019": { location: "Shalteng / Parimpora Fruit Mandi / Maloora, Srinagar", district: "Srinagar", areas: ["Shalteng", "Parimpora Fruit Mandi", "Maloora", "HMT Crossing", "Zainkote Industrial Area"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190020": { location: "Humhama / Srinagar International Airport / Old Airfield, Srinagar", district: "Srinagar", areas: ["Humhama", "Srinagar International Airport", "Old Airfield", "Gogoland", "Friends Colony"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190021": { location: "Nishat / Harwan / Shalimar Gardens / Brein / Dal Lake East, Srinagar", district: "Srinagar", areas: ["Nishat", "Harwan", "Shalimar Gardens", "Brein", "Dal Lake East", "Foreshore Road", "Dara"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190022": { location: "Zakura / Tailbal / Gulab Bagh / Alasteng, Srinagar", district: "Srinagar", areas: ["Zakura", "Tailbal", "Gulab Bagh", "Alasteng", "Batamaloo Crossing Zakura", "Wussan Route"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190023": { location: "Pantha Chowk / Lasjan / Nowgam Railway Station Hub, Srinagar", district: "Srinagar", areas: ["Pantha Chowk", "Lasjan", "Nowgam Railway Station", "Zewan Crossing", "Soiteng", "Padshahi Bagh Byepass"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190024": { location: "Lawaypora / Mujgund / Shalteng West, Srinagar", district: "Srinagar", areas: ["Lawaypora", "Mujgund", "Shalteng West", "Gund Hassi Bhat", "Narbal Border"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "190025": { location: "Zewan / Khanmoh Industrial Estate / Balhama, Srinagar", district: "Srinagar", areas: ["Zewan", "Khanmoh Industrial Estate", "Balhama", "Wuyan Crossing", "Sampora"], speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "191104": { location: "Pampore Post Office / Saffron Belt (Srinagar-Pulwama Corridor)", district: "Pulwama / Srinagar", areas: ["Pampore Post Office", "Kadlabal", "Frestabal", "Saffron Colony", "Drangbal"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191105": { location: "Pampore / Khrew Industrial & Cement Belt, Srinagar/Pulwama", district: "Pulwama / Srinagar", areas: ["Pampore East", "Khrew Industrial Area", "Wuyan", "Shar Shali", "Nagander"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191106": { location: "Tral Road Junction / Awantipora Sector, Srinagar/Pulwama", district: "Pulwama / Srinagar", areas: ["Tral Road Junction", "Dadsara Route", "Awantipora North", "Padgampora Crossing"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191107": { location: "Awantipora Road Area / AIIMS & IUST Corridor, Srinagar/Pulwama", district: "Pulwama / Srinagar", areas: ["Awantipora Road", "AIIMS Kashmir Corridor", "IUST Campus Area", "Jawbrara"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 2. GANDERBAL DISTRICT ───
-  "191201": { location: "Ganderbal Main Town / Beehama / Duderhama / Qamaria Stadium, Ganderbal", district: "Ganderbal", areas: ["Ganderbal Main Town", "Beehama Chowk", "Duderhama", "Qamaria Stadium Ground", "Tawheed Chowk", "Salora", "Wussan"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191202": { location: "Kangan Town / Sindh Valley / Sonamarg Route, Ganderbal", district: "Ganderbal", areas: ["Kangan Main Market", "Sindh Valley", "Sonamarg Route", "Wangath", "Preng", "Gund Kangan"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191203": { location: "Lar / Manasbal Lake / Repora Apple Belt, Ganderbal", district: "Ganderbal", areas: ["Lar Main Town", "Manasbal Lake Belt", "Repora Apple & Grapes Belt", "Watlar", "Benhama"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191204": { location: "Wakura / Dab / Batwina, Ganderbal", district: "Ganderbal", areas: ["Wakura Town", "Dab", "Batwina", "Chundina", "Kurhama"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191205": { location: "Tullamulla / Mata Kheer Bhawani Shrine / Central Ganderbal", district: "Ganderbal", areas: ["Tullamulla Town", "Mata Kheer Bhawani Shrine Area", "Central Ganderbal", "Dangerpora Ganderbal"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 3. BUDGAM DISTRICT ───
-  "191111": { location: "Budgam Main Town / Ompora Housing Colony / Railway Station / Beerwah Road, Budgam", district: "Budgam", areas: ["Budgam Main Town", "Ompora Housing Colony", "Railway Station Budgam", "Beerwah Road", "Humhama Road", "Narkara"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191112": { location: "Chadoora Main Town / Nagam / Wathora / Budgam Road Area, Budgam", district: "Budgam", areas: ["Chadoora Main Town", "Nagam", "Wathora", "Budgam Road", "Kralpora Budgam", "Zoolwah"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191113": { location: "Charar-i-Sharief Sufi Shrine / Yousmarg Sports Meadow / Chadoora Road, Budgam", district: "Budgam", areas: ["Charar-i-Sharief Town", "Sufi Shrine Complex", "Yousmarg Sports Meadow Route", "Chadoora Road", "Pakherpora Crossing"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "191121": { location: "Khansahib Town / Doodhpathri Tourism Valley, Budgam", district: "Budgam", areas: ["Khansahib Town", "Doodhpathri Tourism Valley", "Raithan", "Kremshore", "Yarikha"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193401": { location: "Magam Main Town / Kanihama (Kani Shawl Hub) / Kunzer / Tangmarg Gateway, Budgam/Baramulla", district: "Budgam / Baramulla", areas: ["Magam Main Town", "Kanihama (Kani Shawl Hub)", "Kunzer", "Tangmarg Gateway", "Aripanthan", "Mazhama Railway Station"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193411": { location: "Beerwah Main Town / Chewdara / Chandanwari Rural Belt, Budgam/Baramulla", district: "Budgam / Baramulla", areas: ["Beerwah Main Town", "Chewdara", "Chandanwari Rural Belt", "Gondipora", "Utligam"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 4. PULWAMA & SHOPIAN DISTRICTS (SOUTH BAT & APPLE BELT) ───
-  "192121": { location: "Sangam (Cricket Bat Hub) / Pampore (Saffron Capital) / Kadlabal, Pulwama/Anantnag", district: "Pulwama / Anantnag", areas: ["Sangam Bat Market", "Pampore Saffron Town", "Kadlabal", "Frestabal", "Namlabal", "Halmulla Sangam"], speed: "24–48 Hours Valley Express Delivery (Direct Factory Hub & Free COD)", express: true },
-  "192122": { location: "Awantipora / Islamic University (IUST) / AIIMS Kashmir / Bijbehara, Pulwama/Anantnag", district: "Pulwama / Anantnag", areas: ["Awantipora Main Town", "Islamic University (IUST) Campus", "AIIMS Kashmir", "Bijbehara Town", "Padgampora Industrial Area"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192123": { location: "Tral Main Town / Bus Stand / Dadsara / Lurgam, Pulwama", district: "Pulwama", areas: ["Tral Main Town", "General Bus Stand Tral", "Dadsara", "Lurgam", "Pinglish", "Aripal Tral"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192128": { location: "Sambora / Khrew Cement & Industrial Town, Pulwama", district: "Pulwama", areas: ["Sambora", "Khrew Cement Town", "Wuyan", "Shar Shali", "Ladhoo Industrial Complex"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192301": { location: "Pulwama Town / Murran Chowk / Washbugh / Tahab, Pulwama", district: "Pulwama", areas: ["Pulwama Main Town", "Murran Chowk", "Washbugh", "Tahab Road", "Chatapora", "Prichoo", "Pinglena"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192302": { location: "Hawal / Tral Sub-division / Pulwama West", district: "Pulwama", areas: ["Hawal Pulwama", "Tral Sub-division", "Rajpora Crossing", "Dadsara Route"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192303": { location: "Kakapora / Ratnipora / Railway Station & Shopian Border, Pulwama/Shopian", district: "Pulwama / Shopian", areas: ["Kakapora Town", "Kakapora Railway Station", "Ratnipora", "Marval", "Shopian Border Area"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192304": { location: "Rajpora Town / Lassipora SIDCO Industrial Complex & Shopian Rural, Pulwama/Shopian", district: "Pulwama / Shopian", areas: ["Rajpora Town", "Lassipora SIDCO Complex", "Hawal Pulwama", "Shopian Rural Belt", "Tujan", "Qasbayar"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192305": { location: "Achan / Litter / Hawal & Shopian Apple Belt, Pulwama/Shopian", district: "Pulwama / Shopian", areas: ["Achan", "Litter Belt", "Shopian Apple Belt", "Heff Shirmal", "Zainapora Route"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192306": { location: "Litter / Shadimarg & Shopian District Area, Pulwama/Shopian", district: "Pulwama / Shopian", areas: ["Litter Main Chowk", "Shadimarg", "Shopian District Area", "Aglar", "Naina"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192307": { location: "Shopian Main Town / Golu / Batapora / Hirpora Wildlife Sanctuary, Shopian", district: "Shopian", areas: ["Shopian Main Town", "Golu Chowk", "Batapora", "Hirpora Wildlife Sanctuary", "Bongam", "Memander"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192308": { location: "Shopian Rural Belt / Keller / Sedow / Peer Ki Gali Route, Shopian", district: "Shopian", areas: ["Shopian Rural Belt", "Keller", "Sedow", "Peer Ki Gali Route", "Zawoora Apple Belt", "Dobispora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192309": { location: "Arihal / Tahab Road, Pulwama", district: "Pulwama", areas: ["Arihal", "Tahab Road", "Wasura", "Gudoora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 5. KULGAM DISTRICT ───
-  "192231": { location: "Kulgam Main Town / Ashmuji / Chawalgam / Ahrabal Falls Route, Kulgam", district: "Kulgam", areas: ["Kulgam Main Town", "Ashmuji", "Chawalgam", "Ahrabal Falls Route", "Brazloo", "Bugam", "Lirrow"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192232": { location: "Qaimoh / Khudwani / Mirbazar Junction, Kulgam", district: "Kulgam", areas: ["Qaimoh Town", "Khudwani", "Mirbazar Junction", "Wanpoh Route", "Redwani"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192233": { location: "Devsar / Kund Valley / Razloo, Kulgam", district: "Kulgam", areas: ["Devsar Town", "Kund Valley", "Razloo", "Hablish", "Kilam", "Manzgam"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192234": { location: "Yaripora Town / Frisal / Kulgam Apple Belt, Kulgam", district: "Kulgam", areas: ["Yaripora Town", "Frisal", "Kulgam Apple Belt", "Munand", "Matibugh", "Kanjikulla"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 6. ANANTNAG (ISLAMABAD) DISTRICT ───
-  "192101": { location: "Anantnag Head Post Office / KP Road / Lal Chowk Islamabad, Anantnag", district: "Anantnag", areas: ["Anantnag Head Post Office", "KP Road", "Lal Chowk Islamabad", "Reshi Bazar", "Court Road", "Mattan Adda"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192102": { location: "Janglat Mandi / District Hospital / Nai Basti, Anantnag", district: "Anantnag", areas: ["Janglat Mandi", "District Hospital Area", "Nai Basti", "Ashajipora", "Donipawa", "Brakpora Road"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192124": { location: "Sethar / Halmulla (Cricket Bat Manufacturing Cluster) / Bijbehara, Anantnag", district: "Anantnag", areas: ["Sethar Cricket Bat Cluster", "Halmulla Bat Industry", "Bijbehara Town", "Padgampora", "Pujteng", "Charsoo Bat Belt"], speed: "24–48 Hours Valley Express Delivery (Direct Factory Hub & Free COD)", express: true },
-  "192125": { location: "Martand / Mattan Sun Temple / Akura / Bumzoo, Anantnag", district: "Anantnag", areas: ["Martand / Mattan Town", "Sun Temple Belt", "Akura", "Bumzoo", "Ranipora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192126": { location: "Pahalgam Tourist & Sports Valley / Lidder, Anantnag", district: "Anantnag", areas: ["Pahalgam Main Market", "Lidder River Valley", "Betaab Valley Route", "Aru Valley Road", "Laripora", "Bhavani Nagar"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192129": { location: "S.K. Gund / Sallar / Lidder Valley, Anantnag", district: "Anantnag", areas: ["S.K. Gund", "Sallar", "Lidder Valley Route", "Overa Wildlife Belt"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192201": { location: "Achabal Mughal Gardens / Dialgam / Ashajipora / Muniwar, Anantnag", district: "Anantnag", areas: ["Achabal Mughal Gardens", "Dialgam", "Ashajipora", "Muniwar", "Shangus Route"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192202": { location: "Kokernag Botanical Valley / Sarnal / Khanabal Junction / NH-44, Anantnag", district: "Anantnag", areas: ["Kokernag Botanical Garden", "Sarnal", "Khanabal Junction", "NH-44 Highway", "Batengoo"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192210": { location: "Dialgam / Shangus Tehsil / Muniwar, Anantnag", district: "Anantnag", areas: ["Dialgam", "Shangus Tehsil", "Muniwar", "Nowgam Shangus", "Chattergul"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192211": { location: "Dooru Shahabad / Brakpora / Chee / Anantnag South", district: "Anantnag", areas: ["Dooru Shahabad", "Brakpora", "Chee", "Anantnag South", "Larkipora Route"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192212": { location: "Verinag Spring Origin Hub / Vailoo / Bringi, Anantnag", district: "Anantnag", areas: ["Verinag Spring Origin", "Vailoo", "Bringi Valley", "Omoh", "Zadoora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192215": { location: "Larkipora / Dooru Road Junction, Anantnag", district: "Anantnag", areas: ["Larkipora Town", "Dooru Road Junction", "Fatehpora", "Kamad"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192221": { location: "Qazigund (Gateway of Kashmir) / Lower Munda / Tunnel Road, Anantnag", district: "Anantnag", areas: ["Qazigund Town", "Lower Munda", "Tunnel Road", "Nawa", "Chursoo"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192241": { location: "Dooru Shahabad / Verinag Spring Origin Hub, Anantnag", district: "Anantnag", areas: ["Dooru Town", "Verinag Hub", "Hiller", "Batamaloo Dooru"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192244": { location: "Qazigund Lower Munda / NH-44 Hub, Anantnag", district: "Anantnag", areas: ["Lower Munda", "NH-44 Corridor", "Zig Post", "Malpora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192245": { location: "Aishmuqam Sufi Shrine / Lidder Valley, Anantnag", district: "Anantnag", areas: ["Aishmuqam Sufi Shrine", "Lidder Valley Route", "Hapatnar", "Khelan"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192246": { location: "Seer Hamdan / Mattan Belt, Anantnag", district: "Anantnag", areas: ["Seer Hamdan", "Mattan Belt", "Hutmarah", "Kanganhall"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192401": { location: "Srigufwara / Dachnipora / Apple Valley, Anantnag", district: "Anantnag", areas: ["Srigufwara", "Dachnipora", "Apple Valley", "Khiram", "Sirhama"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 7. BANDIPORA DISTRICT ───
-  "193501": { location: "Sonawari / Safapora / Sumbal / Wular Lake Belt, Bandipora/Ganderbal/Baramulla", district: "Bandipora / Ganderbal / Baramulla", areas: ["Sonawari", "Safapora", "Sumbal", "Shadipora", "Manasbal Lake Belt", "Ajas"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193502": { location: "Bandipora Main Town / Gulshan Chowk / Kaloosa / Nishat Park, Bandipora", district: "Bandipora", areas: ["Bandipora Main Town", "Gulshan Chowk", "Kaloosa", "Nishat Park", "Plan Bandipora", "Gamroo", "Nadihal"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193503": { location: "Sumbal Town / Shadipora / Wular Delta, Bandipora", district: "Bandipora", areas: ["Sumbal Town", "Shadipora", "Wular Delta", "Nesbal", "Nowgam Sumbal"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193504": { location: "Safapora / Manasbal North / Bandipora", district: "Bandipora", areas: ["Safapora Town", "Manasbal North", "Kondabal", "Chewa"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193505": { location: "Hajin Town / Naidkhai / Vijpara, Bandipora", district: "Bandipora", areas: ["Hajin Town", "Naidkhai", "Vijpara", "Shahgund", "Banyari"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 8. KUPWARA DISTRICT ───
-  "193221": { location: "Handwara Main Town / Chogal / Main Market, Kupwara", district: "Kupwara", areas: ["Handwara Main Town", "Chogal", "Main Market Handwara", "Kulangam", "Wadipora Handwara", "Magam Handwara", "Braripora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193222": { location: "Kupwara Main Town / Rigipora / Bus Stand / Zangli, Kupwara", district: "Kupwara", areas: ["Kupwara Main Town", "Rigipora", "General Bus Stand Kupwara", "Zangli Army Garrison", "Batergam", "Galgossa", "Bumhama"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193223": { location: "Sogam / Lolab Valley / Chandigam / Kalaroos, Kupwara", district: "Kupwara", areas: ["Sogam Lolab", "Lolab Valley", "Chandigam", "Kalaroos Caves Belt", "Khurhama", "Warnow", "Dever"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193224": { location: "Trehgam Town / Meelyal / Kupwara North, Kupwara", district: "Kupwara", areas: ["Trehgam Town", "Meelyal", "Guzriyal", "Kupwara North Belt", "Gulgam", "Hiri"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193225": { location: "Kralpora Town / Chowkibal / Keran Route, Kupwara", district: "Kupwara", areas: ["Kralpora Town", "Chowkibal", "Keran Border Route", "Pheelpora", "Guzrial"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193226": { location: "Lolab Valley / Lalpora / Khurhama, Kupwara", district: "Kupwara", areas: ["Lalpora Lolab", "Lolab Valley Central", "Khurhama", "Kanthpora", "Kalaroos"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193227": { location: "Tangdhar / Karnah Valley / Teetwal Border, Kupwara", district: "Kupwara", areas: ["Tangdhar Town", "Karnah Valley", "Teetwal Border", "Chamkot", "Kandi Karnah"], speed: "2–3 Days Priority Express Delivery", express: true },
-  "193228": { location: "Vilgam / Ramhal / Tarathpora, Kupwara", district: "Kupwara", areas: ["Vilgam Town", "Ramhal", "Tarathpora", "Champora", "Dolipora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193302": { location: "Langate / Rohama Border Belt, Kupwara/Baramulla", district: "Kupwara / Baramulla", areas: ["Langate Main Town", "Rohama", "Ladoora", "Wadipora", "Hadipora", "Kalamabad Route", "Upper Rafiabad", "Chakla"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193305": { location: "Langate / Qalamabad / Mawar Valley, Handwara, Kupwara", district: "Kupwara", areas: ["Langate", "Qalamabad", "Mawar Valley", "Sanzippora", "Nowgam Handwara"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193306": { location: "Chogal / Drugmulla / Nutnussa, Kupwara", district: "Kupwara", areas: ["Chogal", "Drugmulla", "Nutnussa", "Kandi Kupwara", "Waterkhani"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-
-  // ─── 9. BARAMULLA DISTRICT ───
-  "193101": { location: "Baramulla Main Town / Tehsil Road / Cariappa Park, Baramulla", district: "Baramulla", areas: ["Baramulla Main Town", "Tehsil Road", "Cariappa Park", "Old Town Baramulla", "Kanthbagh", "Noorbagh", "Ushkara"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193103": { location: "Khawaja Bagh / Kanispora / Delina, Baramulla", district: "Baramulla", areas: ["Khawaja Bagh", "Kanispora", "Delina", "Singhpora Crossing", "Juhama"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193121": { location: "Pattan Main Town / Hygam Wetland / Palhalan, Baramulla", district: "Baramulla", areas: ["Pattan Main Town", "Hygam Wetland", "Palhalan", "Nihalpora", "Mirgund", "Tapper"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193122": { location: "Seelu / Dangerpora / Sopore North, Baramulla", district: "Baramulla", areas: ["Seelu", "Dangerpora", "Sopore North", "Botingoo", "Watlab Wular"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193123": { location: "Pattan Rural / Nihalpora / Mirgund, Baramulla", district: "Baramulla", areas: ["Pattan Rural", "Nihalpora", "Mirgund", "Wanigam", "Goshbugh"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193201": { location: "Sopore Main Town / Iqbal Market / Fruit Mandi / Degree College, Baramulla", district: "Baramulla", areas: ["Sopore Main Town", "Iqbal Market", "Fruit Mandi Sopore", "Degree College Road", "Main Chowk Sopore", "Arampora", "Bagh-i-Islam"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193202": { location: "Kanispora / Delina / Singhpora, Baramulla", district: "Baramulla", areas: ["Kanispora", "Delina", "Singhpora Pattan", "Sheri", "Gohan"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193301": { location: "Rohama / Watergam / Rafiabad / Hadipora, Baramulla", district: "Baramulla", areas: ["Rohama", "Watergam", "Rafiabad Apple Belt", "Hadipora", "Achabal Rafiabad", "Chatloora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193303": { location: "Dangiwacha / Rafiabad Apple Belt, Baramulla", district: "Baramulla", areas: ["Dangiwacha", "Rafiabad Apple Belt", "Bahrampora", "Zandfaran", "Pajpora"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193402": { location: "Tangmarg / Gulmarg International Winter Sports Hub / Ski Resort, Baramulla", district: "Baramulla", areas: ["Tangmarg Main Chowk", "Gulmarg Resort & Gondola Base", "Kunzer", "Ferozpora", "Drung Waterfall", "Baba Reshi"], speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "193403": { location: "Uri Border Town / Lagama / Trade Center, Baramulla", district: "Baramulla", areas: ["Uri Main Town", "Lagama", "Trade Center", "Salamabad", "Boniyar Route"], speed: "2–3 Days Valley Express Delivery", express: true },
-  "193404": { location: "Boniyar / Limber Wildlife Sanctuary, Baramulla", district: "Baramulla", areas: ["Boniyar", "Limber Wildlife Sanctuary", "Nowshera Uri", "Trikanjan"], speed: "2–3 Days Valley Express Delivery", express: true },
-};
-
-/* ─── Kashmir Postal Circle & J&K District Knowledge Base ─── */
-const JK_POSTAL_REGIONS: Record<string, { district: string; speed: string; express: boolean }> = {
-  // Kashmir Valley (190xxx - 193xxx)
-  "190": { district: "Srinagar & Central Valley", speed: "Delivery Tomorrow by 4 PM • 24h Valley Express (Free Shipping & COD)", express: true },
-  "191": { district: "Ganderbal & Budgam Districts", speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "192": { district: "Anantnag, Pulwama, Kulgam & Shopian (South Kashmir Bat Belt)", speed: "24–48 Hours Valley Express Delivery (Direct Factory Hub & Free COD)", express: true },
-  "193": { district: "Baramulla, Sopore, Kupwara & Bandipora (North Kashmir)", speed: "24–48 Hours Valley Express Delivery (Free Shipping & COD)", express: true },
-  "194": { district: "Leh & Kargil (Ladakh Division)", speed: "3–4 Days Priority Express Delivery", express: true },
-
-  // Jammu Division (180xxx - 185xxx)
-  "180": { district: "Jammu City & Tawi Region", speed: "2–3 Days Priority Express Delivery", express: true },
-  "181": { district: "Samba & Reasi / Katra", speed: "2–3 Days Priority Express Delivery", express: true },
-  "182": { district: "Udhampur, Ramban, Doda & Kishtwar", speed: "2–3 Days Priority Express Delivery", express: true },
-  "184": { district: "Kathua & Outer Jammu Belt", speed: "2–3 Days Priority Express Delivery", express: true },
-  "185": { district: "Rajouri & Poonch Districts", speed: "2–3 Days Priority Express Delivery", express: true },
-};
+interface Review { _id: string; rating: number; title?: string; comment: string; images?: string[]; isVerifiedPurchase?: boolean; createdAt: string; user?: { username?: string } }
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -294,6 +158,7 @@ export default function ProductDetailPage() {
   useEffect(() => {
     if (productId) {
       fetchProduct();
+      fetchReviews();
       const recent = JSON.parse(localStorage.getItem("recentlyViewed") || "[]") as string[];
       localStorage.setItem("recentlyViewed", JSON.stringify([productId, ...recent.filter((id) => id !== productId)].slice(0, 10)));
     }
@@ -301,12 +166,16 @@ export default function ProductDetailPage() {
     if (savedWishlist) {
       setWishlist(JSON.parse(savedWishlist));
     }
-    const savedPin = localStorage.getItem("deliveryPincode");
-    const savedArea = localStorage.getItem("selectedDeliveryArea");
-    if (savedPin) {
-      setPincode(savedPin);
-      if (savedArea) setSelectedArea(savedArea);
-    }
+    const syncSavedPin = () => {
+      const saved = getSavedLocation();
+      if (saved?.pincode) {
+        setPincode(saved.pincode);
+        if (saved.area) setSelectedArea(saved.area);
+      }
+    };
+    syncSavedPin();
+    window.addEventListener("pincodeUpdated", syncSavedPin);
+    return () => window.removeEventListener("pincodeUpdated", syncSavedPin);
   }, [productId]);
 
   useEffect(() => {
@@ -362,8 +231,13 @@ export default function ProductDetailPage() {
 
       const defaultArea = parsedAreas[0] || info.location;
       setSelectedArea(defaultArea);
-      localStorage.setItem("selectedDeliveryArea", defaultArea);
-      localStorage.setItem("deliveryPincode", pin);
+      saveLocationSelection({
+        pincode: pin,
+        area: defaultArea,
+        label: `${defaultArea.split("/")[0].trim()} ${pin}`,
+        speed: info.speed,
+        express: info.express,
+      });
 
       setDeliveryResult({
         pincode: pin,
@@ -698,17 +572,11 @@ export default function ProductDetailPage() {
     }
   };
 
-  const calculateDiscountedPrice = () => {
-    if (!product) return 0;
-    if (product.discount && product.discount > 0) {
-      return product.price - (product.price * product.discount) / 100;
-    }
-    return product.price;
-  };
-
-  const discountPrice = calculateDiscountedPrice();
-  const hasDiscount = product?.discount && product.discount > 0;
-  const saving = product ? product.price - discountPrice : 0;
+  const pricing = calculateProductPricing(product?.price, product?.discount);
+  const discountPrice = pricing.finalPrice;
+  const hasDiscount = pricing.isDiscounted;
+  const saving = pricing.savings;
+  const productInStock = isProductInStock(product);
 
   if (loading && !product) {
     return <ProductDetailSkeleton />;
@@ -888,76 +756,116 @@ export default function ProductDetailPage() {
                 {product.name}
               </h1>
 
-              {/* Rating */}
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex items-center gap-1">
-                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  <Star className="w-5 h-5 text-gray-300" />
-                </div>
-                <span className="text-sm text-gray-500">({reviewSummary.average || "New"} · {reviewSummary.count} reviews)</span>
-                <button onClick={() => setActiveTab("reviews")} className="text-sm text-blue-600 hover:text-blue-700">Write a review</button>
-              </div>
-
-              {/* Price */}
-              <div className="mb-4">
-                <div className="flex items-baseline gap-3">
-                  <span className="text-3xl md:text-4xl font-bold text-orange-600">
-                    ₹{discountPrice.toFixed(2)}
+              {/* Rating (Real DB Reviews Only) */}
+              <div className="flex items-center gap-3 mb-4 flex-wrap">
+                {reviewSummary.count > 0 ? (
+                  <>
+                    <div className="flex items-center gap-1" aria-label={`Rated ${reviewSummary.average} out of 5`}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`w-4 h-4 ${
+                            star <= Math.round(reviewSummary.average)
+                              ? "fill-amber-400 text-amber-400"
+                              : "text-gray-300 dark:text-zinc-600"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-sm font-semibold text-[#0F172A] dark:text-slate-200">
+                      {reviewSummary.average} ({reviewSummary.count} verified {reviewSummary.count === 1 ? "review" : "reviews"})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm font-medium text-[#64748B] dark:text-slate-400">
+                    No reviews yet
                   </span>
-                  {hasDiscount && (
-                    <>
-                      <span className="text-xl text-gray-400 line-through">
-                        ₹{product.price.toFixed(2)}
-                      </span>
-                      <span className="text-sm text-green-600 font-medium">
-                        Save ₹{saving.toFixed(2)}
-                      </span>
-                    </>
-                  )}
-                </div>
-                {hasDiscount && (
-                  <p className="text-sm text-green-600 mt-1">
-                    You save {product.discount}% on this purchase
-                  </p>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("reviews")}
+                  className="text-sm font-semibold text-[#F97316] hover:underline cursor-pointer"
+                >
+                  Write a review
+                </button>
               </div>
 
-              {/* Sportify Prime VIP Benefits Strip */}
-              <div className="mb-6 p-3 rounded-2xl bg-gradient-to-r from-[#002f36]/10 via-[#005f73]/10 to-[#0a9396]/10 dark:from-[#002f36]/40 dark:via-[#005f73]/40 dark:to-[#0a9396]/30 border border-[#00a8e1]/40 flex items-center justify-between gap-3 shadow-xs">
+              {/* Price (Single Shared PriceDisplay Component) */}
+              <div className="mb-4">
+                <PriceDisplay
+                  price={product.price}
+                  discount={product.discount}
+                  size="lg"
+                  showBadge
+                  showSavings
+                />
+              </div>
+
+              {/* Shipping & Sportify Plus Perks Strip */}
+              <div className="mb-6 p-3 rounded-xl bg-[#F5E9D3]/60 dark:bg-slate-800/80 border border-orange-200 dark:border-slate-700 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex items-center bg-[#002f36] text-white px-2 py-0.5 rounded-md text-[11px] font-black tracking-tight shrink-0 shadow-xs">
-                    <span>sportify</span>
-                    <span className="text-[#00a8e1] ml-0.5">prime</span>
+                  <div className="flex items-center bg-[#0F172A] text-white px-2 py-0.5 rounded-md text-[11px] font-black tracking-tight shrink-0">
+                    <span>SPORTIFY</span>
+                    <span className="text-[#F97316] ml-1">PLUS</span>
                   </div>
-                  <div className="text-xs text-gray-800 dark:text-gray-200 min-w-0">
-                    <span className="font-bold text-gray-900 dark:text-white">FREE 24h Valley Delivery</span>
-                    <span className="text-gray-600 dark:text-gray-400"> &amp; earn <strong>₹{Math.round(discountPrice * 0.05)} Wallet Cashback</strong></span>
+                  <div className="text-xs text-[#0F172A] dark:text-slate-200 min-w-0">
+                    <span className="font-bold">{STORE_CONFIG.shippingPromiseShort}</span>
+                    <span className="text-[#64748B] dark:text-slate-400"> • Dispatched from {STORE_CONFIG.dispatchOrigin}</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowPrimeModal(true)}
-                  className="text-xs font-bold text-[#00a8e1] hover:text-[#0081ab] dark:text-cyan-400 whitespace-nowrap underline cursor-pointer shrink-0"
+                  className="text-xs font-bold text-[#F97316] hover:underline whitespace-nowrap cursor-pointer shrink-0"
                 >
-                  Kashmir VIP Perks ›
+                  Plus Benefits ›
                 </button>
               </div>
               {/* Stock Info */}
-              {product.stock < 10 && product.stock > 0 && (
-                <div className="mb-4 p-3 bg-yellow-50 rounded-lg flex items-center gap-2">
-                  <AlertCircle className="w-5 h-5 text-yellow-600" />
-                  <span className="text-sm text-yellow-700">
-                    Only {product.stock} items left in stock! Order soon.
+              {productInStock && product.stock < 10 && (
+                <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl flex items-center gap-2">
+                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+                  <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                    Only {product.stock} left in stock
                   </span>
                 </div>
               )}
-              {product.stock === 0 && (
-                <div className="mb-4 rounded-lg border border-orange-200 bg-orange-50 p-3">
-                  <div className="flex items-center gap-2 text-sm font-medium text-orange-700"><Bell className="h-4 w-4" /> Get notified when back in stock</div>
-                  <div className="mt-2 flex gap-2"><input value={notifyEmail} onChange={(e) => setNotifyEmail(e.target.value)} type="email" placeholder="your@email.com" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" /><button onClick={subscribeBackInStock} disabled={notifying} className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Notify me</button></div>
+              {!productInStock && (
+                <div className="mb-5 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#DC2626] dark:text-red-400">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      Currently Out of Stock
+                    </span>
+                    <a
+                      href={buildWhatsAppUrl(
+                        `Assalamu Alaikum Sportify Kashmir! Please notify me on WhatsApp when *${product.name}* (${typeof window !== "undefined" ? window.location.href : ""}) comes back in stock.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#16A34A] hover:bg-green-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                    >
+                      <MessageCircle className="w-4 h-4 fill-white" />
+                      Notify me on WhatsApp
+                    </a>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      value={notifyEmail}
+                      onChange={(e) => setNotifyEmail(e.target.value)}
+                      type="email"
+                      placeholder="Or get back-in-stock email alert"
+                      className="min-w-0 flex-1 rounded-xl border border-red-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-[#0F172A] dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={subscribeBackInStock}
+                      disabled={notifying}
+                      className="rounded-xl bg-[#0F172A] hover:bg-slate-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                    >
+                      {notifying ? "Saving..." : "Notify Email"}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1247,15 +1155,15 @@ export default function ProductDetailPage() {
                 )}
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <Truck className="w-5 h-5 text-green-600 shrink-0" />
-                  <span>Free Express Delivery on orders above ₹999 across Kashmir Valley</span>
+                  <span>{STORE_CONFIG.shippingPromiseDetailed}</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <Shield className="w-5 h-5 text-blue-600 shrink-0" />
-                  <span>100% Genuine Handcrafted Guarantee with 7-Day Easy Exchange</span>
+                  <span>Handcrafted Kashmir Willow Guarantee • {STORE_CONFIG.returnPolicySummary}</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <RotateCcw className="w-5 h-5 text-purple-600 shrink-0" />
-                  <span>Cash on Delivery (COD) & Doorstep UPI available</span>
+                  <span>Cash on Delivery (COD) &amp; UPI (GPay, PhonePe, Paytm) via Razorpay</span>
                 </div>
               </div>
             </div>
@@ -1357,7 +1265,19 @@ export default function ProductDetailPage() {
             {activeTab === "reviews" && (
               <div className="space-y-6">
                 <div className="grid gap-4 md:grid-cols-[180px_1fr]">
-                  <div className="rounded-xl bg-orange-50 p-4 text-center"><div className="text-3xl font-bold text-orange-600">{reviewSummary.average || "—"}</div><div className="mt-1 text-amber-500">★★★★★</div><div className="text-xs text-gray-500">{reviewSummary.count} verified reviews</div></div>
+                  <div className="rounded-xl bg-[#F5E9D3]/60 dark:bg-zinc-900 p-4 text-center">
+                    <div className="text-3xl font-bold text-[#F97316]">
+                      {reviewSummary.count > 0 ? reviewSummary.average : "—"}
+                    </div>
+                    <div className="mt-1 text-amber-500">
+                      {reviewSummary.count > 0
+                        ? "★".repeat(Math.round(reviewSummary.average)) + "☆".repeat(5 - Math.round(reviewSummary.average))
+                        : "☆☆☆☆☆"}
+                    </div>
+                    <div className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+                      {reviewSummary.count > 0 ? `${reviewSummary.count} buyer reviews` : "No reviews yet"}
+                    </div>
+                  </div>
                   <div className="rounded-xl border p-4"><h3 className="mb-3 font-semibold">Write a review</h3><div className="mb-2 flex gap-1">{[1, 2, 3, 4, 5].map((star) => <button key={star} onClick={() => setReviewForm({ ...reviewForm, rating: star })} aria-label={`${star} stars`}><Star className={`h-5 w-5 ${star <= reviewForm.rating ? "fill-amber-400 text-amber-400" : "text-gray-300"}`} /></button>)}</div><input value={reviewForm.title} onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })} placeholder="Review title (optional)" className="mb-2 w-full rounded border px-3 py-2 text-sm" /><textarea value={reviewForm.comment} onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })} placeholder="Share your experience" rows={3} className="mb-2 w-full rounded border px-3 py-2 text-sm" /><button onClick={submitReview} disabled={reviewing} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{reviewing ? "Saving…" : "Submit review"}</button></div>
                 </div>
                 {reviews.length === 0 ? <div className="py-6 text-center text-sm text-gray-500">No reviews yet. Be the first to review this product.</div> : reviews.map((review) => <article key={review._id} className="border-b pb-4"><div className="flex items-center gap-2"><span className="font-semibold">{review.user?.username || "Customer"}</span><span className="text-amber-500">{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span></div>{review.title && <h4 className="mt-1 font-medium">{review.title}</h4>}<p className="mt-1 text-sm text-gray-600">{review.comment}</p><time className="mt-2 block text-xs text-gray-400">{new Date(review.createdAt).toLocaleDateString("en-IN")}</time></article>)}
@@ -1575,18 +1495,17 @@ export default function ProductDetailPage() {
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-base font-black text-orange-600 dark:text-orange-500">
-                ₹{discountPrice.toFixed(0)}
+              <span className="text-base font-black text-[#0F172A] dark:text-white">
+                {formatInr(discountPrice)}
               </span>
               {hasDiscount && (
-                <span className="text-[11px] text-gray-400 line-through">
-                  ₹{product.price.toFixed(0)}
+                <span className="text-[11px] text-[#64748B] line-through">
+                  {formatInr(product.price)}
                 </span>
               )}
             </div>
-            <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 truncate flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{product.stock > 0 ? "In Stock • 24h Valley Delivery" : "Out of Stock"}</span>
+            <div className={`text-[10px] font-bold truncate flex items-center gap-1 ${productInStock ? "text-[#16A34A] dark:text-emerald-400" : "text-[#DC2626] dark:text-red-400"}`}>
+              <span>{productInStock ? `In Stock • ${STORE_CONFIG.shippingPromiseShort}` : "Out of Stock"}</span>
             </div>
           </div>
 

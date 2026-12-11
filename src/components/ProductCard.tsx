@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { setCachedJson } from "@/lib/clientCache";
+import { STORE_CONFIG, calculateProductPricing } from "@/lib/storeConfig";
+import PriceDisplay from "@/components/shared/PriceDisplay";
 import ProductImage from "@/components/ProductImage";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -61,12 +63,10 @@ function ProductCardComponent({
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  const discountPercent = product.discount ?? 0;
-  const isDiscounted = hasDiscount !== undefined ? hasDiscount : discountPercent > 0;
-
-  const resolvedDiscountPrice = discountedPrice ?? (
-    isDiscounted ? product.price - (product.price * discountPercent) / 100 : product.price
-  );
+  const pricing = calculateProductPricing(product.price, product.discount);
+  const discountPercent = pricing.discountPercent;
+  const isDiscounted = hasDiscount !== undefined ? hasDiscount : pricing.isDiscounted;
+  const resolvedDiscountPrice = discountedPrice !== undefined ? Math.round(discountedPrice) : pricing.finalPrice;
 
   const isWishlisted = (localWishlist.length > 0 ? localWishlist : wishlist).includes(product._id);
 
@@ -98,7 +98,9 @@ function ProductCardComponent({
   // Treat product as unavailable when explicitly disabled or out of stock (0)
   const isAvailable =
     product.isAvailable !== false &&
-    (product.stock === undefined || product.stock === null || product.stock > 0);
+    (product.stock === undefined || product.stock === null || Number(product.stock) > 0);
+  const realReviewCount = Number(product.reviewCount || 0);
+  const realRating = Number(product.rating || 0);
 
   // Default internal Add to Cart handler
   const onAddToCart = async (e: React.MouseEvent) => {
@@ -325,47 +327,45 @@ function ProductCardComponent({
               {product.name}
             </h3>
 
-            {/* Rating & Review Count */}
-            <div className="flex items-center gap-1 mt-1.5 mb-2" aria-label={`Rating: ${(product.rating ?? 4.5).toFixed(1)} out of 5 stars`}>
-              <div className="flex items-center text-amber-500">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    size={13}
-                    className={i < Math.round(product.rating ?? 4.5) ? "fill-amber-400 text-amber-400" : "fill-gray-200 text-gray-200 dark:fill-gray-700 dark:text-gray-700"}
-                  />
-                ))}
+            {/* Rating & Review Count (real DB reviews only, zero fake defaults) */}
+            {realReviewCount > 0 && realRating > 0 ? (
+              <div className="flex items-center gap-1 mt-1.5 mb-2" aria-label={`Rating: ${realRating.toFixed(1)} out of 5 stars`}>
+                <div className="flex items-center text-amber-500">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      size={13}
+                      className={i < Math.round(realRating) ? "fill-amber-400 text-amber-400" : "fill-gray-200 text-gray-200 dark:fill-gray-700 dark:text-gray-700"}
+                    />
+                  ))}
+                </div>
+                <span className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">{realRating.toFixed(1)}</span>
+                <span className="text-[11px] text-slate-600 dark:text-slate-400">({realReviewCount})</span>
               </div>
-              <span className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">{(product.rating ?? 4.5).toFixed(1)}</span>
-              <span className="text-[11px] text-gray-600 dark:text-gray-400">({product.reviewCount ?? 128})</span>
-            </div>
+            ) : (
+              <p className="mt-1.5 mb-2 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                {t("product.noReviews", "No reviews yet")}
+              </p>
+            )}
           </div>
 
-          {/* Price Container */}
+          {/* Unified Price Display */}
           <div className="mt-1 mb-3">
-            <div className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-[18px] sm:text-[20px] font-bold text-gray-900 dark:text-white leading-none">
-                ₹{Math.round(resolvedDiscountPrice).toLocaleString("en-IN")}
-              </span>
-              {isDiscounted && (
-                <span className="text-xs text-gray-600 dark:text-gray-400 line-through">
-                  ₹{Math.round(product.price).toLocaleString("en-IN")}
-                </span>
-              )}
-            </div>
-            {isDiscounted && (
-              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                Save ₹{Math.round(product.price - resolvedDiscountPrice).toLocaleString("en-IN")} ({discountPercent}%)
-              </span>
-            )}
+            <PriceDisplay
+              price={product.price}
+              discount={discountPercent}
+              size="md"
+              showSavings
+            />
 
-            {/* Sportify Prime 24h Express Badge */}
+            {/* Consistent Shipping / Availability Line */}
             <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-              <span className="inline-flex items-center bg-zinc-950 text-white px-1.5 py-0.5 rounded text-[9px] font-black tracking-tight">
-                <span>sportify</span>
-                <span className="text-orange-400 ml-0.5">prime</span>
+              <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${isAvailable ? "bg-emerald-50 text-[#16A34A] dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-red-50 text-[#DC2626] dark:bg-red-950/50 dark:text-red-400"}`}>
+                {isAvailable ? t("product.inStock", "In Stock") : t("product.outOfStock", "Out of Stock")}
               </span>
-              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">24h Valley Delivery</span>
+              <span className="text-[10px] text-[#64748B] dark:text-slate-400 font-semibold">
+                {STORE_CONFIG.shippingPromiseShort}
+              </span>
             </div>
           </div>
         </div>

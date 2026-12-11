@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import Footer from "@/components/shared/Footer";
 import Header from "@/components/shared/Header";
 import ClientProviders from "@/components/providers/ClientProviders";
+import { STORE_CONFIG } from "@/lib/storeConfig";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -26,9 +27,8 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  title: "Sportify Kashmir — Premium Sports Equipment & Apparel",
-  description:
-    "Kashmir's premier destination for sports gear, equipment, and athletic apparel. Cricket, Football, Basketball, Tennis, and more. Free shipping on orders above ₹999.",
+  title: `${STORE_CONFIG.name} — ${STORE_CONFIG.tagline}`,
+  description: `Handwara-based Kashmir willow cricket bats & sports gear store crafted in Sangam & Anantnag workshops. ${STORE_CONFIG.shippingPromiseDetailed}.`,
   keywords:
     "sports equipment, cricket gear, football accessories, athletic wear, Kashmir sports, sportify kashmir, sports shop kashmir",
   icons: {
@@ -131,21 +131,21 @@ export default function RootLayout({
               "@type": "SportsActivityLocation",
               "name": "Sportify Kashmir",
               "image": "https://sportify-kashmir1.vercel.app/logo.png",
-              "description": "Kashmir's premier destination for genuine handcrafted Kashmir willow cricket bats, football boots, badminton, gym fitness & athletic apparel.",
+              "description": `Handwara-based Kashmir willow cricket bat and sports store finished in Sangam & Anantnag workshops. ${STORE_CONFIG.shippingPromiseDetailed}.`,
               "url": "https://sportify-kashmir1.vercel.app",
               "telephone": "+91-9682645127",
               "address": {
                 "@type": "PostalAddress",
-                "streetAddress": "Main Market Sangam / Srinagar",
-                "addressLocality": "Srinagar",
+                "streetAddress": "Main Market Qalamabad, Handwara",
+                "addressLocality": "Handwara, Kupwara",
                 "addressRegion": "Jammu and Kashmir",
-                "postalCode": "190001",
+                "postalCode": "193221",
                 "addressCountry": "IN"
               },
               "geo": {
                 "@type": "GeoCoordinates",
-                "latitude": 34.0837,
-                "longitude": 74.7973
+                "latitude": 34.3982,
+                "longitude": 74.2817
               },
               "openingHoursSpecification": {
                 "@type": "OpeningHoursSpecification",

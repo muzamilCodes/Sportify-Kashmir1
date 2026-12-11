@@ -5,12 +5,19 @@ import Link from "next/link";
 import { ChevronRight, ChevronLeft, Flame, Sparkles, Zap, ArrowRight } from "lucide-react";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
+import {
+  STORE_CONFIG,
+  calculateProductPricing,
+  isProductInStock,
+} from "@/lib/storeConfig";
+import PriceDisplay from "@/components/shared/PriceDisplay";
 
 interface DbProduct {
   _id: string;
   name: string;
   price: number;
   discount?: number;
+  stock?: number;
   category?: { _id: string; name: string } | string;
   productImgUrls?: string[];
   images?: string[];
@@ -34,9 +41,7 @@ interface RecommendationItem {
 }
 
 function buildRecommendationItems(rawList: DbProduct[]): RecommendationItem[] {
-  const available: DbProduct[] = rawList.filter(
-    (p: DbProduct) => p.isAvailable !== false && !p.isArchived
-  );
+  const available: DbProduct[] = rawList.filter((p: DbProduct) => isProductInStock(p));
 
   if (available.length === 0) return [];
 
@@ -51,52 +56,50 @@ function buildRecommendationItems(rawList: DbProduct[]): RecommendationItem[] {
   const remainingAfterBoth = remainingAfterDeal.filter((p) => p._id !== trendingProd._id);
   const keepShoppingProd = remainingAfterBoth[0] || remainingAfterDeal[0] || available[0];
 
+  const dealPricing = calculateProductPricing(dealProd.price, dealProd.discount);
+  const trendPricing = calculateProductPricing(trendingProd.price, trendingProd.discount);
+  const keepPricing = calculateProductPricing(keepShoppingProd.price, keepShoppingProd.discount);
+
   return [
     {
       id: dealProd._id,
       type: "deal",
-      tag: "⚡ Lightning Deal",
+      tag: "⚡ Best Value Deal",
       tagBg: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30",
       title: "Special Deal for You",
       productName: dealProd.name,
       image: resolveProductImage(dealProd),
-      price: dealProd.discount
-        ? Math.round(dealProd.price * (1 - dealProd.discount / 100))
-        : dealProd.price,
-      originalPrice: dealProd.discount ? dealProd.price : undefined,
-      discountBadge: dealProd.discount ? `${dealProd.discount}% OFF` : undefined,
+      price: dealPricing.finalPrice,
+      originalPrice: dealPricing.isDiscounted ? dealPricing.originalPrice : undefined,
+      discountBadge: dealPricing.isDiscounted ? `${dealPricing.discountPercent}% OFF` : undefined,
       link: `/product/${dealProd._id}`,
       product: dealProd,
     },
     {
       id: trendingProd._id,
       type: "trending",
-      tag: "🔥 Hot in Kashmir",
+      tag: "🔥 Popular in Kashmir",
       tagBg: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30",
-      title: "Trending in Valley",
+      title: "Popular in Kashmir",
       productName: trendingProd.name,
       image: resolveProductImage(trendingProd),
-      price: trendingProd.discount
-        ? Math.round(trendingProd.price * (1 - trendingProd.discount / 100))
-        : trendingProd.price,
-      originalPrice: trendingProd.discount ? trendingProd.price : undefined,
-      discountBadge: trendingProd.discount ? `${trendingProd.discount}% OFF` : undefined,
+      price: trendPricing.finalPrice,
+      originalPrice: trendPricing.isDiscounted ? trendPricing.originalPrice : undefined,
+      discountBadge: trendPricing.isDiscounted ? `${trendPricing.discountPercent}% OFF` : undefined,
       link: `/product/${trendingProd._id}`,
       product: trendingProd,
     },
     {
       id: keepShoppingProd._id,
       type: "keep_shopping",
-      tag: "✨ Picked for You",
+      tag: "🏏 Workshop Pick",
       tagBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-      title: "Keep Shopping For",
+      title: "More Craft Picks",
       productName: keepShoppingProd.name,
       image: resolveProductImage(keepShoppingProd),
-      price: keepShoppingProd.discount
-        ? Math.round(keepShoppingProd.price * (1 - keepShoppingProd.discount / 100))
-        : keepShoppingProd.price,
-      originalPrice: keepShoppingProd.discount ? keepShoppingProd.price : undefined,
-      discountBadge: keepShoppingProd.discount ? `${keepShoppingProd.discount}% OFF` : undefined,
+      price: keepPricing.finalPrice,
+      originalPrice: keepPricing.isDiscounted ? keepPricing.originalPrice : undefined,
+      discountBadge: keepPricing.isDiscounted ? `${keepPricing.discountPercent}% OFF` : undefined,
       link: `/product/${keepShoppingProd._id}`,
       product: keepShoppingProd,
     },
@@ -245,29 +248,20 @@ export default function AmazonRecommendationCards({ initialProducts }: { initial
                 {item.productName}
               </p>
 
-              {/* Price & Savings */}
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-base sm:text-lg font-black text-zinc-900 dark:text-white">
-                  ₹{item.price.toLocaleString("en-IN")}
-                </span>
-                {item.originalPrice && (
-                  <span className="text-xs text-zinc-400 line-through">
-                    ₹{item.originalPrice.toLocaleString("en-IN")}
-                  </span>
-                )}
-                {item.originalPrice && item.originalPrice > item.price && (
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                    Save ₹{(item.originalPrice - item.price).toLocaleString("en-IN")}
-                  </span>
-                )}
-              </div>
+              {/* Unified Price & Savings */}
+              <PriceDisplay
+                price={item.product.price}
+                discount={item.product.discount}
+                size="sm"
+                showSavings
+              />
 
-              {/* Prime 24h Badge */}
-              <div className="flex items-center gap-1.5 pt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
-                <span className="bg-zinc-950 text-white px-1.5 py-0.2 rounded text-[8px] font-black tracking-tight">
-                  PRIME
+              {/* Unified Shipping Line */}
+              <div className="flex items-center gap-1.5 pt-0.5 text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
+                <span className="bg-[#0F172A] text-white px-1.5 py-0.2 rounded text-[8px] font-black tracking-tight">
+                  IN STOCK
                 </span>
-                <span>24h Valley Delivery</span>
+                <span>{STORE_CONFIG.shippingPromiseShort}</span>
               </div>
             </div>
           </Link>

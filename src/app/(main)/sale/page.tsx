@@ -98,6 +98,7 @@ export default function SalePage() {
               (p: any) =>
                 p.isAvailable !== false &&
                 !p.isArchived &&
+                Number(p.stock ?? 0) > 0 &&
                 (p.onSale === true || (p.discount && p.discount > 0))
             );
             // If still empty, show all available products
