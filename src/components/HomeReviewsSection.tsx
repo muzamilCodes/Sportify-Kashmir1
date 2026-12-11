@@ -79,7 +79,7 @@ export default function HomeReviewsSection({
           </p>
           <Link
             href="/products"
-            className="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs sm:text-sm font-bold transition"
+            className="sk-btn-primary inline-flex items-center justify-center px-5 py-2.5 text-xs sm:text-sm"
           >
             Shop Products
           </Link>

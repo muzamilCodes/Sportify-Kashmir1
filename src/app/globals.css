@@ -6,38 +6,42 @@
 
 /* ─── CSS Custom Properties (Light Theme — Default) ──────────────── */
 :root {
-  /* Brand Colors — DO NOT CHANGE (Sportify Kashmir identity) */
-  --color-brand-primary: #f97316;
-  --color-brand-secondary: #ef4444;
-  --color-brand-gradient: linear-gradient(135deg, #f97316, #ef4444);
+  /* Cricket & Willow Brand Palette */
+  --color-brand-primary: #F97316;
+  --color-brand-secondary: #16A34A;
+  --color-brand-gradient: #F97316;
+  --color-pitch-green: #16A34A;
+  --color-pitch-green-accessible: #15803D;
+  --color-willow-cream: #F5E9D3;
+  --color-sale-red: #DC2626;
 
   /* Surfaces */
-  --color-bg-primary: #f8fafc;
-  --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #f1f5f9;
-  --color-bg-elevated: #ffffff;
-  --color-bg-overlay: rgba(0, 0, 0, 0.5);
-  --color-nav: #0c0a09;
-  --color-nav-secondary: #1c1917;
+  --color-bg-primary: #FAFAF9;
+  --color-bg-secondary: #FFFFFF;
+  --color-bg-tertiary: #F5E9D3;
+  --color-bg-elevated: #FFFFFF;
+  --color-bg-overlay: rgba(15, 23, 42, 0.55);
+  --color-nav: #0F172A;
+  --color-nav-secondary: #1E293B;
   --font-display: var(--font-poppins), "Poppins", system-ui, sans-serif;
   --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
 
   /* Text */
-  --color-text-primary: #111827;
-  --color-text-secondary: #4b5563;
-  --color-text-tertiary: #9ca3af;
-  --color-text-inverted: #ffffff;
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #64748B;
+  --color-text-tertiary: #64748B;
+  --color-text-inverted: #F8FAFC;
 
   /* Borders */
-  --color-border-primary: #e5e7eb;
-  --color-border-secondary: #d1d5db;
-  --color-border-focus: #f97316;
+  --color-border-primary: #E2E8F0;
+  --color-border-secondary: #CBD5E1;
+  --color-border-focus: #F97316;
 
   /* Semantic */
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-error: #ef4444;
-  --color-info: #3b82f6;
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-error: #DC2626;
+  --color-info: #2563EB;
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -59,22 +63,24 @@
   --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ─── Dark Theme ─────────────────────────────────────────────────── */
+/* ─── Dark Theme (Navy Cricket Palette) ───────────────────────────── */
 .dark {
-  --color-bg-primary: #0f172a;
-  --color-bg-secondary: #1e293b;
+  --color-bg-primary: #0F172A;
+  --color-bg-secondary: #1E293B;
   --color-bg-tertiary: #334155;
-  --color-bg-elevated: #1e293b;
-  --color-bg-overlay: rgba(0, 0, 0, 0.7);
+  --color-bg-elevated: #1E293B;
+  --color-bg-overlay: rgba(15, 23, 42, 0.78);
+  --color-nav: #0F172A;
+  --color-nav-secondary: #1E293B;
 
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #94a3b8;
-  --color-text-tertiary: #64748b;
-  --color-text-inverted: #0f172a;
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+  --color-text-tertiary: #94A3B8;
+  --color-text-inverted: #0F172A;
 
   --color-border-primary: #334155;
   --color-border-secondary: #475569;
-  --color-border-focus: #fb923c;
+  --color-border-focus: #F97316;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
@@ -669,33 +675,66 @@
 .sk-product-card {
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border-primary);
-  border-radius: 1rem;
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
   transition:
     transform var(--transition-base),
     box-shadow var(--transition-base),
     border-color var(--transition-base);
 }
 .sk-product-card:hover {
-  border-color: rgba(249, 115, 22, 0.45);
-  box-shadow: 0 18px 40px -18px rgba(249, 115, 22, 0.35), var(--shadow-lg);
-  transform: translateY(-3px);
+  border-color: rgba(249, 115, 22, 0.55);
+  box-shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.2), var(--shadow-md);
+  transform: translateY(-2px);
 }
 .sk-section-title {
   font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .sk-btn-primary {
-  background: var(--color-brand-gradient);
-  color: #fff;
-  transition: filter var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  background: #F97316;
+  color: #0F172A;
+  font-weight: 700;
+  border-radius: 12px;
+  min-height: 44px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+  transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 .sk-btn-primary:hover {
-  filter: brightness(1.05);
+  background: #EA580C;
   box-shadow: var(--shadow-brand);
 }
 .sk-btn-primary:active {
   transform: scale(0.98);
+}
+.sk-btn-cart {
+  background: #15803D;
+  border: 1px solid #16A34A;
+  color: #FFFFFF;
+  font-weight: 700;
+  border-radius: 12px;
+  min-height: 44px;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.16);
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+.sk-btn-cart:hover {
+  background: #166534;
+}
+.sk-btn-cart:active {
+  transform: scale(0.98);
+}
+.sk-btn-secondary {
+  background: var(--color-bg-secondary);
+  border: 1.5px solid var(--color-border-secondary);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-radius: 12px;
+  min-height: 44px;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+.sk-btn-secondary:hover {
+  border-color: #F97316;
 }
 .sk-page-shell {
   min-height: 100vh;

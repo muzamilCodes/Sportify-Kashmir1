@@ -57,14 +57,14 @@ export default function WorkshopStorySection() {
         <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col gap-3">
           <Link
             href="/about"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer shadow-xs"
           >
             <span>Explore Our Workshop Story</span>
             <ArrowRight size={16} />
           </Link>
           <Link
             href="/bat-finder"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white font-bold text-sm transition cursor-pointer"
+            className="sk-btn-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm cursor-pointer"
           >
             <Compass size={16} />
             <span>Take the Bat Finder Quiz</span>

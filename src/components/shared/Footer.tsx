@@ -44,7 +44,7 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="bg-zinc-950 text-zinc-300 mt-0 pt-5 pb-20 md:pb-5 text-xs border-t border-zinc-800">
+    <footer className="bg-[#0F172A] text-slate-300 mt-0 pt-6 pb-24 md:pb-6 text-xs border-t border-slate-800">
       <div className="container mx-auto px-4 max-w-5xl">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-4">
           {/* 1. Brand */}

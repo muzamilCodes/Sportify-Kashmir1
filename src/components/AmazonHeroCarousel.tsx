@@ -163,21 +163,21 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
                   <div className="pt-1 flex flex-wrap items-center gap-3">
                     <Link
                       href={slide.link}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white font-bold text-xs sm:text-sm transition shadow-lg cursor-pointer"
+                      className="sk-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm cursor-pointer"
                     >
                       <span>{slide.ctaText}</span>
                       <ArrowRight size={15} />
                     </Link>
                     <Link
                       href="/sale"
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm border border-white/25 backdrop-blur-xs transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm border border-white/30 transition cursor-pointer"
                     >
                       <Zap size={14} className="text-[#F97316]" />
                       <span>View Deals</span>
                     </Link>
                     <Link
                       href="/bat-finder"
-                      className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl border border-[#F5E9D3]/40 text-[#F5E9D3] hover:bg-white/10 font-bold text-xs sm:text-sm transition cursor-pointer"
+                      className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl border border-[#F5E9D3]/50 text-[#F5E9D3] hover:bg-white/10 font-bold text-xs sm:text-sm transition cursor-pointer"
                     >
                       <Compass size={14} />
                       <span>Bat Finder</span>

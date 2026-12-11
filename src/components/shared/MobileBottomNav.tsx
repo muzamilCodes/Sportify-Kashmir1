@@ -1,176 +1,75 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  Home, 
-  User, 
-  Wallet, 
-  ShoppingCart, 
-  Menu, 
-  Sparkles,
-  Compass,
-} from "lucide-react";
-import dynamic from "next/dynamic";
+import { Home, Grid, ShoppingCart, User } from "lucide-react";
 import { useCartCount } from "@/components/providers/CartCountProvider";
-
-const RufusAIAssistant = dynamic(
-  () => import("@/components/shared/RufusAIAssistant"),
-  { ssr: false }
-);
 
 /**
  * MobileBottomNav
- * Ultra-Modern Glassmorphic Mobile Navigation Bar (<768px).
- * 6 Primary Action Tabs:
- * 1. Home
- * 2. You (Profile / Account)
- * 3. Wallet (Sportify Pay & Cashback)
- * 4. Cart (With real-time animated badge)
- * 5. Menu (Opens Side Drawer & Full Sports Catalog)
- * 6. Rufus (AI Sports Assistant with multi-color gradient ring)
+ * Clean 4-tab cricket-themed mobile navigation bar (< 768px):
+ * Home | Categories | Cart | Account
  */
 export default function MobileBottomNav() {
   const pathname = usePathname();
   const { cartCount } = useCartCount();
-  const [isRufusOpen, setIsRufusOpen] = useState(false);
 
-  // Hide on admin, product details, and checkout pages
+  // Hide on admin, product details (has sticky purchase + WhatsApp bar), and checkout
   const isExcludedPage =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/product/") ||
     pathname.startsWith("/checkout");
   if (isExcludedPage) return null;
 
-  const handleOpenMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    window.dispatchEvent(new CustomEvent("toggleAmazonSideDrawer"));
-  };
-
   const isHome = pathname === "/";
-  const isProfile = pathname.startsWith("/profile") && !pathname.includes("tab=wallet");
-  const isWallet = pathname.includes("tab=wallet") || pathname.startsWith("/transactions");
+  const isCategories = pathname.startsWith("/categories") || pathname.startsWith("/products");
   const isCart = pathname.startsWith("/cart");
+  const isAccount =
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/orders") ||
+    pathname.startsWith("/wishlist") ||
+    pathname.startsWith("/login");
+
+  const tabs = [
+    { href: "/", label: "Home", active: isHome, Icon: Home, badge: 0 },
+    { href: "/categories", label: "Categories", active: isCategories, Icon: Grid, badge: 0 },
+    { href: "/cart", label: "Cart", active: isCart, Icon: ShoppingCart, badge: cartCount },
+    { href: "/profile", label: "Account", active: isAccount, Icon: User, badge: 0 },
+  ];
 
   return (
-    <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-bottom select-none">
-        <div className="bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-200/90 dark:border-zinc-800/90 shadow-[0_-6px_25px_rgba(0,0,0,0.08)] dark:shadow-[0_-6px_25px_rgba(0,0,0,0.5)] transition-colors duration-200">
-          <div className="flex items-center justify-around px-1 py-1.5 max-w-md mx-auto">
-            {/* 1. Home */}
+    <nav
+      aria-label="Mobile Bottom Navigation"
+      className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-bottom select-none"
+    >
+      <div className="bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+        <div className="grid grid-cols-4 px-2 py-1 max-w-md mx-auto">
+          {tabs.map(({ href, label, active, Icon, badge }) => (
             <Link
-              href="/"
-              className={`relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 flex-1 min-w-[48px] active:scale-90 ${
-                isHome
-                  ? "text-orange-600 dark:text-orange-400 font-black"
-                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
+              key={href}
+              href={href}
+              className={`relative flex flex-col items-center justify-center min-h-[48px] py-1.5 rounded-xl transition-colors ${
+                active
+                  ? "text-[#F97316] font-bold"
+                  : "text-[#0F172A]/75 dark:text-slate-300 hover:text-[#F97316]"
               }`}
             >
-              {isHome && (
-                <span className="absolute -top-1.5 w-7 h-1 bg-gradient-to-r from-amber-400 to-orange-500 rounded-full shadow-xs" />
+              {active && (
+                <span className="absolute top-0 w-8 h-1 bg-[#F97316] rounded-b-full" />
               )}
-              <div className={`p-1 rounded-xl transition-transform duration-200 ${isHome ? "bg-orange-500/10 scale-105" : ""}`}>
-                <Home size={20} strokeWidth={isHome ? 2.6 : 1.9} />
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight font-bold">Home</span>
-            </Link>
-
-            {/* 2. You (Profile) */}
-            <Link
-              href="/profile"
-              className={`relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 flex-1 min-w-[48px] active:scale-90 ${
-                isProfile
-                  ? "text-orange-600 dark:text-orange-400 font-black"
-                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
-              }`}
-            >
-              {isProfile && (
-                <span className="absolute -top-1.5 w-7 h-1 bg-gradient-to-r from-amber-400 to-orange-500 rounded-full shadow-xs" />
-              )}
-              <div className={`p-1 rounded-xl transition-transform duration-200 ${isProfile ? "bg-orange-500/10 scale-105" : ""}`}>
-                <User size={20} strokeWidth={isProfile ? 2.6 : 1.9} />
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight font-bold">You</span>
-            </Link>
-
-            {/* 3. Wallet */}
-            <Link
-              href="/profile?tab=wallet"
-              className={`relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 flex-1 min-w-[48px] active:scale-90 ${
-                isWallet
-                  ? "text-orange-600 dark:text-orange-400 font-black"
-                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
-              }`}
-            >
-              {isWallet && (
-                <span className="absolute -top-1.5 w-7 h-1 bg-gradient-to-r from-amber-400 to-orange-500 rounded-full shadow-xs" />
-              )}
-              <div className={`p-1 rounded-xl transition-transform duration-200 ${isWallet ? "bg-orange-500/10 scale-105" : ""}`}>
-                <Wallet size={20} strokeWidth={isWallet ? 2.6 : 1.9} />
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight font-bold">Pay</span>
-            </Link>
-
-            {/* 4. Cart */}
-            <Link
-              href="/cart"
-              className={`relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 flex-1 min-w-[48px] active:scale-90 ${
-                isCart
-                  ? "text-orange-600 dark:text-orange-400 font-black"
-                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
-              }`}
-            >
-              {isCart && (
-                <span className="absolute -top-1.5 w-7 h-1 bg-gradient-to-r from-amber-400 to-orange-500 rounded-full shadow-xs" />
-              )}
-              <div className="relative p-1">
-                <ShoppingCart size={20} strokeWidth={isCart ? 2.6 : 1.9} />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-2 bg-gradient-to-r from-orange-500 to-red-600 text-white text-[9px] font-black rounded-full min-w-[17px] h-[17px] flex items-center justify-center px-1 shadow-md ring-1 ring-white dark:ring-zinc-900">
-                    {cartCount > 99 ? "99+" : cartCount}
+              <div className="relative">
+                <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
+                {badge > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 bg-[#DC2626] text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                    {badge > 99 ? "99+" : badge}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] mt-0.5 tracking-tight font-bold">Cart</span>
+              <span className="text-[11px] mt-0.5 tracking-tight">{label}</span>
             </Link>
-
-            {/* 5. Menu (Side Drawer Trigger) */}
-            <button
-              type="button"
-              onClick={handleOpenMenu}
-              className="relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 flex-1 min-w-[48px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 active:scale-90 cursor-pointer"
-            >
-              <div className="p-1">
-                <Menu size={20} strokeWidth={1.9} />
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight font-bold">Menu</span>
-            </button>
-
-            {/* 6. Sportify Shopping Assistant */}
-            <button
-              type="button"
-              onClick={() => setIsRufusOpen(true)}
-              className="relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all duration-200 flex-1 min-w-[48px] text-orange-600 dark:text-orange-400 active:scale-90 cursor-pointer group"
-            >
-              <div className="relative p-1">
-                <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 text-white flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
-                  <Sparkles size={14} />
-                </div>
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-white dark:ring-zinc-900" />
-              </div>
-              <span className="text-[10px] mt-0.5 font-black text-orange-600 dark:text-orange-400 tracking-tight">
-                Assistant
-              </span>
-            </button>
-          </div>
+          ))}
         </div>
-      </nav>
-
-      {/* Sportify Assistant Modal (mounted only when opened) */}
-      {isRufusOpen && (
-        <RufusAIAssistant isOpen={isRufusOpen} onClose={() => setIsRufusOpen(false)} />
-      )}
-    </>
+      </div>
+    </nav>
   );
 }

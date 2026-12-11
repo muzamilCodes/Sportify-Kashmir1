@@ -704,11 +704,11 @@ export default function Header() {
                 </button>
               </div>
 
-              {/* Amber Search Submit Button */}
+              {/* Orange Primary Search Submit Button */}
               <button
                 type="submit"
                 aria-label="Submit search"
-                className="w-12 bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                className="w-12 bg-[#F97316] hover:bg-orange-600 text-[#0F172A] flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={19} />}
               </button>
@@ -1081,7 +1081,7 @@ export default function Header() {
             >
               <div className="relative">
                 <ShoppingCart size={24} className="text-white" />
-                <span className="absolute -top-1.5 left-2.5 bg-orange-500 text-white text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs">
+                <span className="absolute -top-1.5 left-2.5 bg-[#F97316] text-[#0F172A] text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs">
                   {cartCount}
                 </span>
               </div>

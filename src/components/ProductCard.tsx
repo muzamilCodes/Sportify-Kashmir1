@@ -373,14 +373,14 @@ function ProductCardComponent({
 
       {/* Action Buttons */}
       <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-0">
-        <div className="grid grid-cols-2 gap-1.5">
-          {/* Add to Cart Button */}
+        <div className="grid grid-cols-2 gap-2">
+          {/* Add to Cart Button (Cricket-pitch Green) */}
           <button
             type="button"
             onClick={onAddToCart}
             disabled={!isAvailable || isAddingToCart}
             aria-label={`Add ${product.name} to cart`}
-            className="flex items-center justify-center gap-1 py-2.5 px-2 text-[13px] sm:text-[14px] font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] cursor-pointer"
+            className="sk-btn-cart flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-[13px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isAddingToCart ? (
               <Loader2 size={14} className="animate-spin" />
@@ -390,13 +390,13 @@ function ProductCardComponent({
             <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.addToCart", "Add to Cart")}</span>
           </button>
 
-          {/* Buy Now Button */}
+          {/* Buy Now Button (Orange Primary Accent with Dark Navy contrast text) */}
           <button
             type="button"
             onClick={onBuyNow}
             disabled={!isAvailable || isBuyingNow}
             aria-label={!isAvailable ? `${product.name} is out of stock` : `Buy ${product.name} now`}
-            className="sk-btn-primary flex items-center justify-center gap-1 py-2.5 px-2 text-[13px] sm:text-[14px] font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="sk-btn-primary flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-[13px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isBuyingNow ? (
               <Loader2 size={14} className="animate-spin" />
@@ -429,8 +429,8 @@ function ProductCardComponent({
               </div>
             </div>
             <div className="mt-5 flex gap-2">
-              <Link href={`/product/${product._id}`} onClick={() => setQuickView(false)} className="flex-1 rounded-lg border dark:border-gray-600 px-4 py-2 text-center text-sm font-semibold text-gray-900 dark:text-white">View details</Link>
-              <button onClick={onAddToCart} disabled={!isAvailable} className="flex-1 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer">Add to cart</button>
+              <Link href={`/product/${product._id}`} onClick={() => setQuickView(false)} className="sk-btn-secondary flex-1 px-4 py-2 text-center text-sm flex items-center justify-center">View details</Link>
+              <button onClick={onAddToCart} disabled={!isAvailable} className="sk-btn-cart flex-1 px-4 py-2 text-sm disabled:opacity-50 cursor-pointer">Add to Cart</button>
             </div>
           </div>
         </div>

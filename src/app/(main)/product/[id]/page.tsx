@@ -1040,38 +1040,44 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="space-y-2.5 mb-6">
+              {/* Action Buttons (Cricket Green Add to Cart, Orange Buy Now, Outlined Secondary) */}
+              <div className="space-y-3 mb-6">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <button
+                    type="button"
                     onClick={handleAddToCart}
                     disabled={!product.isAvailable || product.stock === 0}
-                    className="flex-1 bg-gray-900 dark:bg-gray-800 text-white py-3.5 rounded-xl font-bold hover:bg-orange-600 dark:hover:bg-orange-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                    className="sk-btn-cart flex-1 px-4 py-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ShoppingCart className="w-5 h-5" />
                     Add to Cart
                   </button>
                   <button
+                    type="button"
                     onClick={handleBuyNow}
                     disabled={!product.isAvailable || product.stock === 0}
-                    className="flex-1 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white py-3.5 rounded-xl font-bold transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                    className="sk-btn-primary flex-1 px-4 py-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Zap className="w-5 h-5" />
                     Buy Now
                   </button>
                   <button
+                    type="button"
                     onClick={toggleWishlist}
-                    className="p-3 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition cursor-pointer"
+                    className="sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer"
                     title="Wishlist"
+                    aria-label="Toggle wishlist"
                   >
-                    <Heart className={`w-5 h-5 ${wishlist.includes(product._id) ? "fill-red-500 text-red-500" : "text-gray-500"}`} />
+                    <Heart className={`w-5 h-5 ${wishlist.includes(product._id) ? "fill-[#DC2626] text-[#DC2626]" : "text-[#64748B]"}`} />
                   </button>
                   <button
+                    type="button"
                     onClick={shareProduct}
-                    className="p-3 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition cursor-pointer"
-                    title="Share"
+                    className="sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer"
+                    title="Share product"
+                    aria-label="Share product"
                   >
-                    <Share2 className="w-5 h-5 text-gray-500" />
+                    <Share2 className="w-5 h-5 text-[#64748B]" />
                   </button>
                 </div>
 
@@ -1079,7 +1085,7 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={handleWhatsAppOrder}
-                  className="w-full py-3 min-h-[44px] bg-[#16A34A] hover:bg-green-700 text-white font-bold text-sm rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="sk-btn-cart w-full px-4 py-3 text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <MessageCircle className="w-5 h-5 fill-white" />
                   <span>Order on WhatsApp (+91 9682645127)</span>
@@ -1666,22 +1672,22 @@ export default function ProductDetailPage() {
         />
       </div>
 
-      {/* 📱 Mobile Fixed Bottom Purchase Bar (Ultra-responsive Amazon/Flipkart UX) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 px-3 py-2 shadow-[0_-4px_25px_rgba(0,0,0,0.12)]">
+      {/* Mobile Fixed Sticky Bottom Bar: Price + Add to Cart + WhatsApp (44px+ targets) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-3 py-2 shadow-[0_-4px_20px_rgba(15,23,42,0.12)] safe-bottom">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-base font-black text-[#0F172A] dark:text-white">
+              <span className="text-base font-black text-[#0F172A] dark:text-[#F8FAFC]">
                 {formatInr(discountPrice)}
               </span>
               {hasDiscount && (
-                <span className="text-[11px] text-[#64748B] line-through">
+                <span className="text-[11px] text-[#64748B] dark:text-slate-400 line-through">
                   {formatInr(product.price)}
                 </span>
               )}
             </div>
-            <div className={`text-[10px] font-bold truncate flex items-center gap-1 ${productInStock ? "text-[#16A34A] dark:text-emerald-400" : "text-[#DC2626] dark:text-red-400"}`}>
-              <span>{productInStock ? `In Stock • ${STORE_CONFIG.shippingPromiseShort}` : "Out of Stock"}</span>
+            <div className={`text-[11px] font-bold truncate ${productInStock ? "text-[#15803D] dark:text-emerald-400" : "text-[#DC2626] dark:text-red-400"}`}>
+              <span>{productInStock ? "In Stock" : "Out of Stock"}</span>
             </div>
           </div>
 
@@ -1690,29 +1696,21 @@ export default function ProductDetailPage() {
               type="button"
               onClick={handleAddToCart}
               disabled={!product.isAvailable || product.stock === 0}
-              className="px-3 py-2 bg-gray-900 dark:bg-gray-800 hover:bg-orange-600 text-white text-xs font-bold rounded-xl shadow-xs active:scale-95 transition disabled:opacity-50 flex items-center gap-1 cursor-pointer"
-              aria-label="Add to cart"
+              className="sk-btn-cart px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              aria-label="Add to Cart"
             >
-              <ShoppingCart size={14} />
-              <span>Add</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={!product.isAvailable || product.stock === 0}
-              className="px-3.5 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-black rounded-xl shadow-md active:scale-95 transition disabled:opacity-50 flex items-center gap-1 cursor-pointer"
-            >
-              <Zap size={14} />
-              <span>Buy Now</span>
+              <ShoppingCart size={15} />
+              <span>Add to Cart</span>
             </button>
             <button
               type="button"
               onClick={handleWhatsAppOrder}
-              className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs active:scale-95 transition cursor-pointer shrink-0"
+              className="sk-btn-primary min-w-[44px] px-3 py-2 text-xs flex items-center justify-center gap-1 cursor-pointer"
               title="Order on WhatsApp"
               aria-label="Order on WhatsApp"
             >
-              <MessageCircle size={16} className="fill-white" />
+              <MessageCircle size={16} />
+              <span>WhatsApp</span>
             </button>
           </div>
         </div>
