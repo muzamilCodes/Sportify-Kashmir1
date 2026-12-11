@@ -8,6 +8,12 @@ export const STORE_CONFIG = {
   phoneDisplay: "+91 9682645127",
   whatsappNumber: "919682645127",
   email: "sportify68@gmail.com",
+  // Replace with your custom workshop/product photos in /public/ (WebP recommended)
+  heroImages: {
+    primary: process.env.NEXT_PUBLIC_HERO_IMAGE_1 || "/hero-banner-1.webp",
+    secondary: process.env.NEXT_PUBLIC_HERO_IMAGE_2 || "/hero-banner-2.webp",
+    guide: process.env.NEXT_PUBLIC_HERO_IMAGE_3 || "/hero-banner-3.webp",
+  },
   freeShippingThreshold: 999,
   standardKashmirShippingFee: 49,
   northIndiaShippingFee: 79,

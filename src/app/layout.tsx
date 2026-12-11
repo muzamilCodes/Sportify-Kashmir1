@@ -100,8 +100,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${poppins.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://res.cloudinary.com" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
         <link rel="dns-prefetch" href="https://images.unsplash.com" />
+        <link rel="preload" as="image" href={STORE_CONFIG.heroImages.primary} fetchPriority="high" />
         <script
           id="pwa-global-capture"
           dangerouslySetInnerHTML={{

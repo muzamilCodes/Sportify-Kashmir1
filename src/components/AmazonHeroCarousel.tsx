@@ -42,7 +42,7 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
       title: "Authentic Kashmir",
       highlight: "Willow Cricket Bats",
       subtitle: `Hand-selected clefts seasoned & pressed in Sangam and Anantnag workshops. ${STORE_CONFIG.shippingPromiseShort}.`,
-      image: "/hero-banner-1.webp",
+      image: STORE_CONFIG.heroImages.primary,
       link: "/products?category=Cricket",
       ctaText: "Shop Cricket Bats",
       bgClass: "bg-[#0F172A]",
@@ -53,7 +53,7 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
       title: "Match-Grade Gear",
       highlight: "& Team Equipment",
       subtitle: "Built for local clubs, academies, and everyday athletes across Kashmir & India with COD and UPI support.",
-      image: "/hero-banner-2.webp",
+      image: STORE_CONFIG.heroImages.secondary,
       link: "/products",
       ctaText: "Browse All Gear",
       bgClass: "bg-[#0F172A]",
@@ -64,7 +64,7 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
       title: "Right Weight, Grain",
       highlight: "& Handle Balance",
       subtitle: "Not sure between Short Handle, Harrow, Leather, or Tennis willow? Answer 4 quick questions in our Bat Finder.",
-      image: "/hero-banner-3.webp",
+      image: STORE_CONFIG.heroImages.guide,
       link: "/bat-finder",
       ctaText: "Find Your Perfect Bat",
       bgClass: "bg-[#0F172A]",
@@ -111,7 +111,7 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative h-[320px] sm:h-[380px] md:h-[440px] lg:h-[480px] w-full overflow-hidden bg-[#0F172A] select-none"
+      className="relative h-[245px] sm:h-[290px] md:h-[330px] lg:h-[360px] w-full overflow-hidden bg-[#0F172A] select-none"
     >
       {heroSlides.map((slide, idx) => {
         const isActive = idx === currentSlide;
@@ -138,29 +138,29 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
               <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/90 via-[#0F172A]/65 to-[#0F172A]/20 pointer-events-none" />
 
               <div className="container max-w-[1500px] mx-auto px-5 sm:px-8 md:px-14 lg:px-16 relative z-10">
-                <div className="max-w-xl md:max-w-2xl space-y-3 md:space-y-4">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#F97316]/25 border border-[#F97316]/50 text-[#F5E9D3] tracking-wide">
+                <div className="max-w-xl md:max-w-2xl space-y-2 md:space-y-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F97316]/25 border border-[#F97316]/50 text-[#F5E9D3] tracking-wide">
                     <Sparkles size={12} className="text-[#F97316] shrink-0" />
                     {slide.tag}
                   </span>
 
                   {idx === 0 ? (
-                    <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-black text-[#F8FAFC] tracking-tight leading-[1.12]">
+                    <h1 className="font-display text-xl sm:text-3xl lg:text-4xl font-black text-[#F8FAFC] tracking-tight leading-[1.12]">
                       {slide.title}{" "}
                       <span className="text-[#F97316]">{slide.highlight}</span>
                     </h1>
                   ) : (
-                    <h2 className="font-display text-2xl sm:text-4xl lg:text-5xl font-black text-[#F8FAFC] tracking-tight leading-[1.12]">
+                    <h2 className="font-display text-xl sm:text-3xl lg:text-4xl font-black text-[#F8FAFC] tracking-tight leading-[1.12]">
                       {slide.title}{" "}
                       <span className="text-[#F97316]">{slide.highlight}</span>
                     </h2>
                   )}
 
-                  <p className="text-xs sm:text-sm lg:text-base text-slate-200 leading-relaxed max-w-lg line-clamp-2 sm:line-clamp-none">
+                  <p className="text-xs sm:text-sm text-slate-200 leading-snug max-w-lg line-clamp-2">
                     {slide.subtitle}
                   </p>
 
-                  <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <div className="pt-0.5 flex flex-wrap items-center gap-2.5">
                     <Link
                       href={slide.link}
                       className="sk-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm cursor-pointer"

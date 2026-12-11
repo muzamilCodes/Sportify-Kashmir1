@@ -71,13 +71,13 @@ export default async function HomePage() {
   const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
 
   return (
-    <div className="space-y-8 md:space-y-10 pb-8">
-      {/* 1. Hero */}
-      <Suspense fallback={<div className="h-[320px] sm:h-[380px] md:h-[440px] lg:h-[480px] bg-[#0F172A]" />}>
+    <div className="space-y-6 md:space-y-8 pb-8">
+      {/* 1. Hero (compact height so Shop by Sport Category is visible on laptop without scrolling) */}
+      <Suspense fallback={<div className="h-[245px] sm:h-[290px] md:h-[330px] lg:h-[360px] bg-[#0F172A]" />}>
         <AmazonHeroCarousel />
       </Suspense>
 
-      <div className="container max-w-[1500px] mx-auto px-3 sm:px-4 md:px-6 space-y-8 md:space-y-10">
+      <div className="container max-w-[1500px] mx-auto px-3 sm:px-4 md:px-6 space-y-6 md:space-y-8">
         {/* 2. Categories (populated sports only) */}
         <Suspense fallback={<div className="min-h-[120px]" />}>
           <SportsCategoryExplorer
