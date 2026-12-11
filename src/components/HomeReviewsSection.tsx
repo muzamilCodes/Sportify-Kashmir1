@@ -128,7 +128,7 @@ export default function HomeReviewsSection({
                       {rev.images.slice(0, 3).map((imgUrl, idx) => (
                         <img
                           key={idx}
-                          src={imgUrl}
+                          src={imgUrl.startsWith("/uploads/") ? `${API_URL}${imgUrl}` : imgUrl}
                           alt={`Customer review photo ${idx + 1}`}
                           width={56}
                           height={56}

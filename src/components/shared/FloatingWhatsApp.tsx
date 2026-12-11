@@ -65,9 +65,9 @@ export default function FloatingWhatsApp() {
           <div className="space-y-1.5">
             {[
               "🏏 Help me choose Kashmir Willow Bat",
-              "📦 Kashmir 24-48h Delivery Inquiry",
-              "👕 Custom Team Jersey & Bulk Order",
-              "💵 Cash on Delivery (COD) Questions",
+              "📦 Kashmir & Pan-India Delivery Inquiry",
+              "👕 Custom Team Jersey & Academy Bulk Order",
+              "💵 Cash on Delivery (COD) & UPI Questions",
             ].map((msg, i) => (
               <button
                 key={i}

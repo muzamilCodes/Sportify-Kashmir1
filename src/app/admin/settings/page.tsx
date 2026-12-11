@@ -33,6 +33,7 @@ interface StoreSettings {
   currency: string;
   timezone: string;
   freeShippingThreshold: number;
+  codFee: number;
   maintenanceMode: boolean;
   logoUrl?: string;
   bannerUrl?: string;
@@ -51,6 +52,7 @@ export default function AdminSettingsPage() {
     currency: "INR",
     timezone: "Asia/Kolkata",
     freeShippingThreshold: 999,
+    codFee: 0,
     maintenanceMode: false,
     logoUrl: "",
     bannerUrl: "",
@@ -101,6 +103,7 @@ export default function AdminSettingsPage() {
           currency: result.data.currency || "INR",
           timezone: result.data.timezone || "Asia/Kolkata",
           freeShippingThreshold: result.data.freeShippingThreshold !== undefined ? Number(result.data.freeShippingThreshold) : 999,
+          codFee: result.data.codFee !== undefined ? Number(result.data.codFee) : 0,
           maintenanceMode: Boolean(result.data.maintenanceMode),
           logoUrl: result.data.logoUrl || "",
           bannerUrl: result.data.bannerUrl || "",
@@ -160,6 +163,7 @@ export default function AdminSettingsPage() {
       formData.append("currency", settings.currency);
       formData.append("timezone", settings.timezone);
       formData.append("freeShippingThreshold", String(settings.freeShippingThreshold));
+      formData.append("codFee", String(settings.codFee || 0));
       formData.append("maintenanceMode", String(settings.maintenanceMode));
       if (settings.announcementText) {
         formData.append("announcementText", settings.announcementText);
@@ -392,6 +396,30 @@ export default function AdminSettingsPage() {
                   Agar order value ₹{settings.freeShippingThreshold} ya usse zyada hogi toh cart me delivery charge ₹0 ho jayega.
                 </p>
               </div>
+            </div>
+
+            {/* Cash on Delivery (COD) Fee Setting */}
+            <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold uppercase text-amber-900 dark:text-amber-300">
+                  Cash on Delivery (COD) Fee (₹)
+                </label>
+                <span className="text-[10px] font-bold bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100 px-2 py-0.5 rounded">
+                  Current: {settings.codFee > 0 ? `₹${settings.codFee}` : "Free (₹0)"}
+                </span>
+              </div>
+              <input
+                type="number"
+                name="codFee"
+                min={0}
+                step={1}
+                value={settings.codFee}
+                onChange={handleChange}
+                className="w-full p-3 bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-700 rounded-xl font-bold text-lg text-amber-700 dark:text-amber-400 focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+              <p className="mt-2 text-[11px] text-gray-600 dark:text-gray-300">
+                Set to 0 for free COD or add a small handling fee (applied only when Cash on Delivery is selected at checkout).
+              </p>
             </div>
 
             {/* Timezone */}

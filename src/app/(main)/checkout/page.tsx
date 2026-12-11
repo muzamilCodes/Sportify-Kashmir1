@@ -89,6 +89,8 @@ export default function CheckoutPage() {
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "razorpay">("razorpay");
+  const [codFee, setCodFee] = useState<number>(0);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState<number>(999);
   const [deliveryDate, setDeliveryDate] = useState("");
   const [updatingQuantity, setUpdatingQuantity] = useState<string | null>(null);
   const [deletingItem, setDeletingItem] = useState<string | null>(null);
@@ -310,7 +312,19 @@ export default function CheckoutPage() {
 
   const fetchPaymentConfigAndSavedMethods = async () => {
     try {
-      const cfgRes = await fetch(`${API_URL}/api/payment/config`, { cache: "no-store" });
+      const [cfgRes, settingsRes] = await Promise.all([
+        fetch(`${API_URL}/api/payment/config`, { cache: "no-store" }),
+        fetch(`${API_URL}/admin/public/settings`, { cache: "no-store" }).catch(() => null),
+      ]);
+      if (settingsRes && settingsRes.ok) {
+        const sJson = await settingsRes.json().catch(() => null);
+        if (sJson?.success && sJson.data) {
+          setCodFee(Math.max(0, Number(sJson.data.codFee || 0)));
+          if (sJson.data.freeShippingThreshold !== undefined) {
+            setFreeShippingThreshold(Number(sJson.data.freeShippingThreshold || 999));
+          }
+        }
+      }
       if (!cfgRes.ok) return;
       const cfgJson = await cfgRes.json();
       const useTempMode = Boolean(cfgJson?.data?.tempSavedCheckoutEnabled);
@@ -1206,7 +1220,8 @@ const handlePayment = () => {
 
 const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
 const shippingCost = 0;
-const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost);
+const activeCodFee = paymentMethod === "cod" ? codFee : 0;
+const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + activeCodFee);
 
 return (
   <div className="sk-page-shell">
@@ -1915,11 +1930,20 @@ return (
                   className="w-4 h-4 text-orange-500"
                 />
                 <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <IndianRupee className="w-5 h-5 text-green-600" />
-                    <span className="font-medium text-gray-900 dark:text-white">Cash on Delivery</span>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <IndianRupee className="w-5 h-5 text-green-600" />
+                      <span className="font-medium text-gray-900 dark:text-white">Cash on Delivery (COD)</span>
+                    </div>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300">
+                      {codFee > 0 ? `+₹${codFee} COD Fee` : "Free COD"}
+                    </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Pay when you receive the order</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {codFee > 0
+                      ? `Pay cash at your doorstep (₹${codFee} COD handling fee applies)`
+                      : "Pay cash when your parcel arrives at your doorstep"}
+                  </p>
                 </div>
               </label>
             </div>
@@ -1931,8 +1955,8 @@ return (
               <div className="flex items-center gap-3">
                 <Truck className="w-5 h-5 text-green-600" />
                 <div>
-                  <p className="text-sm font-medium text-gray-900">Free Delivery</p>
-                  <p className="text-xs text-gray-500">On orders above ₹999</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-white">Free Shipping</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">On orders above ₹{freeShippingThreshold}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -2061,6 +2085,12 @@ return (
                 <span>Shipping</span>
                 <span className="text-green-600 font-medium">Free</span>
               </div>
+              {activeCodFee > 0 && (
+                <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                  <span>COD Handling Fee</span>
+                  <span className="font-semibold text-amber-600">+₹{activeCodFee.toFixed(2)}</span>
+                </div>
+              )}
               <div className="border-t pt-3 mt-3">
                 <div className="flex justify-between font-bold text-lg">
                   <span>Total Amount</span>
@@ -2087,7 +2117,7 @@ return (
               ) : paymentMethod === "cod" ? (
                 <>
                   <IndianRupee className="w-5 h-5" />
-                  Place Order (COD)
+                  Place Order (COD • ₹{grandTotal.toFixed(0)})
                 </>
               ) : (
                 <>
