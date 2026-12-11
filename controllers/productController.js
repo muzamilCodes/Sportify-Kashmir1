@@ -459,26 +459,61 @@ exports.getProductsByCategory = async (req, res) => {
 
     const { Category } = require("../models/categoryModel");
     const cleanCategory = decodeURIComponent(category).trim();
-    const regexPattern = `^${cleanCategory.replace(/[-_]/g, "[-_\\s&/]*")}$`;
+    const aliasMap = {
+      fitness: "gym & fitness",
+      "gym-fitness": "gym & fitness",
+      "sports-shoes": "running",
+      shoes: "running",
+      boots: "running",
+      apparel: "sports wear",
+      "sports-wear": "sports wear",
+    };
+    const lookupName = aliasMap[cleanCategory.toLowerCase()] || cleanCategory;
+    const regexPattern = `^${lookupName.replace(/[-_]/g, "[-_\\s&/]*")}$`;
     let categoryDoc = await Category.findOne({
       name: { $regex: new RegExp(regexPattern, "i") },
     });
 
     if (!categoryDoc) {
       categoryDoc = await Category.findOne({
-        name: { $regex: new RegExp(cleanCategory.replace(/[-_]/g, ".*"), "i") },
+        name: { $regex: new RegExp(lookupName.replace(/[-_]/g, ".*"), "i") },
       });
     }
 
-    if (!categoryDoc) {
-      return resHandler(res, 200, "No products found in this category", []);
+    let products = [];
+    if (categoryDoc) {
+      products = await Product.find({
+        category: categoryDoc._id,
+        isAvailable: true,
+        isArchived: false
+      }).populate('category', 'name').populate('brand', 'name').sort({ createdAt: -1 }).lean();
     }
 
-    const products = await Product.find({
-      category: categoryDoc._id,
-      isAvailable: true,
-      isArchived: false
-    }).populate('category', 'name').populate('brand', 'name').sort({ createdAt: -1 }).lean();
+    // Fallback keyword match for virtual/slug categories (e.g. shoes, trophies, accessories)
+    if (products.length === 0) {
+      const keywordMap = {
+        accessories: "gloves|helmet|guard|mat|bag|sock|grip|bottle|band|net|shuttle|ball",
+        "cups-trophies": "trophy|cup|medal|pro|match|kit|championship|bat",
+      };
+      const keywordPattern =
+        keywordMap[cleanCategory.toLowerCase()] ||
+        cleanCategory.replace(/sports-/i, "").replace(/[-_]+/g, "|");
+      if (keywordPattern) {
+        products = await Product.find({
+          $or: [
+            { name: { $regex: keywordPattern, $options: "i" } },
+            { subcategory: { $regex: keywordPattern, $options: "i" } },
+            { tags: { $elemMatch: { $regex: keywordPattern, $options: "i" } } },
+          ],
+          isAvailable: true,
+          isArchived: false,
+        })
+          .populate("category", "name")
+          .populate("brand", "name")
+          .sort({ createdAt: -1 })
+          .lean();
+      }
+    }
 
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     if (products.length > 0) {
