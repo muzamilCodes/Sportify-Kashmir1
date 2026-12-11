@@ -160,6 +160,45 @@ export default function BlogPage() {
           MAIN CONTENT AREA
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-14 space-y-12">
+        {/* Built-in Cricket Bat Care Guides (Knocking-In, Oiling, Storage) */}
+        <section aria-labelledby="care-guides-heading" className="rounded-2xl bg-[#F5E9D3] dark:bg-[#1E293B] border border-amber-200 dark:border-slate-700 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="care-guides-heading" className="font-display text-xl font-extrabold text-[#0F172A] dark:text-white">
+                Kashmir Willow Care Guides: Knocking-In, Oiling &amp; Storage
+              </h2>
+              <p className="text-xs sm:text-sm text-[#0F172A]/80 dark:text-slate-300 mt-0.5">
+                Follow these workshop-approved steps to maximize bat punch and blade life.
+              </p>
+            </div>
+            <Link href="/maintenance-tips" className="sk-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+              <span>Full Care Checklist</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                title: "Knocking-In (2–4 Hours)",
+                desc: "Tap the face, edges, and toe gently at a 45° angle with a wooden mallet before leather ball play.",
+              },
+              {
+                title: "Raw Linseed Oiling",
+                desc: "Apply 1–2 thin coats on blade & edges only (avoid the splice) and dry flat for 24 hours.",
+              },
+              {
+                title: "Cool Dry Storage",
+                desc: "Store horizontally inside a breathable padded bat cover away from room heaters and damp walls.",
+              },
+            ].map((guide) => (
+              <div key={guide.title} className="rounded-xl bg-white dark:bg-[#0F172A] p-4 border border-amber-200/70 dark:border-slate-700">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">{guide.title}</h3>
+                <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1 leading-relaxed">{guide.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {loading ? (
           <div className="py-20 text-center space-y-3">
             <Loader2 className="w-12 h-12 animate-spin text-orange-500 mx-auto" />

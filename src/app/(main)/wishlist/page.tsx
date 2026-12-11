@@ -156,6 +156,26 @@ export default function WishlistPage() {
           )}
         </div>
 
+        {/* Price-Drop & Sale Alerts on Wishlist Items */}
+        {wishlistItems.some((item) => (item.discount || 0) > 0) && (
+          <div className="mb-6 rounded-2xl bg-[#F5E9D3] dark:bg-slate-800 border border-amber-200 dark:border-slate-700 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-[#0F172A] dark:text-white">
+                Price-Drop Alert on Your Saved Gear
+              </p>
+              <p className="text-xs text-[#64748B] dark:text-slate-300 mt-0.5">
+                {wishlistItems.filter((item) => (item.discount || 0) > 0).length} item(s) in your wishlist are currently discounted.
+              </p>
+            </div>
+            <Link
+              href="/checkout"
+              className="sk-btn-primary px-4 py-2 text-xs inline-flex items-center"
+            >
+              Checkout Now
+            </Link>
+          </div>
+        )}
+
         {/* Wishlist Items */}
         {wishlistItems.length === 0 ? (
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xs border border-gray-200 dark:border-gray-700 p-10 text-center">

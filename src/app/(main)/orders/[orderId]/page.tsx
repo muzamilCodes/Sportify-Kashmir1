@@ -347,17 +347,25 @@ export default function OrderDetailPage() {
           >
             ← Back to Orders
           </Link>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`https://wa.me/919682645127?text=${encodeURIComponent(`Assalamu Alaikum Sportify Kashmir! Please send tracking & SMS/WhatsApp delivery updates for Order #${order.orderId || order._id.slice(-8)} (Status: ${getStatusLabel(order.orderStatus)}${order.trackingId ? `, Tracking ID: ${order.trackingId}` : ""}).`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-green-700 text-white text-xs font-semibold transition"
+            >
+              WhatsApp Tracking Updates
+            </a>
             <button
               onClick={downloadInvoice}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100 text-xs font-semibold transition"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100 text-xs font-semibold transition cursor-pointer"
               title="Download Tax Invoice"
             >
               <Download className="w-4 h-4" /> Download Invoice
             </button>
             <button
               onClick={shareOrder}
-              className="p-2 text-gray-500 hover:text-gray-700 rounded-lg border"
+              className="p-2 text-gray-500 hover:text-gray-700 rounded-lg border cursor-pointer"
               title="Share Order"
             >
               <Share2 className="w-4 h-4" />

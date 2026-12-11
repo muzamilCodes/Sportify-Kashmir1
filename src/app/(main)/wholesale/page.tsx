@@ -41,7 +41,7 @@ const BULK_TIERS = [
   {
     range: "50+ Bulk Units",
     discount: "25% - 30% OFF",
-    perks: ["Wholesale Factory Pricing", "Custom Club Logo Printing", "Direct Srinagar Warehouse Dispatch", "Flexible Institutional Credit"],
+    perks: ["Wholesale Factory Pricing", "Custom Club Logo Printing", "Direct Handwara Dispatch", "Flexible Institutional Credit"],
     color: "from-purple-600 to-pink-600",
     badge: "Institutions & Clubs",
   },
@@ -200,8 +200,48 @@ export default function WholesalePage() {
               Popular Bulk Packages for Kashmiri Clubs
             </h2>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Customized combinations ready for immediate dispatch from our Srinagar warehouse
+              Customized combinations ready for direct dispatch from our Handwara, Kashmir hub
             </p>
+          </div>
+
+          {/* Institutional Bulk Reference Price List */}
+          <div className="mb-8 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-[#0F172A] text-white">
+                <tr>
+                  <th className="py-3 px-4 font-bold">Academy Pack / Product Line</th>
+                  <th className="py-3 px-4 font-bold">Min Qty</th>
+                  <th className="py-3 px-4 font-bold">10–25 Units Rate</th>
+                  <th className="py-3 px-4 font-bold">26+ Units Rate</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
+                <tr>
+                  <td className="py-3 px-4 font-semibold">Kashmir Willow Grade 2 Bats (Leather Ball)</td>
+                  <td className="py-3 px-4">10 Bats</td>
+                  <td className="py-3 px-4 font-bold text-[#F97316]">₹1,450 / bat</td>
+                  <td className="py-3 px-4 font-bold text-[#15803D]">₹1,250 / bat</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-semibold">Kashmir Willow Tennis Ball Scoop Bats</td>
+                  <td className="py-3 px-4">12 Bats</td>
+                  <td className="py-3 px-4 font-bold text-[#F97316]">₹790 / bat</td>
+                  <td className="py-3 px-4 font-bold text-[#15803D]">₹680 / bat</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-semibold">4-Piece Season Alum Leather Match Balls (Dozen)</td>
+                  <td className="py-3 px-4">2 Boxes</td>
+                  <td className="py-3 px-4 font-bold text-[#F97316]">₹3,400 / box</td>
+                  <td className="py-3 px-4 font-bold text-[#15803D]">₹2,950 / box</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-semibold">Complete School / Academy Kit Bag (Bat + Pads + Gloves)</td>
+                  <td className="py-3 px-4">10 Kits</td>
+                  <td className="py-3 px-4 font-bold text-[#F97316]">₹4,800 / kit</td>
+                  <td className="py-3 px-4 font-bold text-[#15803D]">₹4,200 / kit</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">

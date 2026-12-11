@@ -37,6 +37,8 @@ interface CartItem {
   price: number;
   color?: string;
   size?: string;
+  customName?: string;
+  customizationFee?: number;
 }
 
 export default function CartPage() {
@@ -79,7 +81,8 @@ export default function CartPage() {
     if (item.productId.discount && item.productId.discount > 0) {
       price = price - (price * item.productId.discount) / 100;
     }
-    return Math.round(price);
+    const fee = Number(item.customizationFee || 0);
+    return Math.round(price) + fee;
   };
 
   const fetchCart = async () => {
@@ -376,11 +379,16 @@ export default function CartPage() {
                           </button>
                         </div>
 
-                        {/* Price */}
-                        <div className="flex items-center gap-2 mt-2">
+                        {/* Price & Customization Add-On */}
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
                           <span className="text-xl font-bold text-gray-900">
                             ₹{discountedPrice.toLocaleString("en-IN")}
                           </span>
+                          {(item.customizationFee || 0) > 0 && (
+                            <span className="text-[11px] font-bold bg-[#F5E9D3] text-[#0F172A] px-2 py-0.5 rounded-full">
+                              Includes +₹{item.customizationFee} Custom Name{item.customName ? `: ${item.customName}` : ""}
+                            </span>
+                          )}
                           {hasDiscount && (
                             <>
                               <span className="text-sm text-gray-400 line-through">
@@ -491,22 +499,31 @@ export default function CartPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Enter Coupon / Spin Code"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                      className="flex-1 px-3 py-2 text-xs border border-zinc-200 dark:border-zinc-700 rounded-xl uppercase font-mono tracking-wider bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:border-orange-500"
-                    />
+                  <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={applyCoupon}
-                      disabled={validatingCoupon || !couponCode.trim()}
-                      className="px-4 py-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1 shrink-0"
+                      onClick={() => setCouponCode("FIRST10")}
+                      className="w-full text-left px-3 py-1.5 rounded-lg bg-[#F5E9D3]/80 text-[#0F172A] text-[11px] font-bold hover:bg-[#F5E9D3] transition cursor-pointer"
                     >
-                      {validatingCoupon ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Apply"}
+                      New Customer? Tap to autofill <span className="text-[#F97316]">FIRST10</span> (10% OFF ₹999+)
                     </button>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Enter Coupon (e.g. FIRST10)"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        className="flex-1 px-3 py-2 text-xs border border-zinc-200 dark:border-zinc-700 rounded-xl uppercase font-mono tracking-wider bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:border-orange-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={applyCoupon}
+                        disabled={validatingCoupon || !couponCode.trim()}
+                        className="px-4 py-2 bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-[#0F172A] text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1 shrink-0"
+                      >
+                        {validatingCoupon ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Apply"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

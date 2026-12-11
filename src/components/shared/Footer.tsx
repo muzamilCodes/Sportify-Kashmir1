@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
+import { STORE_CONFIG } from "@/lib/storeConfig";
 
 function Link(props: React.ComponentProps<typeof NextLink>) {
   return <NextLink prefetch={false} {...props} />;
@@ -25,13 +26,13 @@ export default function Footer() {
 
   const quickLinks = [
     { name: "Shop All", link: "/products" },
-    { name: "Blog & Guides", link: "/blog" },
+    { name: "Bat Finder Quiz", link: "/bat-finder" },
+    { name: "Combo Bundles", link: "/bundles" },
+    { name: "Workshop Story", link: "/about" },
+    { name: "Blog & Care Guides", link: "/blog" },
+    { name: "Wholesale & Bulk", link: "/wholesale" },
     { name: "Track Orders", link: "/orders" },
     { name: "Wishlist", link: "/wishlist" },
-    { name: "Product Guides", link: "/product-guides" },
-    { name: "Wholesale & Bulk", link: "/wholesale" },
-    { name: "Return Policy", link: "/return-policy" },
-    { name: "Contact Support", link: "/contact" },
   ];
 
   const categories = [
@@ -60,29 +61,61 @@ export default function Footer() {
             <p className="text-xs text-zinc-300 leading-relaxed">
               Valley&apos;s authentic cricket &amp; sports equipment.
             </p>
-            <div className="flex items-center gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <a
-                href="https://wa.me/919682645127"
+                href={STORE_CONFIG.social.whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-7 h-7 rounded bg-zinc-900 hover:bg-emerald-600 text-zinc-200 hover:text-white flex items-center justify-center transition"
-                aria-label="Chat on WhatsApp"
+                className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-[#16A34A] text-slate-200 hover:text-white flex items-center justify-center transition"
+                aria-label="WhatsApp Sportify Kashmir"
+                title="WhatsApp"
               >
-                <MessageCircle size={13} />
+                <MessageCircle size={15} />
               </a>
               <a
-                href="mailto:sportify68@gmail.com"
-                className="w-7 h-7 rounded bg-zinc-900 hover:bg-orange-500 text-zinc-200 hover:text-white flex items-center justify-center transition"
-                aria-label="Email Sportify Kashmir"
+                href={STORE_CONFIG.social.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
+                aria-label="Instagram Sportify Kashmir"
+                title="Instagram"
               >
-                <Mail size={13} />
+                <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="2">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                </svg>
+              </a>
+              <a
+                href={STORE_CONFIG.social.youtube}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-[#DC2626] text-slate-200 hover:text-white flex items-center justify-center transition"
+                aria-label="YouTube Sportify Kashmir"
+                title="YouTube"
+              >
+                <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="2">
+                  <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
+                  <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
+                </svg>
+              </a>
+              <a
+                href={STORE_CONFIG.social.googleBusiness}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
+                aria-label="Google Business Profile"
+                title="Google Business Profile"
+              >
+                <MapPin size={15} />
               </a>
               <Link
                 href="/blog"
-                className="w-7 h-7 rounded bg-zinc-900 hover:bg-orange-500 text-zinc-200 hover:text-white flex items-center justify-center transition"
-                aria-label="Sports Guides Blog"
+                className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
+                aria-label="Sports Care Guides Blog"
+                title="Blog"
               >
-                <BookOpen size={13} />
+                <BookOpen size={15} />
               </Link>
             </div>
           </div>

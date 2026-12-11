@@ -402,6 +402,87 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {/* Sangam & Anantnag Workshop Story, Photos & Video */}
+      <section aria-labelledby="workshop-media-heading" className="py-16 bg-[#F5E9D3] dark:bg-[#1E293B]">
+        <div className="container mx-auto px-4 max-w-6xl space-y-8">
+          <div className="text-center max-w-2xl mx-auto">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#0F172A] text-white text-xs font-bold mb-3">
+              Sangam &amp; Anantnag Workshops
+            </span>
+            <h2 id="workshop-media-heading" className="font-display text-3xl font-extrabold text-[#0F172A] dark:text-white">
+              Inside Our Kashmir Willow Crafting Process
+            </h2>
+            <p className="text-sm text-[#0F172A]/80 dark:text-slate-300 mt-2">
+              Hand-curing willow clefts in Sangam and Anantnag before final balance checks and dispatch from Handwara, Qalamabad.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                img: "/hero-banner-1.webp",
+                title: "1. Cleft Seasoning & Pressing",
+                desc: "Air-dried Kashmir willow billets are inspected for straight grains and hydraulic-pressed for clean ping.",
+              },
+              {
+                img: "/hero-banner-2.webp",
+                title: "2. Spine Shaping & Cane Handle",
+                desc: "Singapore cane handles are spliced to match Short Handle, Long Handle, Harrow, and Youth grips.",
+              },
+              {
+                img: "/hero-banner-3.webp",
+                title: "3. Knocking & Quality Dispatch",
+                desc: "Oiling, toe-guard fitting, and weight verification before shipping from Handwara across Kashmir & India.",
+              },
+            ].map((stage) => (
+              <div key={stage.title} className="rounded-2xl overflow-hidden bg-white dark:bg-[#0F172A] border border-amber-200 dark:border-slate-700 shadow-sm">
+                <img
+                  src={stage.img}
+                  alt={stage.title}
+                  width={600}
+                  height={320}
+                  loading="lazy"
+                  className="w-full h-44 object-cover"
+                />
+                <div className="p-4">
+                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white">{stage.title}</h3>
+                  <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1 leading-relaxed">{stage.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-2 max-w-xl">
+              <h3 className="font-display text-xl font-bold">
+                Watch Bat Making &amp; Knocking-In From Sangam Workshops
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                See cleft shaping, mallet knocking, linseed oiling, and ping tests on our YouTube channel or book a live workshop video call on WhatsApp before your bat ships.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <a
+                href="https://www.youtube.com/@sportifykashmir"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sk-btn-primary px-5 py-2.5 text-xs sm:text-sm inline-flex items-center"
+              >
+                Watch Workshop Videos
+              </a>
+              <a
+                href="https://wa.me/919682645127?text=Assalamu%20Alaikum%20Sportify%20Kashmir!%20Please%20share%20a%20live%20workshop%20video%20of%20your%20Sangam%20bats."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sk-btn-cart px-5 py-2.5 text-xs sm:text-sm inline-flex items-center"
+              >
+                Request Live Bat Video
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Mission Section */}
       <section id="mission" className="py-24 bg-gradient-to-br from-blue-50 via-white to-indigo-50">
         <div className="container mx-auto px-4">

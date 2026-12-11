@@ -128,12 +128,17 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "SportsActivityLocation",
-              "name": "Sportify Kashmir",
-              "image": "https://sportify-kashmir1.vercel.app/logo.png",
+              "@type": ["SportingGoodsStore", "LocalBusiness"],
+              "name": STORE_CONFIG.name,
+              "image": `${SITE_URL}/logo.png`,
               "description": `Handwara-based Kashmir willow cricket bat and sports store finished in Sangam & Anantnag workshops. ${STORE_CONFIG.shippingPromiseDetailed}.`,
-              "url": "https://sportify-kashmir1.vercel.app",
+              "url": SITE_URL,
               "telephone": "+91-9682645127",
+              "sameAs": [
+                STORE_CONFIG.social.instagram,
+                STORE_CONFIG.social.youtube,
+                STORE_CONFIG.social.googleBusiness,
+              ],
               "address": {
                 "@type": "PostalAddress",
                 "streetAddress": "Main Market Qalamabad, Handwara",

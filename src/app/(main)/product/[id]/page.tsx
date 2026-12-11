@@ -84,6 +84,15 @@ interface Product {
   brand?: { _id: string; name: string } | string;
   tags: string[];
   onSale?: boolean;
+  batSpecs?: {
+    weightRange?: string;
+    willowGrade?: string;
+    grains?: string;
+    handleType?: string;
+    batSize?: string;
+    pressing?: string;
+    ballType?: string;
+  };
   createdAt: string;
 }
 
@@ -126,6 +135,8 @@ export default function ProductDetailPage() {
   });
   const [selectedColor, setSelectedColor] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
+  const [includeBatCustom, setIncludeBatCustom] = useState(false);
+  const [batCustomName, setBatCustomName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [wishlist, setWishlist] = useState<string[]>([]);
@@ -513,6 +524,12 @@ export default function ProductDetailPage() {
         quantity,
         color: selectedColor,
         size: selectedSize,
+        ...(includeBatCustom
+          ? {
+              includeCustomization: true,
+              customName: batCustomName.trim() || "Custom Sticker",
+            }
+          : {}),
       };
       if (!token && cartId) body.cartId = cartId;
 
@@ -559,6 +576,12 @@ export default function ProductDetailPage() {
           quantity,
           color: selectedColor,
           size: selectedSize,
+          ...(includeBatCustom
+            ? {
+                includeCustomization: true,
+                customName: batCustomName.trim() || "Custom Sticker",
+              }
+            : {}),
         }),
       });
 
@@ -1040,6 +1063,43 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
+              {/* Bat Customisation Paid Add-On & Combo Bundles (for Cricket Products) */}
+              {isCricketProduct && (
+                <div className="mb-5 space-y-3">
+                  <div className="p-3.5 rounded-xl bg-[#F5E9D3]/60 dark:bg-zinc-800/80 border border-amber-200 dark:border-zinc-700">
+                    <label className="flex items-center justify-between gap-2 cursor-pointer">
+                      <span className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white">
+                        <input
+                          type="checkbox"
+                          checked={includeBatCustom}
+                          onChange={(e) => setIncludeBatCustom(e.target.checked)}
+                          className="w-4 h-4 accent-[#F97316]"
+                        />
+                        <span>Add Custom Name Engraving &amp; Sticker</span>
+                      </span>
+                      <span className="text-xs font-extrabold text-[#F97316]">+₹199</span>
+                    </label>
+                    {includeBatCustom && (
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={batCustomName}
+                        onChange={(e) => setBatCustomName(e.target.value)}
+                        placeholder="Enter player name / initials (max 24 chars)"
+                        className="mt-2.5 w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-[#0F172A] dark:text-white outline-none focus:border-[#F97316]"
+                      />
+                    )}
+                  </div>
+                  <Link
+                    href="/bundles"
+                    className="flex items-center justify-between p-3 rounded-xl border border-[#16A34A]/40 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/70 text-xs font-bold text-[#15803D] dark:text-emerald-300 transition"
+                  >
+                    <span>Build Match Kit Combo (Bat + Grip + Ball + Toe Guard)</span>
+                    <span className="underline">Save 10% →</span>
+                  </Link>
+                </div>
+              )}
+
               {/* Action Buttons (Cricket Green Add to Cart, Orange Buy Now, Outlined Secondary) */}
               <div className="space-y-3 mb-6">
                 <div className="flex flex-col sm:flex-row gap-3">
@@ -1314,6 +1374,48 @@ export default function ProductDetailPage() {
                     <span className="w-32 text-gray-500 dark:text-gray-400">Sizes</span>
                     <span className="text-gray-900 dark:text-white font-medium">{product.sizes?.join(", ") || "N/A"}</span>
                   </div>
+                  {product.batSpecs?.willowGrade && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Willow Grade</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.willowGrade}</span>
+                    </div>
+                  )}
+                  {product.batSpecs?.weightRange && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Weight Range</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.weightRange}</span>
+                    </div>
+                  )}
+                  {product.batSpecs?.grains && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Grains</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.grains}</span>
+                    </div>
+                  )}
+                  {product.batSpecs?.handleType && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Handle Type</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.handleType}</span>
+                    </div>
+                  )}
+                  {product.batSpecs?.batSize && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Bat Size</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.batSize}</span>
+                    </div>
+                  )}
+                  {product.batSpecs?.pressing && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Pressing</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.pressing}</span>
+                    </div>
+                  )}
+                  {product.batSpecs?.ballType && (
+                    <div className="flex py-2 border-b border-gray-100 dark:border-gray-700">
+                      <span className="w-32 text-gray-500 dark:text-gray-400">Ball Type</span>
+                      <span className="text-gray-900 dark:text-white font-medium">{product.batSpecs.ballType}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

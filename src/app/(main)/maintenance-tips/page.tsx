@@ -5,33 +5,33 @@ import { Wrench, Droplet, Sun, Shield, CheckCircle } from "lucide-react";
 export default function MaintenanceTipsPage() {
   const tips = [
     {
-      title: "Cricket Bat Care",
+      title: "1. Knocking-In Your Bat",
       icon: <Wrench className="w-6 h-6" />,
       tips: [
-        "Knock in your new bat before use",
-        "Apply linseed oil regularly",
-        "Store in a cool, dry place",
-        "Avoid using on wet pitches",
+        "Use a wooden bat mallet at 45° angle across edges & toe (never hit sharp 90° edges directly)",
+        "Complete 2–4 hours of gradual knocking before facing a hard leather ball",
+        "Check seam marks with an old leather ball before taking the bat into match play",
+        "Applies especially to leather ball Grade 1–3 Kashmir willow clefts",
       ],
     },
     {
-      title: "Football Boots Maintenance",
+      title: "2. Linseed Oiling Guide",
       icon: <Droplet className="w-6 h-6" />,
       tips: [
-        "Clean after every use",
-        "Remove mud and dirt immediately",
-        "Air dry naturally, away from direct heat",
-        "Use shoe trees to maintain shape",
+        "Apply 1–2 thin coats of raw linseed oil only on the face, toe, and back (2–3 teaspoons total)",
+        "Avoid soaking the splice / handle joint where the cane meets the willow blade",
+        "Let the oiled blade cure flat for 24 hours before knocking-in or reapplying scuff sheets",
+        "Light re-oiling once every 2–3 months prevents surface cracking in dry winter weather",
       ],
     },
     {
-      title: "Gym Equipment Care",
+      title: "3. Storing & Season Protection",
       icon: <Sun className="w-6 h-6" />,
       tips: [
-        "Wipe down after each use",
-        "Check for loose bolts regularly",
-        "Lubricate moving parts",
-        "Keep away from moisture",
+        "Store horizontally in a cool, ventilated padded cover away from heaters & direct sunlight",
+        "Install a rubber toe guard and wipe damp mud off immediately after wet outfield sessions",
+        "Do not keep bats inside hot parked car trunks or beside damp concrete walls",
+        "Apply an extratec scuff sheet after oiling dries to protect faces from seam impact",
       ],
     },
   ];

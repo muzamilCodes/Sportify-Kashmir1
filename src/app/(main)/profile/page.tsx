@@ -1,5 +1,6 @@
 "use client";
 
+import ShoppingAlertsCard from "@/components/shared/ShoppingAlertsCard";
 import {
   Camera,
   Heart,
@@ -1224,9 +1225,10 @@ function ProfileContent() {
           </Link>
         )}
 
-        {/* ═══════════════════════════════════════════════════════════════════════
-            AMAZON-STYLE 4-PILL QUICK SHORTCUT STRIP (HIGH PRIORITY ON MOBILE)
-        ═══════════════════════════════════════════════════════════════════════ */}
+        {/* Abandoned Cart Reminders, Wishlist Price Drops & First Order Code */}
+        <ShoppingAlertsCard />
+
+        {/* 4 Quick Shortcuts */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
           {/* Quick 1: Orders */}
           <Link

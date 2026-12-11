@@ -33,6 +33,15 @@ export default function AddProductPage() {
   const [colors, setColors] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
+  const [batSpecs, setBatSpecs] = useState({
+    weightRange: "",
+    willowGrade: "",
+    grains: "",
+    handleType: "",
+    batSize: "",
+    pressing: "",
+    ballType: "",
+  });
   const [newColor, setNewColor] = useState("");
   const [newSize, setNewSize] = useState("");
   const [newTag, setNewTag] = useState("");
@@ -216,6 +225,9 @@ export default function AddProductPage() {
       if (colors.length > 0) data.append("colors", colors.join(","));
       if (sizes.length > 0) data.append("sizes", sizes.join(","));
       if (tags.length > 0) data.append("tags", tags.join(","));
+      if (Object.values(batSpecs).some((v) => String(v || "").trim().length > 0)) {
+        data.append("batSpecs", JSON.stringify(batSpecs));
+      }
 
       images.forEach((image) => data.append("images", image));
 
@@ -640,6 +652,74 @@ export default function AddProductPage() {
               </div>
             ))}
             {sizes.length === 0 && <p className="text-sm text-gray-400">No sizes added yet</p>}
+          </div>
+        </div>
+
+        {/* Cricket Bat Specifications (Optional) */}
+        <div className="bg-white rounded-xl shadow-sm border p-6 space-y-4">
+          <h2 className="text-xl font-semibold">Cricket Bat Specifications (Optional)</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <input
+              type="text"
+              placeholder="Weight Range (e.g. 1160g - 1210g)"
+              value={batSpecs.weightRange}
+              onChange={(e) => setBatSpecs({ ...batSpecs, weightRange: e.target.value })}
+              className="p-2.5 border rounded-lg"
+            />
+            <select
+              value={batSpecs.willowGrade}
+              onChange={(e) => setBatSpecs({ ...batSpecs, willowGrade: e.target.value })}
+              className="p-2.5 border rounded-lg bg-white"
+            >
+              <option value="">Willow Grade</option>
+              <option value="Grade 1">Grade 1</option>
+              <option value="Grade 2">Grade 2</option>
+              <option value="Grade 3">Grade 3</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Grains (e.g. 6-8 straight grains)"
+              value={batSpecs.grains}
+              onChange={(e) => setBatSpecs({ ...batSpecs, grains: e.target.value })}
+              className="p-2.5 border rounded-lg"
+            />
+            <select
+              value={batSpecs.handleType}
+              onChange={(e) => setBatSpecs({ ...batSpecs, handleType: e.target.value })}
+              className="p-2.5 border rounded-lg bg-white"
+            >
+              <option value="">Handle Type</option>
+              <option value="Short Handle">Short Handle</option>
+              <option value="Long Handle">Long Handle</option>
+            </select>
+            <select
+              value={batSpecs.batSize}
+              onChange={(e) => setBatSpecs({ ...batSpecs, batSize: e.target.value })}
+              className="p-2.5 border rounded-lg bg-white"
+            >
+              <option value="">Bat Size</option>
+              <option value="SH">SH</option>
+              <option value="LH">LH</option>
+              <option value="Harrow">Harrow</option>
+              <option value="Youth">Youth</option>
+            </select>
+            <select
+              value={batSpecs.ballType}
+              onChange={(e) => setBatSpecs({ ...batSpecs, ballType: e.target.value })}
+              className="p-2.5 border rounded-lg bg-white"
+            >
+              <option value="">Ball Type</option>
+              <option value="Leather">Leather</option>
+              <option value="Tennis">Tennis</option>
+              <option value="Both">Both</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Pressing (e.g. Hard Pressed)"
+              value={batSpecs.pressing}
+              onChange={(e) => setBatSpecs({ ...batSpecs, pressing: e.target.value })}
+              className="p-2.5 border rounded-lg sm:col-span-3"
+            />
           </div>
         </div>
 

@@ -27,6 +27,15 @@ interface Product {
   stock: number;
   rating?: number;
   reviewCount?: number;
+  batSpecs?: {
+    weightRange?: string;
+    willowGrade?: string;
+    grains?: string;
+    handleType?: string;
+    batSize?: string;
+    pressing?: string;
+    ballType?: string;
+  };
 }
 
 interface Category {
@@ -62,6 +71,11 @@ function ProductsContent() {
   const [selectedColor, setSelectedColor] = useState("all");
   const [minRating, setMinRating] = useState(0);
   const [availability, setAvailability] = useState("all");
+  const [willowGrade, setWillowGrade] = useState("all");
+  const [ballTypeFilter, setBallTypeFilter] = useState("all");
+  const [handleTypeFilter, setHandleTypeFilter] = useState("all");
+  const [batSizeFilter, setBatSizeFilter] = useState("all");
+  const [weightFilter, setWeightFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -267,6 +281,46 @@ function ProductsContent() {
       );
     }
 
+    if (willowGrade !== "all") {
+      filtered = filtered.filter((p) => {
+        const g = (p.batSpecs?.willowGrade || `${p.name} ${p.description || ""}`).toLowerCase();
+        return g.includes(willowGrade.toLowerCase());
+      });
+    }
+
+    if (ballTypeFilter !== "all") {
+      filtered = filtered.filter((p) => {
+        const b = (p.batSpecs?.ballType || `${p.name} ${p.description || ""}`).toLowerCase();
+        return b.includes(ballTypeFilter.toLowerCase()) || b.includes("both");
+      });
+    }
+
+    if (handleTypeFilter !== "all") {
+      filtered = filtered.filter((p) => {
+        const h = (p.batSpecs?.handleType || `${p.name} ${p.description || ""}`).toLowerCase();
+        return h.includes(handleTypeFilter.toLowerCase());
+      });
+    }
+
+    if (batSizeFilter !== "all") {
+      filtered = filtered.filter((p) => {
+        const s = `${p.batSpecs?.batSize || ""} ${(p.sizes || []).join(" ")} ${p.name}`.toLowerCase();
+        return s.includes(batSizeFilter.toLowerCase());
+      });
+    }
+
+    if (weightFilter !== "all") {
+      filtered = filtered.filter((p) => {
+        const wText = (p.batSpecs?.weightRange || `${p.name} ${p.description || ""}`).toLowerCase();
+        const match = wText.match(/(\d{3,4})\s*g/);
+        const grams = match ? Number(match[1]) : 0;
+        if (weightFilter === "light") return grams > 0 ? grams < 1160 : wText.includes("light");
+        if (weightFilter === "medium") return grams > 0 ? grams >= 1160 && grams <= 1220 : true;
+        if (weightFilter === "heavy") return grams > 0 ? grams > 1220 : wText.includes("heavy");
+        return true;
+      });
+    }
+
     const sorted = [...filtered];
     switch (sortBy) {
       case "price-low":
@@ -285,12 +339,12 @@ function ProductsContent() {
     }
 
     return sorted;
-  }, [products, searchTerm, selectedCategory, selectedBrand, selectedSize, selectedColor, minRating, availability, priceRange, sortBy]);
+  }, [products, searchTerm, selectedCategory, selectedBrand, selectedSize, selectedColor, minRating, availability, willowGrade, ballTypeFilter, handleTypeFilter, batSizeFilter, weightFilter, priceRange, sortBy]);
 
   // Reset to page 1 on filter/search change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedCategory, selectedBrand, selectedSize, selectedColor, minRating, availability, priceRange, sortBy]);
+  }, [searchTerm, selectedCategory, selectedBrand, selectedSize, selectedColor, minRating, availability, willowGrade, ballTypeFilter, handleTypeFilter, batSizeFilter, weightFilter, priceRange, sortBy]);
 
   // Paginated items for DOM reduction & super fast rendering
   const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE) || 1;
@@ -364,6 +418,11 @@ function ProductsContent() {
     setSelectedColor("all");
     setMinRating(0);
     setAvailability("all");
+    setWillowGrade("all");
+    setBallTypeFilter("all");
+    setHandleTypeFilter("all");
+    setBatSizeFilter("all");
+    setWeightFilter("all");
     setPriceRange({ min: 0, max: 50000 });
     setSortBy("newest");
     setCurrentPage(1);
@@ -622,6 +681,68 @@ function ProductsContent() {
                     <option value="all">All products</option>
                     <option value="in-stock">In stock</option>
                     <option value="out-of-stock">Out of stock</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Cricket Bat Spec Filters */}
+              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-700">
+                <p className="text-xs font-bold text-[#0F172A] dark:text-white mb-2">
+                  Cricket Bat Filters (Grade, Ball Type, Handle, Size &amp; Weight)
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <select
+                    aria-label="Filter by willow grade"
+                    value={willowGrade}
+                    onChange={(e) => setWillowGrade(e.target.value)}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  >
+                    <option value="all">Any Grade</option>
+                    <option value="Grade 1">Grade 1</option>
+                    <option value="Grade 2">Grade 2</option>
+                    <option value="Grade 3">Grade 3</option>
+                  </select>
+                  <select
+                    aria-label="Filter by ball type"
+                    value={ballTypeFilter}
+                    onChange={(e) => setBallTypeFilter(e.target.value)}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  >
+                    <option value="all">Any Ball</option>
+                    <option value="Leather">Leather Ball</option>
+                    <option value="Tennis">Tennis Ball</option>
+                  </select>
+                  <select
+                    aria-label="Filter by handle type"
+                    value={handleTypeFilter}
+                    onChange={(e) => setHandleTypeFilter(e.target.value)}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  >
+                    <option value="all">Any Handle</option>
+                    <option value="Short Handle">Short Handle</option>
+                    <option value="Long Handle">Long Handle</option>
+                  </select>
+                  <select
+                    aria-label="Filter by bat size"
+                    value={batSizeFilter}
+                    onChange={(e) => setBatSizeFilter(e.target.value)}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  >
+                    <option value="all">Any Size</option>
+                    <option value="SH">SH (Short Handle)</option>
+                    <option value="Harrow">Harrow</option>
+                    <option value="Youth">Youth / Size 4-6</option>
+                  </select>
+                  <select
+                    aria-label="Filter by weight range"
+                    value={weightFilter}
+                    onChange={(e) => setWeightFilter(e.target.value)}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  >
+                    <option value="all">Any Weight</option>
+                    <option value="light">Light (&lt;1160g)</option>
+                    <option value="medium">Medium (1160–1220g)</option>
+                    <option value="heavy">Heavy (&gt;1220g)</option>
                   </select>
                 </div>
               </div>
