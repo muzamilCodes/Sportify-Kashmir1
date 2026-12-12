@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ═══════════════════════════════════════════════════════════════════
    SPORTIFY KASHMIR — Design System
@@ -50,17 +51,19 @@
   --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
   --shadow-brand: 0 4px 20px rgba(249, 115, 22, 0.25);
 
-  /* Radius */
+  /* Radius (12px cards & buttons) */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
+  --radius-card: 12px;
+  --radius-button: 12px;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
   --radius-full: 9999px;
 
-  /* Transitions */
+  /* Transitions (150ms crisp UI hover/press) */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-base: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ─── Dark Theme (Navy Cricket Palette) ───────────────────────────── */
@@ -646,9 +649,24 @@ body {
   padding-bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px));
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .has-bottom-nav {
     padding-bottom: 0;
+  }
+}
+
+.sk-container {
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (min-width: 768px) {
+  .sk-container {
+    padding-left: 24px;
+    padding-right: 24px;
   }
 }
 
