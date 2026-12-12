@@ -150,7 +150,7 @@ export default function AmazonHeroCarousel() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full min-h-[430px] lg:h-[min(68vh,530px)] lg:min-h-[460px] bg-[#0F172A] text-[#F8FAFC] overflow-hidden select-none flex items-center"
+      className="relative w-full min-h-[420px] lg:h-[min(66vh,520px)] lg:min-h-[450px] bg-[#0F172A] text-[#F8FAFC] overflow-hidden select-none flex items-center"
     >
       {/* Subtle radial studio glow in background */}
       <div
@@ -158,11 +158,11 @@ export default function AmazonHeroCarousel() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_60%_at_75%_50%,rgba(249,115,22,0.18),transparent_70%)]"
       />
 
-      <div className="container max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4 sm:py-5 lg:py-6 relative z-10 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-8 items-center">
+      <div className="container max-w-[1440px] mx-auto px-4 sm:px-6 md:px-14 lg:px-16 pt-3 pb-9 sm:pt-4 sm:pb-10 lg:py-6 lg:pb-10 relative z-10 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 lg:gap-8 items-center">
           {/* Right / Mobile-Top Product Image Showcase */}
           <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center justify-center relative">
-            <div className="relative w-full max-w-[210px] h-[168px] sm:max-w-[280px] sm:h-[220px] lg:max-w-[390px] lg:h-[360px] rounded-2xl flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.22)_0%,rgba(15,23,42,0.92)_72%)] border border-white/10 shadow-2xl">
+            <div className="relative w-full max-w-[170px] h-[126px] sm:max-w-[260px] sm:h-[200px] lg:max-w-[380px] lg:h-[340px] rounded-2xl flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.22)_0%,rgba(15,23,42,0.92)_72%)] border border-white/10 shadow-2xl">
               <Image
                 src={slide.image}
                 alt={slide.imageAlt}
@@ -206,7 +206,7 @@ export default function AmazonHeroCarousel() {
           </div>
 
           {/* Left / Mobile-Bottom Headline, Description, Actions & Trust Strip */}
-          <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-center space-y-2.5 sm:space-y-3.5 text-left">
+          <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-center space-y-2 sm:space-y-3 text-left">
             <div className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#F5E9D3]/15 border border-[#F97316]/50 text-[#F5E9D3]">
               <Award size={12} className="text-[#F97316] shrink-0" />
               <span>{slide.badge}</span>
@@ -237,7 +237,7 @@ export default function AmazonHeroCarousel() {
             </p>
 
             {/* Primary & Secondary Buttons: Full width stacked on mobile (min 48px), side-by-side on desktop */}
-            <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+            <div className="pt-0.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
               <Link
                 href={slide.primaryLink}
                 className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-[#F97316] hover:bg-orange-600 text-[#0F172A] font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-orange-500/20"
