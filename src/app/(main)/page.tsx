@@ -72,8 +72,8 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6 md:space-y-8 pb-8">
-      {/* 1. Hero (compact height so Shop by Sport Category is visible on laptop without scrolling) */}
-      <Suspense fallback={<div className="h-[245px] sm:h-[290px] md:h-[330px] lg:h-[360px] bg-[#0F172A]" />}>
+      {/* 1. Two-Column Desktop / Single-Column Mobile Hero */}
+      <Suspense fallback={<div className="min-h-[430px] lg:h-[min(68vh,530px)] lg:min-h-[460px] bg-[#0F172A]" />}>
         <AmazonHeroCarousel />
       </Suspense>
 

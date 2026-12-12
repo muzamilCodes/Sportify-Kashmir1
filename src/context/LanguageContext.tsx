@@ -65,6 +65,9 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   "hero.slide3.subtitle": "Custom blade weights, grain counts, and toe-guard options tailored to your batting style.",
   "hero.slide3.badge": "Built for Leather & Tennis Ball Play",
   "hero.slide3.button": "Find Your Bat",
+  "hero.trust.handcrafted": "100% Handcrafted",
+  "hero.trust.replacement": "7-Day Replacement",
+  "hero.trust.whatsapp": "WhatsApp Support",
 
   // Home Page Sections
   "home.featured": "Featured Bats & Gear",

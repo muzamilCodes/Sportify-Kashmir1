@@ -8,9 +8,9 @@ export const STORE_CONFIG = {
   phoneDisplay: "+91 9682645127",
   whatsappNumber: "919682645127",
   email: "sportify68@gmail.com",
-  // Replace with your custom workshop/product photos in /public/ (WebP recommended)
+  // Replace /hero-bat-cutout.webp with your workshop or custom product photo in /public/ (WebP/AVIF recommended)
   heroImages: {
-    primary: process.env.NEXT_PUBLIC_HERO_IMAGE_1 || "/hero-banner-1.webp",
+    primary: process.env.NEXT_PUBLIC_HERO_IMAGE_1 || "/hero-bat-cutout.webp",
     secondary: process.env.NEXT_PUBLIC_HERO_IMAGE_2 || "/hero-banner-2.webp",
     guide: process.env.NEXT_PUBLIC_HERO_IMAGE_3 || "/hero-banner-3.webp",
   },
