@@ -159,7 +159,7 @@ export default function SpinWheelModal() {
       return;
     }
 
-    const delay = Math.max(15000, Math.min(20000, autoOpenDelayMs || 16000));
+    const delay = Math.max(15000, Math.min(22000, autoOpenDelayMs || 20000));
     const timer = setTimeout(() => {
       if (getActivePopupLock()) return;
       localStorage.setItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE, String(Date.now()));

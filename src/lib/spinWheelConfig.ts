@@ -36,7 +36,7 @@ export const SPIN_STORAGE_KEYS = {
 
 export const SPIN_WHEEL_DEFAULTS = {
   enabled: true,
-  autoOpenDelayMs: 16000, // 15–20 seconds after first visit
+  autoOpenDelayMs: 20000, // Opens once 20 seconds after first visit
   installPromptDelayMs: 45000, // At least 45s & after spin finishes
   installDismissDays: 7,
   slices: [
