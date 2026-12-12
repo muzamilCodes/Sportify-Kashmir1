@@ -4,8 +4,8 @@
  */
 const SPIN_WHEEL_CONFIG = {
   enabled: true,
-  // Delay after first visit before auto-opening the Spin Wheel (15–20 seconds per UX spec)
-  autoOpenDelayMs: 16000,
+  // Auto-open Spin Wheel once 20 seconds after a first visit
+  autoOpenDelayMs: 20000,
   // Install App popup must wait at least 45s (and until Spin Wheel has finished/closed)
   installPromptDelayMs: 45000,
   // Maximum coupon discount cap for percentage rewards
