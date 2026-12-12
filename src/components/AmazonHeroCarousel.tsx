@@ -85,7 +85,7 @@ export default function AmazonHeroCarousel() {
       titlePrefix: "Season Deals on ",
       highlight: "Match-Grade",
       titleSuffix: " Sports Gear",
-      subtitle: "Verified specs, transparent pricing, COD & Razorpay UPI across Kashmir & India.",
+      subtitle: `Verified specs, transparent pricing, COD & Razorpay UPI. ${STORE_CONFIG.shippingPromiseDetailed}.`,
       image: STORE_CONFIG.heroImages.guide,
       imageAlt: "Sportify Kashmir Season Deals and Sports Gear",
       primaryCta: "Explore Deals",

@@ -200,8 +200,8 @@ export default function AboutPage() {
     },
     {
       icon: <RefreshCw className="w-8 h-8" />,
-      title: "7-Day Return / Easy Returns",
-      description: "Hassle-free return policy on all products within 7 days",
+      title: "7-Day Replacement Guarantee",
+      description: "7-day replacement guarantee on unused items in original condition",
       color: "from-orange-500 to-red-500",
       stat: "7 Days",
     },

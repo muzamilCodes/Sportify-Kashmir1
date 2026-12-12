@@ -105,7 +105,7 @@ export default function ContactPage() {
     },
     {
       question: "What is your return policy?",
-      answer: "We offer 7-Day Return / Easy Returns on all products. Items must be unused and in original packaging.",
+      answer: "We offer a 7-day replacement guarantee on all eligible products. Items must be unused and in original packaging.",
     },
     {
       question: "Do you offer cash on delivery?",

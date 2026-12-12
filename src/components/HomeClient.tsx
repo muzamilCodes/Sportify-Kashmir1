@@ -61,10 +61,10 @@ function deriveSections(rawList: HomeProduct[]) {
   const featuredProducts = (batPool.length > 0 ? batPool : sortedNewest).slice(0, 4);
   const featuredIds = new Set(featuredProducts.map((p) => p._id));
 
-  // Deals section excludes everything already shown in Featured Bats
+  // Deals section excludes Featured items and requires at least 4 distinct in-stock deals (otherwise hidden)
   const disjointPool = sortedNewest.filter((p) => !featuredIds.has(p._id));
   const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
-  const saleProducts = (discountedDisjoint.length > 0 ? discountedDisjoint : disjointPool).slice(0, 5);
+  const saleProducts = discountedDisjoint.length >= 4 ? discountedDisjoint.slice(0, 5) : [];
 
   return {
     availableProducts,

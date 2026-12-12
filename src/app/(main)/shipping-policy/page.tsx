@@ -54,11 +54,11 @@ export default function ShippingPolicyPage() {
               <ul className="space-y-2">
                 <li className="flex items-start gap-2">
                   <CheckCircle className="w-4 h-4 text-green-500 mt-0.5" />
-                  <span className="text-gray-600">Orders above ₹999 - Free Shipping</span>
+                  <span className="text-gray-600">Orders above ₹999 — Free Shipping (Kashmir Valley 1–3 business days)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="w-4 h-4 text-green-500 mt-0.5" />
-                  <span className="text-gray-600">Orders below ₹999 - ₹50 shipping charge</span>
+                  <span className="text-gray-600">Orders below ₹999 — ₹49 in Kashmir Valley (standard courier rates apply outside J&amp;K)</span>
                 </li>
               </ul>
             </div>

@@ -20,8 +20,8 @@ export const STORE_CONFIG = {
   panIndiaShippingFee: 99,
   defaultCodFee: 0,
   shippingPromiseShort: "Free shipping on orders above ₹999",
-  shippingPromiseDetailed: "Free shipping on orders above ₹999 across Kashmir & India • 1–3 business days in Kashmir Valley",
-  returnPolicySummary: "7-day easy replacement guarantee",
+  shippingPromiseDetailed: "Free shipping on orders above ₹999 • 1–3 business days across Kashmir Valley",
+  returnPolicySummary: "7-day replacement guarantee",
   social: {
     instagram: "https://www.instagram.com/sportifykashmir",
     youtube: "https://www.youtube.com/@sportifykashmir",
