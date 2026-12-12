@@ -137,6 +137,7 @@ export default function ProductDetailPage() {
   const [batCustomName, setBatCustomName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [galleryTouchStartX, setGalleryTouchStartX] = useState<number | null>(null);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"description" | "details" | "reviews">("description");
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -712,7 +713,21 @@ export default function ProductDetailPage() {
                   />
                 </div>
               ) : (
-                <div className="relative bg-gray-100 dark:bg-gray-850 rounded-2xl overflow-hidden aspect-square mb-3 sm:mb-4 group">
+                <div
+                  onTouchStart={(e) => setGalleryTouchStartX(e.targetTouches[0]?.clientX ?? null)}
+                  onTouchEnd={(e) => {
+                    if (galleryTouchStartX === null || !product?.productImgUrls?.length) return;
+                    const endX = e.changedTouches[0]?.clientX ?? galleryTouchStartX;
+                    const diff = galleryTouchStartX - endX;
+                    if (diff > 40) {
+                      setSelectedImage((prev) => (prev < product.productImgUrls.length - 1 ? prev + 1 : 0));
+                    } else if (diff < -40) {
+                      setSelectedImage((prev) => (prev > 0 ? prev - 1 : product.productImgUrls.length - 1));
+                    }
+                    setGalleryTouchStartX(null);
+                  }}
+                  className="relative bg-gray-100 dark:bg-gray-850 rounded-2xl overflow-hidden aspect-square mb-3 sm:mb-4 group touch-pan-y"
+                >
                   {/* 3D View Toggle Button */}
                   <button
                     type="button"
@@ -1083,7 +1098,7 @@ export default function ProductDetailPage() {
                         value={batCustomName}
                         onChange={(e) => setBatCustomName(e.target.value)}
                         placeholder="Enter player name / initials (max 24 chars)"
-                        className="mt-2.5 w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-[#0F172A] dark:text-white outline-none focus:border-[#F97316]"
+                        className="mt-2.5 w-full min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-2 text-base sm:text-xs font-semibold text-[#0F172A] dark:text-white outline-none focus:border-[#F97316]"
                       />
                     )}
                   </div>
@@ -1157,6 +1172,8 @@ export default function ProductDetailPage() {
                   <div className="flex items-center gap-2">
                     <input
                       value={pincode}
+                      inputMode="numeric"
+                      maxLength={6}
                       onChange={(e) => {
                         const val = e.target.value.replace(/\D/g, "").slice(0, 6);
                         setPincode(val);
@@ -1168,13 +1185,13 @@ export default function ProductDetailPage() {
                         if (e.key === "Enter") checkDeliveryPin();
                       }}
                       placeholder="Enter Pincode (e.g. 190001)"
-                      className="w-48 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none focus:border-orange-500"
+                      className="w-48 min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2 text-base sm:text-xs text-gray-900 dark:text-white outline-none focus:border-orange-500"
                     />
                     <button
                       type="button"
                       onClick={() => checkDeliveryPin()}
                       disabled={pincodeLoading}
-                      className="rounded-lg bg-gray-900 dark:bg-gray-700 hover:bg-orange-600 px-3.5 py-1.5 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                      className="min-h-[44px] rounded-lg bg-gray-900 dark:bg-gray-700 hover:bg-orange-600 px-4 py-2 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                     >
                       {pincodeLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       <span>{pincodeLoading ? "Checking..." : "Check"}</span>
@@ -1282,8 +1299,78 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* Product Tabs */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xs border border-gray-200 dark:border-gray-700 mb-8">
+        {/* Mobile Collapsible Sections (Specs, Delivery, Returns, Reviews) */}
+        <div className="md:hidden space-y-2.5 mb-8">
+          <details open className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <summary className="px-4 py-3.5 font-bold text-sm text-[#0F172A] dark:text-white cursor-pointer flex items-center justify-between list-none">
+              <span>Specifications &amp; Description</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </summary>
+            <div className="px-4 pb-4 pt-1 text-sm text-gray-700 dark:text-gray-300 space-y-2 border-t border-gray-100 dark:border-gray-700">
+              <p className="leading-relaxed whitespace-pre-wrap">{product.description || "Handcrafted sports gear by Sportify Kashmir."}</p>
+              {product.batSpecs?.willowGrade && <p><strong>Willow Grade:</strong> {product.batSpecs.willowGrade}</p>}
+              {product.batSpecs?.weightRange && <p><strong>Weight Range:</strong> {product.batSpecs.weightRange}</p>}
+              {product.batSpecs?.grains && <p><strong>Grains:</strong> {product.batSpecs.grains}</p>}
+              {product.batSpecs?.handleType && <p><strong>Handle:</strong> {product.batSpecs.handleType}</p>}
+              {product.batSpecs?.batSize && <p><strong>Size:</strong> {product.batSpecs.batSize}</p>}
+              {product.batSpecs?.ballType && <p><strong>Ball Type:</strong> {product.batSpecs.ballType}</p>}
+            </div>
+          </details>
+
+          <details className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <summary className="px-4 py-3.5 font-bold text-sm text-[#0F172A] dark:text-white cursor-pointer flex items-center justify-between list-none">
+              <span>Delivery &amp; Shipping</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </summary>
+            <div className="px-4 pb-4 pt-2 text-xs text-gray-700 dark:text-gray-300 space-y-1.5 border-t border-gray-100 dark:border-gray-700">
+              <p>{STORE_CONFIG.shippingPromiseDetailed}</p>
+              <p>Dispatched from {STORE_CONFIG.dispatchOrigin} with Cash on Delivery &amp; Razorpay UPI.</p>
+            </div>
+          </details>
+
+          <details className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <summary className="px-4 py-3.5 font-bold text-sm text-[#0F172A] dark:text-white cursor-pointer flex items-center justify-between list-none">
+              <span>{STORE_CONFIG.returnPolicySummary}</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </summary>
+            <div className="px-4 pb-4 pt-2 text-xs text-gray-700 dark:text-gray-300 space-y-1.5 border-t border-gray-100 dark:border-gray-700">
+              <p>Unused items in original packaging are covered by our 7-day easy replacement guarantee.</p>
+              <Link href="/return-policy" className="text-[#F97316] font-bold underline inline-block">Read Return Policy →</Link>
+            </div>
+          </details>
+
+          <details className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <summary className="px-4 py-3.5 font-bold text-sm text-[#0F172A] dark:text-white cursor-pointer flex items-center justify-between list-none">
+              <span>Reviews ({reviewSummary.count})</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </summary>
+            <div className="px-4 pb-4 pt-2 text-xs text-gray-700 dark:text-gray-300 space-y-3 border-t border-gray-100 dark:border-gray-700">
+              {reviews.length === 0 ? (
+                <p className="text-[#64748B]">No reviews yet.</p>
+              ) : (
+                reviews.slice(0, 3).map((r) => (
+                  <div key={r._id} className="border-b border-gray-100 dark:border-gray-700 pb-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#0F172A] dark:text-white">{r.user?.username || "Customer"}</span>
+                      <span className="text-amber-500">{"★".repeat(r.rating)}</span>
+                    </div>
+                    <p className="mt-1">{r.comment}</p>
+                  </div>
+                ))
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab("reviews")}
+                className="text-[#F97316] font-bold underline cursor-pointer"
+              >
+                Write / View Full Reviews
+              </button>
+            </div>
+          </details>
+        </div>
+
+        {/* Product Tabs (Desktop & Full Review Editor) */}
+        <div className={`${activeTab === "reviews" ? "block" : "hidden md:block"} bg-white dark:bg-gray-800 rounded-2xl shadow-xs border border-gray-200 dark:border-gray-700 mb-8`}>
           <div className="border-b border-gray-200 dark:border-gray-700">
             <div className="flex gap-6 px-6">
               <button

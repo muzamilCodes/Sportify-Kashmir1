@@ -25,13 +25,18 @@ export default function FloatingWhatsApp() {
     setIsOpen(false);
   };
 
-  // Hide on admin routes
+  // Hide on admin routes; hide on mobile /product/* (which has WhatsApp right inside its sticky purchase bar)
   if (pathname?.startsWith("/admin")) {
     return null;
   }
+  const hasStickyBarOnMobile = pathname?.startsWith("/product/") || pathname?.startsWith("/checkout");
 
   return (
-    <div className="fixed bottom-20 md:bottom-6 right-3 sm:right-4 z-40 flex flex-col items-end">
+    <div
+      className={`fixed bottom-20 md:bottom-6 right-3 sm:right-4 z-40 flex-col items-end ${
+        hasStickyBarOnMobile ? "hidden md:flex" : "flex"
+      }`}
+    >
       {/* Quick Questions Popup Menu */}
       {isOpen && (
         <div className="mb-3 w-72 sm:w-80 rounded-2xl bg-white dark:bg-gray-900 shadow-2xl border border-gray-200 dark:border-gray-800 p-4 animate-in fade-in slide-in-from-bottom-3 duration-200">

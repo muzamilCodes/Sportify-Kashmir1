@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { X, User, ChevronRight, Goal, Dumbbell, Shirt, Activity } from "lucide-react";
+import { X, User, ChevronRight, Goal, Dumbbell, Shirt, Activity, Globe, MapPin, Sun, Moon } from "lucide-react";
 import { STORE_CONFIG } from "@/lib/storeConfig";
+import { LANGUAGES, useLanguage } from "@/context/LanguageContext";
+import { useTheme } from "@/components/providers/ThemeProvider";
 
 const Cricket = ({ size = 18 }: { size?: number }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -29,6 +31,7 @@ interface HeaderSideDrawerProps {
   user: any;
   populatedCatText: string;
   onOpenPlusModal: () => void;
+  onOpenPincodeModal: () => void;
   onLogout: () => void;
 }
 
@@ -39,13 +42,19 @@ export default function HeaderSideDrawer({
   user,
   populatedCatText,
   onOpenPlusModal,
+  onOpenPincodeModal,
   onLogout,
 }: HeaderSideDrawerProps) {
+  const { language, setLanguage } = useLanguage();
+  const { theme, setTheme, systemTheme } = useTheme();
+  const currentTheme = theme === "system" ? systemTheme : theme;
+
   if (!isOpen) return null;
 
   const hasPopulatedCategory = (keyword: string) => {
-    if (!populatedCatText) return true;
-    return populatedCatText.includes(keyword.toLowerCase());
+    const key = keyword.toLowerCase();
+    if (!populatedCatText) return key === "cricket";
+    return populatedCatText.includes(key);
   };
 
   const visibleDetailedCategories = DETAILED_SPORTS_CATEGORIES.filter((cat) => {
@@ -54,13 +63,13 @@ export default function HeaderSideDrawer({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Navigation Menu">
+      <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={onClose} />
 
-      <div className="relative w-[85vw] sm:w-[380px] max-w-md bg-white dark:bg-zinc-900 text-gray-900 dark:text-white h-full shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200">
-        <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+      <div className="relative w-[85vw] sm:w-[380px] max-w-md bg-white dark:bg-[#0F172A] text-gray-900 dark:text-white h-full shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200">
+        <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between sticky top-0 z-20 border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white">
               <User size={18} />
             </div>
             <div>
@@ -77,28 +86,73 @@ export default function HeaderSideDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
             aria-label="Close menu"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-2 divide-y divide-gray-200 dark:divide-zinc-800 text-sm">
+        <div className="flex-1 overflow-y-auto py-2 divide-y divide-gray-200 dark:divide-slate-800 text-sm">
+          {/* Mobile Quick Settings (Delivery Pincode, Language, Dark/Light Theme) */}
+          <div className="p-4 space-y-3 bg-slate-50 dark:bg-slate-900/60">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenPincodeModal();
+                }}
+                className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold flex items-center gap-2 text-[#0F172A] dark:text-white cursor-pointer"
+              >
+                <MapPin size={15} className="text-[#F97316]" />
+                <span>Check Delivery Pincode</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme(currentTheme === "dark" ? "light" : "dark")}
+                aria-label={`Switch to ${currentTheme === "dark" ? "light" : "dark"} mode`}
+                className="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
+              >
+                {currentTheme === "dark" ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-[#0F172A]" />}
+                <span>{currentTheme === "dark" ? "Light" : "Dark"}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Globe size={14} className="text-[#F97316] shrink-0" />
+              <span className="text-xs font-bold text-[#64748B] dark:text-slate-300 mr-1">Language:</span>
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => setLanguage(lang.code)}
+                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                    language === lang.code
+                      ? "bg-[#F97316] text-[#0F172A]"
+                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  {lang.code}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {isLoggedIn && user?.isAdmin && (
             <div className="py-2">
               <div className="px-5 py-1 text-xs font-black text-orange-600 dark:text-orange-400 uppercase tracking-wider">
                 Admin Tools
               </div>
-              <Link href="/admin" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 font-bold transition">
+              <Link href="/admin" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 font-bold transition">
                 <span>Admin Dashboard</span>
                 <ChevronRight size={16} className="text-gray-400" />
               </Link>
-              <Link href="/admin/orders" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+              <Link href="/admin/orders" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
                 <span>Manage Orders</span>
                 <ChevronRight size={16} className="text-gray-400" />
               </Link>
-              <Link href="/admin/products" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+              <Link href="/admin/products" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
                 <span>Manage Products</span>
                 <ChevronRight size={16} className="text-gray-400" />
               </Link>
@@ -109,27 +163,23 @@ export default function HeaderSideDrawer({
             <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
               Trending in Kashmir
             </div>
-            <Link href="/products?search=kashmir+willow" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 transition">
+            <Link href="/products?search=kashmir+willow" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 transition">
               <span>Kashmir Willow Cricket Bats</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/bat-finder" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 transition">
+            <Link href="/bat-finder" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 transition">
               <span>Bat Finder Quiz</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/bundles" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/bundles" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Match Kit Combo Bundles</span>
               <ChevronRight size={16} className="text-emerald-500" />
             </Link>
-            <Link href="/products" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
-              <span>{STORE_CONFIG.shippingPromiseShort}</span>
-              <ChevronRight size={16} className="text-gray-400" />
-            </Link>
-            <Link href="/sale" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/sale" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Season Deals &amp; Offers</span>
               <ChevronRight size={16} className="text-red-400" />
             </Link>
-            <Link href="/wholesale" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-orange-600 dark:text-orange-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/wholesale" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-orange-600 dark:text-orange-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Academy &amp; School Wholesale</span>
               <ChevronRight size={16} className="text-orange-400" />
             </Link>
@@ -140,7 +190,7 @@ export default function HeaderSideDrawer({
               Shop by Sport
             </div>
             {visibleDetailedCategories.map((cat) => (
-              <Link key={cat.id} href={cat.href} onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-orange-600 font-medium transition">
+              <Link key={cat.id} href={cat.href} onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 font-medium transition">
                 <span className="flex items-center gap-2.5">{cat.icon}<span>{cat.name}</span></span>
                 <ChevronRight size={16} className="text-gray-400 shrink-0" />
               </Link>
@@ -151,11 +201,11 @@ export default function HeaderSideDrawer({
             <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
               Programs &amp; Workshop
             </div>
-            <Link href="/about" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/about" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Our Sangam Workshop Story</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/profile?tab=wallet" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/profile?tab=wallet" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Sportify Wallet</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
@@ -165,33 +215,34 @@ export default function HeaderSideDrawer({
                 onClose();
                 onOpenPlusModal();
               }}
-              className="w-full flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition text-left cursor-pointer"
+              className="w-full flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition text-left cursor-pointer"
             >
-              <span>Sportify Plus Membership</span>
+              <span>Join Sportify Plus</span>
               <span className="text-[10px] bg-orange-500 text-white font-bold px-1.5 py-0.5 rounded-xs">Plus</span>
             </button>
-            <Link href="/blog" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
-              <span>Sports Blog &amp; Guides</span>
+            <Link href="/blog" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+              <span>Sports Blog &amp; Care Guides</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/contact" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/contact" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Customer Support</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
           </div>
 
-          <div className="py-2">
+          <div className="py-2 pb-16">
             <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-              Help &amp; Settings
+              Account &amp; Orders
             </div>
-            <Link href="/profile" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/profile" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>My Account</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/orders" onClick={onClose} className="flex items-center justify-between px-5 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+            <Link href="/orders" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>My Orders</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
+            <p className="px-5 py-2 text-xs text-slate-500 dark:text-slate-400">{STORE_CONFIG.shippingPromiseShort}</p>
             {isLoggedIn ? (
               <button
                 type="button"
@@ -199,12 +250,12 @@ export default function HeaderSideDrawer({
                   onClose();
                   onLogout();
                 }}
-                className="w-full text-left px-5 py-2.5 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                className="w-full text-left px-5 py-3 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 Sign Out
               </button>
             ) : (
-              <Link href="/login" onClick={onClose} className="block px-5 py-2.5 text-orange-600 font-bold hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+              <Link href="/login" onClick={onClose} className="block px-5 py-3 text-orange-600 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
                 Sign In
               </Link>
             )}

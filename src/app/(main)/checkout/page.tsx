@@ -1263,7 +1263,7 @@ return (
       </div>
     </div>
 
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
+    <div className="container mx-auto px-4 py-8 pb-28 md:pb-8 max-w-7xl">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column */}
         <div className="lg:col-span-2 space-y-6">
@@ -1987,8 +1987,8 @@ return (
               <div className="flex items-center gap-3">
                 <RotateCcw className="w-5 h-5 text-purple-600" />
                 <div>
-                  <p className="text-sm font-medium text-gray-900">Easy Returns</p>
-                  <p className="text-xs text-gray-500">7-Day Return / Easy Returns</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-white">Easy Replacement</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">7-day easy replacement guarantee</p>
                 </div>
               </div>
             </div>
@@ -2076,13 +2076,13 @@ return (
                     placeholder="Enter Coupon / Spin Code"
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    className="flex-1 px-3 py-2 text-xs border border-gray-300 dark:border-gray-700 rounded-xl uppercase font-mono tracking-wider bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:border-orange-500"
+                    className="flex-1 min-h-[44px] px-3 py-2 text-base sm:text-xs border border-gray-300 dark:border-gray-700 rounded-xl uppercase font-mono tracking-wider bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:border-orange-500"
                   />
                   <button
                     type="button"
                     onClick={applyCoupon}
                     disabled={validatingCoupon || !couponCode.trim()}
-                    className="px-4 py-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1 shrink-0"
+                    className="min-h-[44px] px-4 py-2 bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-[#0F172A] text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1 shrink-0"
                   >
                     {validatingCoupon ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Apply"}
                   </button>
@@ -2275,7 +2275,7 @@ return (
                     placeholder="City"
                     value={addressForm.city}
                     onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
-                    className="p-3 border rounded-lg"
+                    className="w-full min-h-[44px] p-3 text-base sm:text-sm border rounded-lg"
                   />
                 </div>
                 <div>
@@ -2285,7 +2285,7 @@ return (
                     placeholder="State"
                     value={addressForm.state}
                     onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
-                    className="p-3 border rounded-lg"
+                    className="w-full min-h-[44px] p-3 text-base sm:text-sm border rounded-lg"
                   />
                 </div>
               </div>
@@ -2295,10 +2295,12 @@ return (
                   <label className="block text-xs font-medium text-gray-700 mb-1">Pincode *</label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={6}
                     placeholder="Pincode"
                     value={addressForm.pincode}
-                    onChange={(e) => setAddressForm({ ...addressForm, pincode: e.target.value })}
-                    className="p-3 border rounded-lg"
+                    onChange={(e) => setAddressForm({ ...addressForm, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                    className="w-full min-h-[44px] p-3 text-base sm:text-sm border rounded-lg"
                   />
                 </div>
                 <div>
@@ -2306,7 +2308,7 @@ return (
                   <select
                     value={addressForm.addressType}
                     onChange={(e) => setAddressForm({ ...addressForm, addressType: e.target.value })}
-                    className="p-3 border rounded-lg"
+                    className="w-full min-h-[44px] p-3 text-base sm:text-sm border rounded-lg"
                   >
                     <option value="home">🏠 Home</option>
                     <option value="work">💼 Work</option>
@@ -2345,6 +2347,33 @@ return (
         </div>
       </div>
     )}
+    {/* Mobile Fixed Sticky Place Order Bar */}
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-slate-800 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)] safe-bottom">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold text-[#64748B] dark:text-slate-300 truncate">
+            {paymentMethod === "cod" ? "Cash on Delivery" : "Online / UPI"}
+          </p>
+          <p className="text-base font-black text-[#0F172A] dark:text-white leading-tight">
+            ₹{grandTotal.toFixed(0)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handlePayment}
+          disabled={loading || cartItems.length === 0 || !selectedAddress || hasUnavailableItems}
+          className="sk-btn-primary px-5 py-2.5 min-h-[48px] text-sm font-extrabold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : paymentMethod === "cod" ? (
+            <span>Place Order</span>
+          ) : (
+            <span>Pay ₹{grandTotal.toFixed(0)}</span>
+          )}
+        </button>
+      </div>
+    </div>
   </div>
 );
 }

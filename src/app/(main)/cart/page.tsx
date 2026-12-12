@@ -532,13 +532,13 @@ export default function CartPage() {
                         placeholder="Enter Coupon (e.g. FIRST10)"
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                        className="flex-1 px-3 py-2 text-xs border border-zinc-200 dark:border-zinc-700 rounded-xl uppercase font-mono tracking-wider bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:border-orange-500"
+                        className="flex-1 min-h-[44px] px-3 py-2 text-base sm:text-xs border border-zinc-200 dark:border-zinc-700 rounded-xl uppercase font-mono tracking-wider bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:border-orange-500"
                       />
                       <button
                         type="button"
                         onClick={applyCoupon}
                         disabled={validatingCoupon || !couponCode.trim()}
-                        className="px-4 py-2 bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-[#0F172A] text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1 shrink-0"
+                        className="min-h-[44px] px-4 py-2 bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-[#0F172A] text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1 shrink-0"
                       >
                         {validatingCoupon ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Apply"}
                       </button>
@@ -598,7 +598,7 @@ export default function CartPage() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                   <RotateCcw className="w-4 h-4 text-red-500" />
-                  <span>7-Day Return / Easy Returns</span>
+                  <span>{STORE_CONFIG.returnPolicySummary}</span>
                 </div>
               </div>
             </div>

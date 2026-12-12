@@ -91,12 +91,14 @@
 
 /* ─── Base Styles ────────────────────────────────────────────────── */
 @layer base {
-  html {
-    scroll-behavior: smooth;
-    -webkit-tap-highlight-color: transparent;
-  }
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
 
-  body {
+body {
+  overflow-x: clip;
     background-color: var(--color-bg-primary);
     background-image:
       radial-gradient(ellipse 80% 50% at 0% -10%, rgba(249, 115, 22, 0.08), transparent 55%),
@@ -813,7 +815,16 @@
 }
 
 img {
+  max-width: 100%;
   text-indent: -9999px;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 

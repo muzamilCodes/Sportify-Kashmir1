@@ -103,21 +103,21 @@ export default function HeaderPincodeModal({ isOpen, onClose, apiUrl }: HeaderPi
             }}
             className="flex gap-2"
           >
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={pincodeInput}
-              onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="Enter 6-digit PIN (e.g. 193221)"
-              aria-label="Delivery PIN code"
-              className="flex-1 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] dark:text-white outline-none focus:border-orange-500"
-            />
-            <button
-              type="submit"
-              disabled={checkingPin}
-              className="px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-600 text-[#0F172A] text-sm font-bold cursor-pointer disabled:opacity-60"
-            >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pincodeInput}
+                  onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="Enter 6-digit PIN (e.g. 193221)"
+                  aria-label="Delivery PIN code"
+                  className="flex-1 min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3.5 py-2 text-base sm:text-sm font-semibold text-[#0F172A] dark:text-white outline-none focus:border-orange-500"
+                />
+                <button
+                  type="submit"
+                  disabled={checkingPin}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F97316] hover:bg-orange-600 text-[#0F172A] text-sm font-bold cursor-pointer disabled:opacity-60"
+                >
               {checkingPin ? "Checking..." : "Check"}
             </button>
           </form>

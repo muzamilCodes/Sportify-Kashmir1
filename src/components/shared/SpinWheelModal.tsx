@@ -370,14 +370,18 @@ export default function SpinWheelModal() {
     };
   };
 
+  const hideFloatingTriggerOnMobile = pathname?.startsWith("/product/") || pathname?.startsWith("/checkout");
+
   return (
     <>
-      {/* Persistent Floating "Spin & Win" Trigger on Bottom-Left (never overlaps WhatsApp on Bottom-Right) */}
+      {/* Persistent Floating "Spin & Win" Trigger on Bottom-Left (never overlaps WhatsApp or Sticky Purchase Bar) */}
       <button
         type="button"
         onClick={openModal}
         data-testid="spin-win-trigger"
-        className="fixed bottom-20 md:bottom-6 left-3 sm:left-4 z-30 min-h-[44px] bg-[#0F172A] hover:bg-[#1E293B] text-[#F8FAFC] px-3.5 py-2 rounded-full shadow-xl flex items-center gap-2 text-xs font-extrabold tracking-wide hover:scale-105 active:scale-95 transition-all cursor-pointer border-2 border-[#F97316]"
+        className={`fixed bottom-20 md:bottom-6 left-3 sm:left-4 z-30 min-h-[44px] bg-[#0F172A] hover:bg-[#1E293B] text-[#F8FAFC] px-3.5 py-2 rounded-full shadow-xl items-center gap-2 text-xs font-extrabold tracking-wide hover:scale-105 active:scale-95 transition-all cursor-pointer border-2 border-[#F97316] ${
+          hideFloatingTriggerOnMobile ? "hidden md:flex" : "flex"
+        }`}
         aria-label={activeCoupon ? `Active reward ${activeCoupon.label}` : "Spin and Win discount coupon"}
       >
         <Gift size={16} className="text-[#F97316] shrink-0" aria-hidden="true" />

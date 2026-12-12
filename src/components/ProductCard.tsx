@@ -349,13 +349,13 @@ function ProductCardComponent({
             )}
           </div>
 
-          {/* Unified Price Display */}
-          <div className="mt-1 mb-3">
+          {/* Unified Price Display (final price + strikethrough + discount badge on 1 line) */}
+          <div className="mt-1 mb-2.5">
             <PriceDisplay
               price={product.price}
               discount={discountPercent}
               size="md"
-              showSavings
+              showBadge
             />
 
             {/* Consistent Shipping / Availability Line */}
@@ -363,7 +363,7 @@ function ProductCardComponent({
               <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${isAvailable ? "bg-emerald-50 text-[#16A34A] dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-red-50 text-[#DC2626] dark:bg-red-950/50 dark:text-red-400"}`}>
                 {isAvailable ? t("product.inStock", "In Stock") : t("product.outOfStock", "Out of Stock")}
               </span>
-              <span className="text-[10px] text-[#64748B] dark:text-slate-400 font-semibold">
+              <span className="text-[10px] text-[#64748B] dark:text-slate-400 font-semibold truncate">
                 {STORE_CONFIG.shippingPromiseShort}
               </span>
             </div>
@@ -371,41 +371,22 @@ function ProductCardComponent({
         </div>
       </Link>
 
-      {/* Action Buttons */}
+      {/* Single Full-Width Add to Cart Action Button (Buy Now is on product page) */}
       <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-0">
-        <div className="grid grid-cols-2 gap-2">
-          {/* Add to Cart Button (Cricket-pitch Green) */}
-          <button
-            type="button"
-            onClick={onAddToCart}
-            disabled={!isAvailable || isAddingToCart}
-            aria-label={`Add ${product.name} to cart`}
-            className="sk-btn-cart flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-[13px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {isAddingToCart ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <ShoppingCart size={14} className="shrink-0" />
-            )}
-            <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.addToCart", "Add to Cart")}</span>
-          </button>
-
-          {/* Buy Now Button (Orange Primary Accent with Dark Navy contrast text) */}
-          <button
-            type="button"
-            onClick={onBuyNow}
-            disabled={!isAvailable || isBuyingNow}
-            aria-label={!isAvailable ? `${product.name} is out of stock` : `Buy ${product.name} now`}
-            className="sk-btn-primary flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-[13px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {isBuyingNow ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <Zap size={14} className="shrink-0 fill-current" />
-            )}
-            <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.buyNow", "Buy Now")}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onAddToCart}
+          disabled={!isAvailable || isAddingToCart}
+          aria-label={`Add ${product.name} to cart`}
+          className="sk-btn-cart w-full min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs sm:text-[13px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {isAddingToCart ? (
+            <Loader2 size={15} className="animate-spin" />
+          ) : (
+            <ShoppingCart size={15} className="shrink-0" />
+          )}
+          <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.addToCart", "Add to Cart")}</span>
+        </button>
       </div>
 
       {quickView && (
