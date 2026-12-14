@@ -12,7 +12,7 @@ import { useCartCount } from "@/components/providers/CartCountProvider";
  */
 export default function MobileBottomNav() {
   const pathname = usePathname();
-  const { cartCount } = useCartCount();
+  const { cartCount, cartBump } = useCartCount();
 
   // Hide on admin, product details (has sticky purchase + WhatsApp bar), and checkout
   const isExcludedPage =
@@ -60,7 +60,7 @@ export default function MobileBottomNav() {
               <div className="relative">
                 <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
                 {badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 bg-[#DC2626] text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                  <span className={`absolute -top-1.5 -right-2.5 bg-[#DC2626] text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 ${cartBump ? "animate-cart-bounce" : ""}`}>
                     {badge > 99 ? "99+" : badge}
                   </span>
                 )}

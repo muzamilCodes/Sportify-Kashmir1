@@ -67,51 +67,69 @@ export default function SportsCategoryExplorer({
   const categories = buildCategoryTiles(initialCategories, initialProducts);
   if (categories.length === 0) return null;
 
+  // Repeat tiles into 2 identical half-tracks so -50% translate3d loops seamlessly right-to-left on wide screens
+  const singleHalf = categories.length < 6 ? [...categories, ...categories] : categories;
+  const marqueeItems = [...singleHalf, ...singleHalf];
+
   return (
-    <section aria-labelledby="categories-heading" className="w-full py-2 cv-auto">
-      <div className="flex items-end justify-between mb-4 gap-3">
-        <div>
-          <h2 id="categories-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-[#F8FAFC]">
+    <section aria-labelledby="categories-heading" className="w-full py-1 cv-auto">
+      <div className="flex items-center justify-between mb-2.5 gap-3">
+        <div className="flex items-baseline gap-2.5 flex-wrap">
+          <h2 id="categories-heading" className="sk-section-title text-lg sm:text-xl text-[#0F172A] dark:text-[#F8FAFC]">
             Shop by Sport Category
           </h2>
-          <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400 mt-0.5">
-            In-stock equipment across verified store categories
-          </p>
+          <span className="hidden sm:inline text-xs text-[#64748B] dark:text-slate-400">
+            In-stock gear across all sports
+          </span>
         </div>
 
         <Link
           href="/categories"
-          className="text-xs sm:text-sm font-bold text-[#F97316] hover:underline flex items-center gap-1 shrink-0 min-h-[44px]"
+          className="text-xs sm:text-sm font-bold text-[#F97316] hover:underline flex items-center gap-0.5 shrink-0 min-h-[36px]"
         >
           <span>All Categories</span>
-          <ChevronRight size={16} />
+          <ChevronRight size={15} />
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
-        {categories.map((cat) => (
-          <Link
-            key={cat.id}
-            href={cat.link}
-            className="group bg-white dark:bg-zinc-900 rounded-xl px-4 py-3.5 min-h-[68px] border border-zinc-200 dark:border-zinc-800 shadow-xs hover:shadow-md hover:border-[#F97316]/60 transition flex items-center gap-3 cursor-pointer"
-          >
-            <div className="w-10 h-10 rounded-xl bg-[#F5E9D3] dark:bg-zinc-800 flex items-center justify-center text-xl shrink-0">
-              <span aria-hidden="true">{cat.icon}</span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] group-hover:text-[#F97316] transition-colors truncate">
-                {cat.name}
-              </h3>
-              <span className="text-xs font-medium text-[#64748B] dark:text-slate-400 block">
-                {cat.itemCount} {cat.itemCount === 1 ? "Product" : "Products"}
-              </span>
-            </div>
-            <ChevronRight
-              size={15}
-              className="text-[#64748B] group-hover:text-[#F97316] shrink-0"
-            />
-          </Link>
-        ))}
+      {/* Single Compact Horizontal Row Moving Right-to-Left (Pauses on Hover/Focus) */}
+      <div className="group/explorer relative overflow-hidden py-1">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[#FAFAF9] dark:from-[#0F172A] to-transparent z-10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#FAFAF9] dark:from-[#0F172A] to-transparent z-10"
+        />
+
+        <div className="animate-marquee-rtl-sports flex items-center gap-2.5 sm:gap-3">
+          {marqueeItems.map((cat, index) => {
+            const isDuplicate = index >= singleHalf.length;
+            return (
+              <Link
+                key={`${cat.id}-${index}`}
+                href={cat.link}
+                aria-hidden={isDuplicate ? "true" : undefined}
+                tabIndex={isDuplicate ? -1 : undefined}
+                className="group shrink-0 bg-white dark:bg-[#1E293B] rounded-[12px] px-3 py-2 min-h-[46px] border border-slate-200 dark:border-slate-700 shadow-xs hover:shadow-md hover:border-[#F97316] transition flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-7 h-7 rounded-lg bg-[#F5E9D3] dark:bg-slate-800 flex items-center justify-center text-sm shrink-0"
+                >
+                  {cat.icon}
+                </span>
+                <span className="text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-[#F8FAFC] group-hover:text-[#F97316] transition-colors">
+                  {cat.name}
+                </span>
+                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-300">
+                  {cat.itemCount}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

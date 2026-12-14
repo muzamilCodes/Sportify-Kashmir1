@@ -101,7 +101,7 @@ export default function Header() {
   const [isSideDrawerOpen, setIsSideDrawerOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
-  const { cartCount } = useCartCount();
+  const { cartCount, cartBump } = useCartCount();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -410,7 +410,7 @@ export default function Header() {
               className="relative min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition"
             >
               <ShoppingCart size={20} />
-              <span className="absolute top-1.5 right-1 bg-[#F97316] text-[#0F172A] text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none">
+              <span className={`absolute top-1.5 right-1 bg-[#F97316] text-[#0F172A] text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none ${cartBump ? "animate-cart-bounce" : ""}`}>
                 {cartCount}
               </span>
             </Link>
@@ -926,7 +926,7 @@ export default function Header() {
             >
               <div className="relative">
                 <ShoppingCart size={24} className="text-white" />
-                <span className="absolute -top-1.5 left-2.5 bg-[#F97316] text-[#0F172A] text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs">
+                <span className={`absolute -top-1.5 left-2.5 bg-[#F97316] text-[#0F172A] text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs ${cartBump ? "animate-cart-bounce" : ""}`}>
                   {cartCount}
                 </span>
               </div>

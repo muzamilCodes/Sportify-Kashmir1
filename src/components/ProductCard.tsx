@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
-import { ShoppingCart, Zap, Star, Heart, Loader2, Eye, GitCompare } from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+import { ShoppingCart, Zap, Star, Heart, Loader2, Check, Minus, Plus, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { setCachedJson } from "@/lib/clientCache";
-import { STORE_CONFIG, calculateProductPricing } from "@/lib/storeConfig";
+import { STORE_CONFIG, calculateProductPricing, buildWhatsAppUrl } from "@/lib/storeConfig";
 import PriceDisplay from "@/components/shared/PriceDisplay";
 import ProductImage from "@/components/ProductImage";
 import { useLanguage } from "@/context/LanguageContext";
+import { useCartCount } from "@/components/providers/CartCountProvider";
 
 export interface ProductItem {
   _id: string;
@@ -41,11 +42,26 @@ interface ProductCardProps {
   toggleWishlist?: (id: string, e: React.MouseEvent) => void;
 }
 
+export function showCartAddedToast() {
+  toast.success(
+    (toastInstance) => (
+      <div className="flex items-center gap-3 text-sm font-medium">
+        <span>Added to cart</span>
+        <Link
+          href="/cart"
+          onClick={() => toast.dismiss(toastInstance.id)}
+          className="font-bold text-[#F97316] underline underline-offset-2 whitespace-nowrap"
+        >
+          View Cart
+        </Link>
+      </div>
+    ),
+    { id: "cart-added-toast", duration: 3200 }
+  );
+}
+
 function ProductCardComponent({
   product,
-  showCategory = false,
-  discountedPrice,
-  hasDiscount,
   wishlist = [],
   priority = false,
   getImageUrl: customGetImageUrl,
@@ -55,64 +71,68 @@ function ProductCardComponent({
 }: ProductCardProps) {
   const router = useRouter();
   const { t } = useLanguage();
+  const { cartQuantities } = useCartCount();
+
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [isBuyingNow, setIsBuyingNow] = useState(false);
+  const [isUpdatingQty, setIsUpdatingQty] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
   const [localWishlist, setLocalWishlist] = useState<string[]>(wishlist);
-  const [quickView, setQuickView] = useState(false);
-  const [compareSelected, setCompareSelected] = useState(false);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    };
+  }, []);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   const pricing = calculateProductPricing(product.price, product.discount);
   const discountPercent = pricing.discountPercent;
-  const isDiscounted = hasDiscount !== undefined ? hasDiscount : pricing.isDiscounted;
-  const resolvedDiscountPrice = discountedPrice !== undefined ? Math.round(discountedPrice) : pricing.finalPrice;
+  const isDiscounted = pricing.isDiscounted;
+  const qtyInCart = cartQuantities[String(product._id)] || 0;
 
   const isWishlisted = (localWishlist.length > 0 ? localWishlist : wishlist).includes(product._id);
 
   const finalImageUrl = customGetImageUrl
-    ? (customGetImageUrl(product.productImgUrls?.[0] || "") || resolveProductImage(product))
+    ? customGetImageUrl(product.productImgUrls?.[0] || "") || resolveProductImage(product)
     : resolveProductImage(product);
 
-  const toggleCompare = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const current = JSON.parse(localStorage.getItem("compareProducts") || "[]") as string[];
-    if (current.includes(product._id)) {
-      localStorage.setItem("compareProducts", JSON.stringify(current.filter((id) => id !== product._id)));
-      window.dispatchEvent(new Event("compareUpdated"));
-      setCompareSelected(false);
-      toast.success("Removed from comparison");
-      return;
-    }
-    if (current.length >= 4) {
-      toast.error("Compare up to 4 products");
-      return;
-    }
-    localStorage.setItem("compareProducts", JSON.stringify([...current, product._id]));
-    window.dispatchEvent(new Event("compareUpdated"));
-    setCompareSelected(true);
-    toast.success("Added to comparison");
-  };
-
-  // Treat product as unavailable when explicitly disabled or out of stock (0)
   const isAvailable =
     product.isAvailable !== false &&
     (product.stock === undefined || product.stock === null || Number(product.stock) > 0);
   const realReviewCount = Number(product.reviewCount || 0);
   const realRating = Number(product.rating || 0);
 
-  // Default internal Add to Cart handler
+  const triggerAddedState = () => {
+    showCartAddedToast();
+    setJustAdded(true);
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => setJustAdded(false), 1500);
+  };
+
+  // Reuse existing Add to Cart handler
   const onAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!isAvailable || isAddingToCart) return;
 
     if (customAddToCart) {
+      let succeeded = false;
+      const onCartUpdated = () => {
+        succeeded = true;
+      };
+      window.addEventListener("cartUpdated", onCartUpdated);
       setIsAddingToCart(true);
       try {
         await customAddToCart(product._id, e);
       } finally {
+        window.removeEventListener("cartUpdated", onCartUpdated);
         setIsAddingToCart(false);
+      }
+      if (succeeded) {
+        triggerAddedState();
       }
       return;
     }
@@ -137,10 +157,8 @@ function ProductCardComponent({
 
       const result = await response.json();
       if (result.success) {
-        toast.success("Added to cart!");
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new Event("cartUpdated"));
-        }
+        window.dispatchEvent(new Event("cartUpdated"));
+        triggerAddedState();
       } else {
         toast.error(result.message || "Failed to add to cart");
       }
@@ -151,10 +169,11 @@ function ProductCardComponent({
     }
   };
 
-  // Default internal Buy Now handler (Direct checkout - does NOT update the header cart badge)
+  // Reuse existing Buy Now handler (adds item & redirects straight to /checkout)
   const onBuyNow = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!isAvailable || isBuyingNow) return;
 
     if (customBuyNow) {
       setIsBuyingNow(true);
@@ -186,7 +205,7 @@ function ProductCardComponent({
 
       const result = await response.json();
       if (result.success) {
-        // Direct Buy Now checkout - do not increment or update the cart badge icon
+        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Proceeding to checkout...");
         router.push("/checkout");
       } else if (
@@ -202,7 +221,7 @@ function ProductCardComponent({
           (item: any) => String(item?.productId?._id || item?.productId) === String(product._id)
         );
         if (inCart) {
-          toast.success("Item is already in your cart — proceeding to checkout");
+          toast.success("Proceeding to checkout...");
           router.push("/checkout");
         } else {
           toast.error(result.message);
@@ -217,7 +236,51 @@ function ProductCardComponent({
     }
   };
 
-  // Toggle Wishlist
+  // Inline quantity stepper (- / +) using existing cart API endpoints
+  const onUpdateCartQty = async (nextQty: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isUpdatingQty) return;
+
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
+    setIsUpdatingQty(true);
+    try {
+      const url =
+        nextQty <= 0
+          ? `${API_URL}/cart/removeFromCart/${product._id}`
+          : `${API_URL}/cart/updateQuantity/${product._id}`;
+      const response = await fetch(url, {
+        method: nextQty <= 0 ? "GET" : "POST",
+        headers:
+          nextQty <= 0
+            ? { Authorization: `Bearer ${token}` }
+            : {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+        body: nextQty <= 0 ? undefined : JSON.stringify({ quantity: nextQty }),
+      });
+      const result = await response.json();
+      if (result.success) {
+        window.dispatchEvent(new Event("cartUpdated"));
+        if (nextQty <= 0) {
+          toast.success("Removed from cart", { id: "cart-added-toast" });
+        }
+      } else {
+        toast.error(result.message || "Could not update quantity");
+      }
+    } catch {
+      toast.error("Could not update quantity");
+    } finally {
+      setIsUpdatingQty(false);
+    }
+  };
+
   const onToggleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -228,7 +291,7 @@ function ProductCardComponent({
     }
 
     if (typeof window !== "undefined") {
-      let saved = [];
+      let saved: string[] = [];
       try {
         saved = JSON.parse(localStorage.getItem("wishlist") || "[]");
       } catch {
@@ -237,7 +300,7 @@ function ProductCardComponent({
 
       let updated: string[];
       if (saved.includes(product._id)) {
-        updated = saved.filter((id: string) => id !== product._id);
+        updated = saved.filter((id) => id !== product._id);
         toast.success("Removed from wishlist");
       } else {
         updated = [...saved, product._id];
@@ -250,16 +313,22 @@ function ProductCardComponent({
 
   const primeProductCache = () => {
     router.prefetch("/checkout");
+    router.prefetch("/cart");
     if (product?._id) {
-      setCachedJson(`${API_URL}/product/get/${product._id}`, {
-        success: true,
-        data: product,
-      }, 120_000);
+      setCachedJson(
+        `${API_URL}/product/get/${product._id}`,
+        { success: true, data: product },
+        120_000
+      );
     }
   };
 
+  const notifyWhatsAppHref = buildWhatsAppUrl(
+    `Hi Sportify Kashmir! Please notify me when "${product.name}" (₹${pricing.finalPrice}) is back in stock.`
+  );
+
   return (
-    <div className="sk-product-card group h-full flex flex-col justify-between dark:bg-zinc-900 overflow-hidden">
+    <article className="sk-product-card group h-full flex flex-col justify-between bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-[12px] overflow-hidden">
       <Link
         href={`/product/${product._id}`}
         onMouseEnter={primeProductCache}
@@ -267,156 +336,185 @@ function ProductCardComponent({
         onClick={primeProductCache}
         className="flex flex-col flex-1"
       >
-        {/* Product Image Area */}
-        <div className="relative aspect-square w-full bg-gradient-to-b from-slate-50 to-slate-100/80 dark:from-zinc-800 dark:to-zinc-900 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
+        {/* Square Image Area (object-contain on neutral background so gear is never cropped) */}
+        <div className="relative aspect-square w-full bg-[#FAFAF9] dark:bg-slate-800/80 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
           <ProductImage
             product={product}
             src={finalImageUrl}
             alt={product.name}
             priority={priority}
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 20vw"
-            className="object-contain group-hover:scale-110 transition-transform duration-500 ease-out"
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-contain group-hover:scale-105 transition-transform duration-300 ease-out"
           />
 
-          {/* Discount Badge */}
+          {/* Discount Badge Top Left */}
           {isDiscounted && discountPercent > 0 && (
-            <div className="absolute top-2.5 left-2.5 bg-gradient-to-r from-orange-500 to-red-500 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-md shadow-md tracking-wide">
+            <span className="absolute top-2.5 left-2.5 bg-[#DC2626] text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow-sm tracking-wide">
               {discountPercent}% OFF
-            </div>
+            </span>
           )}
 
-          {/* Wishlist Button */}
+          {/* Small Round Wishlist Heart Icon Top Right */}
           <button
             type="button"
             onClick={onToggleWishlist}
             aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
-            className="absolute top-2 right-2 p-1.5 rounded-full bg-white/90 dark:bg-gray-800/90 backdrop-blur-xs shadow-xs hover:scale-110 active:scale-95 transition-all text-gray-600 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 cursor-pointer"
+            className="absolute top-2.5 right-2.5 w-8 h-8 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/90 shadow-xs border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#DC2626] transition cursor-pointer"
           >
             <Heart
               size={15}
-              className={isWishlisted ? "fill-red-500 text-red-500" : ""}
+              className={isWishlisted ? "fill-[#DC2626] text-[#DC2626]" : ""}
             />
-          </button>
-          <button
-            type="button"
-            onClick={toggleCompare}
-            aria-label={`Compare ${product.name}`}
-            className={`absolute top-11 right-2 rounded-full p-1.5 shadow-xs cursor-pointer ${compareSelected ? "bg-orange-500 text-white" : "bg-white/90 text-gray-600 dark:bg-gray-800/90 dark:text-gray-300"}`}
-          >
-            <GitCompare size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setQuickView(true);
-            }}
-            aria-label={`Quick view ${product.name}`}
-            className="absolute bottom-2 right-2 rounded-full bg-white/90 dark:bg-gray-800/90 p-1.5 text-gray-600 dark:text-gray-300 shadow-xs hover:text-orange-600 cursor-pointer"
-          >
-            <Eye size={15} />
           </button>
         </div>
 
         {/* Product Details */}
-        <div className="p-3 sm:p-3.5 flex flex-col flex-1 justify-between">
+        <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between gap-2">
           <div>
-            <h3 className="product-title font-display text-zinc-900 dark:text-zinc-100 line-clamp-2 min-h-[40px] sm:min-h-[42px] leading-snug group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+            <h3 className="product-title font-display font-semibold text-sm sm:text-[15px] text-[#0F172A] dark:text-[#F8FAFC] line-clamp-2 min-h-[2.6rem] leading-snug group-hover:text-[#F97316] transition-colors">
               {product.name}
             </h3>
 
-            {/* Rating & Review Count (real DB reviews only, zero fake defaults) */}
             {realReviewCount > 0 && realRating > 0 ? (
-              <div className="flex items-center gap-1 mt-1.5 mb-2" aria-label={`Rating: ${realRating.toFixed(1)} out of 5 stars`}>
+              <div className="flex items-center gap-1 mt-1.5" aria-label={`Rating: ${realRating.toFixed(1)} out of 5 stars`}>
                 <div className="flex items-center text-amber-500">
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
-                      size={13}
-                      className={i < Math.round(realRating) ? "fill-amber-400 text-amber-400" : "fill-gray-200 text-gray-200 dark:fill-gray-700 dark:text-gray-700"}
+                      size={12}
+                      className={
+                        i < Math.round(realRating)
+                          ? "fill-amber-400 text-amber-400"
+                          : "fill-slate-200 text-slate-200 dark:fill-slate-700 dark:text-slate-700"
+                      }
                     />
                   ))}
                 </div>
-                <span className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">{realRating.toFixed(1)}</span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400">({realReviewCount})</span>
+                <span className="text-[11px] font-semibold text-[#0F172A] dark:text-slate-200">
+                  {realRating.toFixed(1)}
+                </span>
+                <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+                  ({realReviewCount})
+                </span>
               </div>
             ) : (
-              <p className="mt-1.5 mb-2 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="mt-1.5 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
                 {t("product.noReviews", "No reviews yet")}
               </p>
             )}
           </div>
 
-          {/* Unified Price Display (final price + strikethrough + discount badge on 1 line) */}
-          <div className="mt-1 mb-2.5">
-            <PriceDisplay
-              price={product.price}
-              discount={discountPercent}
-              size="md"
-              showBadge
-            />
+          <div className="space-y-1.5 pt-1">
+            <PriceDisplay price={product.price} discount={discountPercent} size="md" />
 
-            {/* Consistent Shipping / Availability Line */}
-            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-              <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${isAvailable ? "bg-emerald-50 text-[#16A34A] dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-red-50 text-[#DC2626] dark:bg-red-950/50 dark:text-red-400"}`}>
+            <div>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                  isAvailable
+                    ? "bg-emerald-50 text-[#16A34A] dark:bg-emerald-950/50 dark:text-emerald-400"
+                    : "bg-red-50 text-[#DC2626] dark:bg-red-950/50 dark:text-red-400"
+                }`}
+              >
                 {isAvailable ? t("product.inStock", "In Stock") : t("product.outOfStock", "Out of Stock")}
-              </span>
-              <span className="text-[10px] text-[#64748B] dark:text-slate-400 font-semibold truncate">
-                {STORE_CONFIG.shippingPromiseShort}
               </span>
             </div>
           </div>
         </div>
       </Link>
 
-      {/* Single Full-Width Add to Cart Action Button (Buy Now is on product page) */}
-      <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-0">
-        <button
-          type="button"
-          onClick={onAddToCart}
-          disabled={!isAvailable || isAddingToCart}
-          aria-label={`Add ${product.name} to cart`}
-          className="sk-btn-cart w-full min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs sm:text-[13px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-        >
-          {isAddingToCart ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : (
-            <ShoppingCart size={15} className="shrink-0" />
-          )}
-          <span className="truncate">{!isAvailable ? t("product.outOfStock", "Out of Stock") : t("product.addToCart", "Add to Cart")}</span>
-        </button>
-      </div>
-
-      {quickView && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setQuickView(false)}>
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex gap-4">
-              <div className="relative h-36 w-36 shrink-0 overflow-hidden rounded-xl bg-gray-50 dark:bg-gray-700 border">
-                <ProductImage
-                  product={product}
-                  src={finalImageUrl}
-                  alt={product.name}
-                  fill
-                  sizes="144px"
-                  className="object-contain"
-                />
-              </div>
-              <div className="flex-1">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{product.name}</h3>
-                <p className="mt-2 text-xl font-bold text-orange-600 dark:text-orange-400">₹{Math.round(resolvedDiscountPrice).toLocaleString("en-IN")}</p>
-                <p className="mt-2 line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{product.description || "Premium sports gear from Sportify Kashmir."}</p>
-              </div>
-            </div>
-            <div className="mt-5 flex gap-2">
-              <Link href={`/product/${product._id}`} onClick={() => setQuickView(false)} className="sk-btn-secondary flex-1 px-4 py-2 text-center text-sm flex items-center justify-center">View details</Link>
-              <button onClick={onAddToCart} disabled={!isAvailable} className="sk-btn-cart flex-1 px-4 py-2 text-sm disabled:opacity-50 cursor-pointer">Add to Cart</button>
-            </div>
+      {/* Pinned Always-Visible Add to Cart & Buy Now Bar */}
+      <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-0 mt-auto">
+        {!isAvailable ? (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              disabled
+              aria-label={`${product.name} is out of stock`}
+              className="w-full min-h-[44px] rounded-[12px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs sm:text-sm cursor-not-allowed flex items-center justify-center"
+            >
+              {t("product.outOfStock", "Out of Stock")}
+            </button>
+            <a
+              href={notifyWhatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-1.5 text-[11px] sm:text-xs font-bold text-[#16A34A] dark:text-emerald-400 hover:underline flex items-center justify-center gap-1"
+            >
+              <MessageCircle size={13} />
+              <span>Notify me on WhatsApp</span>
+            </a>
           </div>
-        </div>
-      )}
-    </div>
+        ) : (
+          <div className="flex flex-col sm:grid sm:grid-cols-2 gap-1.5">
+            {justAdded ? (
+              <button
+                type="button"
+                disabled
+                className="w-full min-h-[44px] rounded-[12px] bg-[#16A34A] text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-2"
+              >
+                <Check size={15} />
+                <span>Added ✓</span>
+              </button>
+            ) : qtyInCart > 0 ? (
+              <div className="w-full min-h-[44px] rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
+                <button
+                  type="button"
+                  disabled={isUpdatingQty}
+                  onClick={(e) => onUpdateCartQty(qtyInCart - 1, e)}
+                  aria-label={`Decrease quantity of ${product.name}`}
+                  className="min-w-[34px] h-full min-h-[40px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
+                >
+                  <Minus size={14} />
+                </button>
+                <span className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC] px-1">
+                  {isUpdatingQty ? <Loader2 size={13} className="animate-spin" /> : qtyInCart}
+                </span>
+                <button
+                  type="button"
+                  disabled={isUpdatingQty}
+                  onClick={(e) => onUpdateCartQty(qtyInCart + 1, e)}
+                  aria-label={`Increase quantity of ${product.name}`}
+                  className="min-w-[34px] h-full min-h-[40px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onAddToCart}
+                disabled={isAddingToCart}
+                aria-label={`Add ${product.name} to cart`}
+                className="w-full min-h-[44px] rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-2"
+              >
+                {isAddingToCart ? (
+                  <Loader2 size={14} className="animate-spin shrink-0" />
+                ) : (
+                  <ShoppingCart size={14} className="shrink-0" />
+                )}
+                <span>{t("product.addToCart", "Add to Cart")}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onBuyNow}
+              disabled={isBuyingNow}
+              aria-label={`Buy ${product.name} now`}
+              className="w-full min-h-[44px] rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-2"
+            >
+              {isBuyingNow ? (
+                <Loader2 size={14} className="animate-spin shrink-0" />
+              ) : (
+                <Zap size={14} className="shrink-0" />
+              )}
+              <span>{t("product.buyNow", "Buy Now")}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </article>
   );
 }
 

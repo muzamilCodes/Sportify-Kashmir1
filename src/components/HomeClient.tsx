@@ -43,12 +43,6 @@ interface HomeClientProps {
   initialPosts?: any[];
 }
 
-function isBatProduct(p: HomeProduct) {
-  const catName = (typeof p.category === "object" ? p.category?.name : p.category) || "";
-  const combined = `${catName} ${p.name}`.toLowerCase();
-  return combined.includes("cricket") || combined.includes("willow") || /\bbat\b/.test(combined);
-}
-
 function deriveSections(rawList: HomeProduct[]) {
   const availableProducts = rawList.filter((product) => isProductInStock(product));
 
@@ -56,15 +50,46 @@ function deriveSections(rawList: HomeProduct[]) {
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   );
 
-  // Featured Bats section prioritizes cricket bats without duplicating items in Deals
-  const batPool = sortedNewest.filter(isBatProduct);
-  const featuredProducts = (batPool.length > 0 ? batPool : sortedNewest).slice(0, 4);
+  // Reserve up to 4 discounted products for Deals when possible so Featured shows all sports without starving Deals
+  const allDiscounted = sortedNewest.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
+  const reservedDealIds = new Set(
+    allDiscounted.length >= 4 && sortedNewest.length >= 8
+      ? allDiscounted.slice(0, 4).map((p) => p._id)
+      : []
+  );
+  const featuredPool = sortedNewest.filter((p) => !reservedDealIds.has(p._id));
+
+  // Round-robin across ALL sports categories so Featured showcases Cricket, Football, Badminton, Gym, Cycling, etc.
+  const byCategory = new Map<string, HomeProduct[]>();
+  for (const item of featuredPool) {
+    const catName = (typeof item.category === "object" ? item.category?.name : item.category) || "Sports";
+    const key = catName.toLowerCase();
+    if (!byCategory.has(key)) byCategory.set(key, []);
+    byCategory.get(key)!.push(item);
+  }
+  const diverseFeatured: HomeProduct[] = [];
+  const buckets = Array.from(byCategory.values());
+  let round = 0;
+  while (diverseFeatured.length < 8) {
+    let added = false;
+    for (const bucket of buckets) {
+      if (bucket[round]) {
+        diverseFeatured.push(bucket[round]);
+        added = true;
+        if (diverseFeatured.length >= 8) break;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+
+  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 8);
   const featuredIds = new Set(featuredProducts.map((p) => p._id));
 
   // Deals section excludes Featured items and requires at least 4 distinct in-stock deals (otherwise hidden)
   const disjointPool = sortedNewest.filter((p) => !featuredIds.has(p._id));
   const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
-  const saleProducts = discountedDisjoint.length >= 4 ? discountedDisjoint.slice(0, 5) : [];
+  const saleProducts = discountedDisjoint.length >= 4 ? discountedDisjoint.slice(0, 8) : [];
 
   return {
     availableProducts,
@@ -253,14 +278,14 @@ export default function HomeClient({
           <div className="flex justify-between items-end mb-5 gap-3">
             <div>
               <h2 id="featured-bats-heading" className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-[#0F172A] dark:text-white">
-                {t("home.featuredBats", "Featured Cricket Bats")}
+                {t("home.featuredSports", "Featured Sports Gear")}
               </h2>
               <p className="text-[13px] sm:text-[14px] text-[#64748B] dark:text-slate-400 mt-0.5">
-                In-stock Kashmir willow bats ready for dispatch
+                Top-selling equipment across Cricket, Football, Badminton, Cycling &amp; more
               </p>
             </div>
             <Link
-              href="/products?category=Cricket"
+              href="/products"
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline group shrink-0 min-h-[44px]"
             >
               <span>{t("home.viewAll", "View All")}</span>
@@ -269,9 +294,9 @@ export default function HomeClient({
           </div>
 
           {loading ? (
-            <ProductGridSkeleton count={5} />
+            <ProductGridSkeleton count={8} />
           ) : featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 items-stretch">
               {featuredProducts.map((product, idx) => {
                 const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                 const hasDiscount = (product.discount ?? 0) > 0;
@@ -331,7 +356,7 @@ export default function HomeClient({
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 items-stretch">
               {saleProducts.map((product) => {
                 const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                 const hasDiscount = (product.discount ?? 0) > 0;

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ═══════════════════════════════════════════════════════════════════
    SPORTIFY KASHMIR — Design System
@@ -773,7 +774,7 @@ body {
   display: flex;
   width: max-content;
   contain: layout style paint;
-  animation: marquee-rtl 58s linear 7s infinite;
+  animation: marquee-rtl 26s linear infinite;
   will-change: transform;
   backface-visibility: hidden;
   transform: translateZ(0);
@@ -789,10 +790,21 @@ body {
   transform: translateZ(0);
 }
 
+@keyframes cart-bounce {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.28); }
+  65% { transform: scale(0.92); }
+}
+
+.animate-cart-bounce {
+  animation: cart-bounce 500ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee-rtl,
   .animate-marquee-rtl-sports,
-  .animate-marquee-rtl-blog {
+  .animate-marquee-rtl-blog,
+  .animate-cart-bounce {
     animation: none;
   }
 }
