@@ -446,7 +446,7 @@ function ProductCardComponent({
             </a>
           </div>
         ) : (
-          <div className="flex flex-col sm:grid sm:grid-cols-2 gap-1.5">
+          <div className="flex flex-col xl:grid xl:grid-cols-2 gap-1.5">
             {justAdded ? (
               <button
                 type="button"

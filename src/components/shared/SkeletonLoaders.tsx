@@ -58,10 +58,10 @@ export function ProductCardSkeleton() {
   );
 }
 
-/** Grid of product card skeletons: 2 cols mobile, 3 tablet, 4 desktop */
-export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
+/** Grid of product card skeletons: 2 cols mobile, 3 sm, 4 md, 5 desktop */
+export function ProductGridSkeleton({ count = 10 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 items-stretch">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
       {[...Array(count)].map((_, i) => (
         <ProductCardSkeleton key={i} />
       ))}

@@ -50,16 +50,16 @@ function deriveSections(rawList: HomeProduct[]) {
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   );
 
-  // Reserve up to 4 discounted products for Deals when possible so Featured shows all sports without starving Deals
+  // Reserve up to 5 discounted products for Deals when possible so Featured shows 10 all-sports items (2 rows of 5)
   const allDiscounted = sortedNewest.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
   const reservedDealIds = new Set(
-    allDiscounted.length >= 4 && sortedNewest.length >= 8
-      ? allDiscounted.slice(0, 4).map((p) => p._id)
+    allDiscounted.length >= 5 && sortedNewest.length >= 15
+      ? allDiscounted.slice(0, 5).map((p) => p._id)
       : []
   );
   const featuredPool = sortedNewest.filter((p) => !reservedDealIds.has(p._id));
 
-  // Round-robin across ALL sports categories so Featured showcases Cricket, Football, Badminton, Gym, Cycling, etc.
+  // Round-robin across ALL sports categories so Featured showcases 10 diverse items (2 rows of 5 on desktop)
   const byCategory = new Map<string, HomeProduct[]>();
   for (const item of featuredPool) {
     const catName = (typeof item.category === "object" ? item.category?.name : item.category) || "Sports";
@@ -70,26 +70,33 @@ function deriveSections(rawList: HomeProduct[]) {
   const diverseFeatured: HomeProduct[] = [];
   const buckets = Array.from(byCategory.values());
   let round = 0;
-  while (diverseFeatured.length < 8) {
+  while (diverseFeatured.length < 10) {
     let added = false;
     for (const bucket of buckets) {
       if (bucket[round]) {
         diverseFeatured.push(bucket[round]);
         added = true;
-        if (diverseFeatured.length >= 8) break;
+        if (diverseFeatured.length >= 10) break;
       }
     }
     if (!added) break;
     round++;
   }
 
-  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 8);
+  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 10);
   const featuredIds = new Set(featuredProducts.map((p) => p._id));
 
-  // Deals section excludes Featured items and requires at least 4 distinct in-stock deals (otherwise hidden)
+  // Deals section excludes Featured items and shows 5-per-row (5 or 10 items) when at least 4 exist
   const disjointPool = sortedNewest.filter((p) => !featuredIds.has(p._id));
   const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
-  const saleProducts = discountedDisjoint.length >= 4 ? discountedDisjoint.slice(0, 8) : [];
+  const saleProducts =
+    discountedDisjoint.length >= 10
+      ? discountedDisjoint.slice(0, 10)
+      : discountedDisjoint.length >= 5
+      ? discountedDisjoint.slice(0, 5)
+      : discountedDisjoint.length >= 4
+      ? discountedDisjoint.slice(0, 5)
+      : [];
 
   return {
     availableProducts,
@@ -294,9 +301,9 @@ export default function HomeClient({
           </div>
 
           {loading ? (
-            <ProductGridSkeleton count={8} />
+            <ProductGridSkeleton count={10} />
           ) : featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 items-stretch">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
               {featuredProducts.map((product, idx) => {
                 const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                 const hasDiscount = (product.discount ?? 0) > 0;
@@ -356,7 +363,7 @@ export default function HomeClient({
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 items-stretch">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
               {saleProducts.map((product) => {
                 const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                 const hasDiscount = (product.discount ?? 0) > 0;
