@@ -7,118 +7,86 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
+  Sparkles,
+  Zap,
   Compass,
-  Award,
-  ShieldCheck,
-  MessageCircle,
-  CheckCircle2,
 } from "lucide-react";
 import { STORE_CONFIG } from "@/lib/storeConfig";
-import { useLanguage } from "@/context/LanguageContext";
 
 interface HeroSlide {
   id: number;
-  badge: string;
-  titlePrefix: string;
+  tag: string;
+  title: string;
   highlight: string;
-  titleSuffix: string;
   subtitle: string;
   image: string;
-  imageAlt: string;
-  primaryCta: string;
-  primaryLink: string;
-  secondaryCta: string;
-  secondaryLink: string;
-  chips: Array<{ text: string; tone?: "green" | "cream" | "default" }>;
+  link: string;
+  ctaText: string;
+  bgClass: string;
 }
 
-export default function AmazonHeroCarousel() {
-  const { t } = useLanguage();
+interface AmazonHeroCarouselProps {
+  initialProducts?: any[];
+}
+
+export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {}) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
   const heroSlides: HeroSlide[] = [
     {
       id: 1,
-      badge: "Handcrafted in Sangam & Anantnag",
-      titlePrefix: "Authentic ",
-      highlight: "Kashmir Willow",
-      titleSuffix: " Cricket Bats",
-      subtitle: `Hand-selected billets seasoned for leather & tennis play. ${STORE_CONFIG.shippingPromiseShort}.`,
+      tag: `Sangam Craft • Dispatched from ${STORE_CONFIG.dispatchOrigin}`,
+      title: "Authentic Kashmir",
+      highlight: "Willow Cricket Bats",
+      subtitle: `Hand-selected clefts seasoned & pressed in Sangam and Anantnag workshops. ${STORE_CONFIG.shippingPromiseShort}.`,
       image: STORE_CONFIG.heroImages.primary,
-      imageAlt: "Handcrafted Kashmir Willow Cricket Bat by Sportify Kashmir",
-      primaryCta: "Shop Cricket Bats",
-      primaryLink: "/products?category=Cricket",
-      secondaryCta: "Find My Bat",
-      secondaryLink: "/bat-finder",
-      chips: [
-        { text: "Grade 1 Willow", tone: "cream" },
-        { text: STORE_CONFIG.shippingPromiseShort, tone: "default" },
-        { text: "1-3 day Valley delivery", tone: "green" },
-      ],
+      link: "/products?category=Cricket",
+      ctaText: "Shop Cricket Bats",
+      bgClass: "bg-[#0F172A]",
     },
     {
       id: 2,
-      badge: "Match Kit Combo • Save 10%",
-      titlePrefix: "Complete ",
-      highlight: "Combo Bundles",
-      titleSuffix: " Ready for Pitch",
-      subtitle: "Pair your Kashmir willow bat with grips, balls & toe guard and unlock an instant 10% combo discount.",
+      tag: "Leather & Heavy Tennis Ball Ready",
+      title: "Match-Grade Gear",
+      highlight: "& Team Equipment",
+      subtitle: "Built for local clubs, academies, and everyday athletes across Kashmir with COD and UPI support.",
       image: STORE_CONFIG.heroImages.secondary,
-      imageAlt: "Sportify Kashmir Cricket Bat and Match Kit Bundles",
-      primaryCta: "Build Your Combo",
-      primaryLink: "/bundles",
-      secondaryCta: "Find My Bat",
-      secondaryLink: "/bat-finder",
-      chips: [
-        { text: "Bat + Grip + Ball", tone: "cream" },
-        { text: "Save 10% Bundle Deal", tone: "green" },
-        { text: STORE_CONFIG.shippingPromiseShort, tone: "default" },
-      ],
+      link: "/products",
+      ctaText: "Browse All Gear",
+      bgClass: "bg-[#0F172A]",
     },
     {
       id: 3,
-      badge: "Handwara Direct Dispatch",
-      titlePrefix: "Season Deals on ",
-      highlight: "Match-Grade",
-      titleSuffix: " Sports Gear",
-      subtitle: `Verified specs, transparent pricing, COD & Razorpay UPI. ${STORE_CONFIG.shippingPromiseDetailed}.`,
+      tag: "Personalized Bat Fit Guide",
+      title: "Right Weight, Grain",
+      highlight: "& Handle Balance",
+      subtitle: "Not sure between Short Handle, Harrow, Leather, or Tennis willow? Answer 4 quick questions in our Bat Finder.",
       image: STORE_CONFIG.heroImages.guide,
-      imageAlt: "Sportify Kashmir Season Deals and Sports Gear",
-      primaryCta: "Explore Deals",
-      primaryLink: "/sale",
-      secondaryCta: "Find My Bat",
-      secondaryLink: "/bat-finder",
-      chips: [
-        { text: "In stock", tone: "green" },
-        { text: "COD & UPI Ready", tone: "cream" },
-        { text: STORE_CONFIG.shippingPromiseShort, tone: "default" },
-      ],
+      link: "/bat-finder",
+      ctaText: "Find Your Perfect Bat",
+      bgClass: "bg-[#0F172A]",
     },
   ];
 
+  // Auto-cycle hero images continuously every 4.5s (pauses only while hovered or swiping)
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    mq.addEventListener?.("change", onChange);
-    return () => mq.removeEventListener?.("change", onChange);
-  }, []);
-
-  useEffect(() => {
-    if (isPaused || prefersReducedMotion) return;
+    if (isPaused) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 6000);
+    }, 4500);
     return () => clearInterval(timer);
-  }, [heroSlides.length, isPaused, prefersReducedMotion]);
+  }, [heroSlides.length, isPaused]);
 
-  const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
-  const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
+  const prevSlide = () => {
+    setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
+  };
+
+  const nextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setIsPaused(true);
@@ -134,176 +102,126 @@ export default function AmazonHeroCarousel() {
     if (touchStart !== null && touchEnd !== null) {
       const distance = touchStart - touchEnd;
       if (distance > 40) nextSlide();
-      else if (distance < -40) prevSlide();
+      if (distance < -40) prevSlide();
     }
     setIsPaused(false);
   };
 
-  const slide = heroSlides[currentSlide] || heroSlides[0];
-  const isFirst = currentSlide === 0;
-
   return (
     <section
-      aria-label="Featured Kashmir Willow & Sports Collections"
+      aria-label="Featured Sports Collections"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full min-h-[420px] lg:h-[min(66vh,520px)] lg:min-h-[450px] bg-[#0F172A] text-[#F8FAFC] overflow-hidden select-none flex items-center"
+      className="relative h-[260px] sm:h-[300px] md:h-[340px] lg:h-[370px] w-full overflow-hidden bg-[#0F172A] select-none"
     >
-      {/* Subtle radial studio glow in background */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_60%_at_75%_50%,rgba(249,115,22,0.18),transparent_70%)]"
-      />
-
-      <div className="container max-w-[1440px] mx-auto px-4 sm:px-6 md:px-14 lg:px-16 pt-3 pb-9 sm:pt-4 sm:pb-10 lg:py-6 lg:pb-10 relative z-10 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 lg:gap-8 items-center">
-          {/* Right / Mobile-Top Product Image Showcase */}
-          <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center justify-center relative">
-            <div className="relative w-full max-w-[170px] h-[126px] sm:max-w-[260px] sm:h-[200px] lg:max-w-[380px] lg:h-[340px] rounded-2xl flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.22)_0%,rgba(15,23,42,0.92)_72%)] border border-white/10 shadow-2xl">
+      {heroSlides.map((slide, idx) => {
+        const isActive = idx === currentSlide;
+        return (
+          <div
+            key={slide.id}
+            className={`absolute inset-0 transition-opacity duration-700 ${
+              isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+            }`}
+          >
+            <div className={`w-full h-full ${slide.bgClass} flex items-center relative overflow-hidden`}>
               <Image
                 src={slide.image}
-                alt={slide.imageAlt}
-                width={760}
-                height={760}
-                sizes="(max-width: 640px) 220px, (max-width: 1024px) 280px, 390px"
-                priority={isFirst}
-                loading={isFirst ? "eager" : "lazy"}
-                className="w-full h-full object-cover object-center"
-              />
-              {/* Bottom gradient overlay on mobile image edge for clean visual separation */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#0F172A]/85 to-transparent lg:hidden"
+                alt={slide.title}
+                fill
+                sizes="100vw"
+                unoptimized
+                priority={idx === 0}
+                loading="eager"
+                className="object-cover object-center"
               />
 
-              {/* In-Stock Green Pill on Top Corner */}
-              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold tracking-wide shadow">
-                <CheckCircle2 size={11} />
-                {t("product.inStock", "In stock")}
-              </span>
-            </div>
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/90 via-[#0F172A]/65 to-[#0F172A]/20 pointer-events-none" />
 
-            {/* 3 Small Floating Info Chips (Desktop cleanly anchored around image; compact row on mobile) */}
-            <div className="mt-2 lg:mt-0 lg:static flex flex-wrap justify-center gap-1.5 lg:gap-2">
-              {slide.chips.map((chip, idx) => (
-                <span
-                  key={idx}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border shadow-sm ${
-                    chip.tone === "green"
-                      ? "bg-[#16A34A]/20 border-[#16A34A]/50 text-emerald-300"
-                      : chip.tone === "cream"
-                      ? "bg-[#F5E9D3]/15 border-[#F5E9D3]/40 text-[#F5E9D3]"
-                      : "bg-[#1E293B]/90 border-white/15 text-[#F8FAFC]"
-                  }`}
-                >
-                  {chip.text}
-                </span>
-              ))}
-            </div>
-          </div>
+              <div className="container max-w-[1500px] mx-auto px-5 sm:px-8 md:px-14 lg:px-16 relative z-10">
+                <div className="max-w-xl md:max-w-2xl space-y-2 md:space-y-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F97316]/25 border border-[#F97316]/50 text-[#F5E9D3] tracking-wide">
+                    <Sparkles size={12} className="text-[#F97316] shrink-0" />
+                    {slide.tag}
+                  </span>
 
-          {/* Left / Mobile-Bottom Headline, Description, Actions & Trust Strip */}
-          <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col justify-center space-y-2 sm:space-y-3 text-left">
-            <div className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#F5E9D3]/15 border border-[#F97316]/50 text-[#F5E9D3]">
-              <Award size={12} className="text-[#F97316] shrink-0" />
-              <span>{slide.badge}</span>
-            </div>
+                  {idx === 0 ? (
+                    <h1 className="font-display text-xl sm:text-3xl lg:text-4xl font-black text-[#F8FAFC] tracking-tight leading-[1.12]">
+                      {slide.title}{" "}
+                      <span className="text-[#F97316]">{slide.highlight}</span>
+                    </h1>
+                  ) : (
+                    <h2 className="font-display text-xl sm:text-3xl lg:text-4xl font-black text-[#F8FAFC] tracking-tight leading-[1.12]">
+                      {slide.title}{" "}
+                      <span className="text-[#F97316]">{slide.highlight}</span>
+                    </h2>
+                  )}
 
-            {isFirst ? (
-              <h1
-                className="font-display font-black tracking-tight leading-[1.1] text-[#F8FAFC]"
-                style={{ fontSize: "clamp(1.75rem, 3.6vw, 3.35rem)" }}
-              >
-                {slide.titlePrefix}
-                <span className="text-[#F97316]">{slide.highlight}</span>
-                {slide.titleSuffix}
-              </h1>
-            ) : (
-              <h2
-                className="font-display font-black tracking-tight leading-[1.1] text-[#F8FAFC]"
-                style={{ fontSize: "clamp(1.75rem, 3.6vw, 3.35rem)" }}
-              >
-                {slide.titlePrefix}
-                <span className="text-[#F97316]">{slide.highlight}</span>
-                {slide.titleSuffix}
-              </h2>
-            )}
+                  <p className="text-xs sm:text-sm text-slate-200 leading-snug max-w-lg line-clamp-2">
+                    {slide.subtitle}
+                  </p>
 
-            <p className="text-sm sm:text-base text-slate-200 leading-snug max-w-xl">
-              {slide.subtitle}
-            </p>
-
-            {/* Primary & Secondary Buttons: Full width stacked on mobile (min 48px), side-by-side on desktop */}
-            <div className="pt-0.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
-              <Link
-                href={slide.primaryLink}
-                className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-[#F97316] hover:bg-orange-600 text-[#0F172A] font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-orange-500/20"
-              >
-                <span>{slide.primaryCta}</span>
-                <ArrowRight size={16} />
-              </Link>
-              <Link
-                href={slide.secondaryLink}
-                className="w-full sm:w-auto min-h-[48px] px-5 py-3 rounded-xl border-2 border-[#F5E9D3]/50 hover:border-[#F97316] text-[#F8FAFC] hover:text-[#F97316] font-bold text-sm flex items-center justify-center gap-2 transition bg-white/5"
-              >
-                <Compass size={16} />
-                <span>{slide.secondaryCta}</span>
-              </Link>
-            </div>
-
-            {/* Slim Trust Strip (1 row, horizontal scroll without scrollbar on mobile) */}
-            <div className="pt-1.5 flex items-center gap-4 sm:gap-6 overflow-x-auto scrollbar-none whitespace-nowrap border-t border-white/10 text-xs font-semibold text-[#F5E9D3]">
-              <span className="inline-flex items-center gap-1.5 shrink-0 py-1">
-                <Award size={14} className="text-[#F97316]" />
-                <span>{t("hero.trust.handcrafted", "100% Handcrafted")}</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 shrink-0 py-1">
-                <ShieldCheck size={14} className="text-[#16A34A]" />
-                <span>{t("hero.trust.replacement", "7-Day Replacement")}</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 shrink-0 py-1">
-                <MessageCircle size={14} className="text-[#16A34A]" />
-                <span>{t("hero.trust.whatsapp", "WhatsApp Support")}</span>
-              </span>
+                  <div className="pt-0.5 flex flex-wrap items-center gap-2 sm:gap-2.5">
+                    <Link
+                      href={slide.link}
+                      className="sk-btn-primary inline-flex items-center gap-2 px-4 sm:px-5 py-2 text-xs sm:text-sm cursor-pointer"
+                    >
+                      <span>{slide.ctaText}</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                    <Link
+                      href="/sale"
+                      className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[44px] rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm border border-white/30 transition cursor-pointer"
+                    >
+                      <Zap size={14} className="text-[#F97316]" />
+                      <span>View Deals</span>
+                    </Link>
+                    <Link
+                      href="/bat-finder"
+                      className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl border border-[#F5E9D3]/50 text-[#F5E9D3] hover:bg-white/10 font-bold text-xs sm:text-sm transition cursor-pointer"
+                    >
+                      <Compass size={14} />
+                      <span>Bat Finder</span>
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        );
+      })}
 
-      {/* Desktop-only Prev / Next Arrows */}
       <button
         type="button"
         onClick={prevSlide}
-        className="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-11 rounded-xl bg-black/40 hover:bg-black/70 text-white items-center justify-center transition border border-white/15 cursor-pointer"
+        className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-12 rounded-xl bg-black/45 hover:bg-black/75 text-white items-center justify-center transition border border-white/20 cursor-pointer"
         aria-label="Previous slide"
       >
-        <ChevronLeft size={20} />
+        <ChevronLeft size={22} />
       </button>
       <button
         type="button"
         onClick={nextSlide}
-        className="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-11 rounded-xl bg-black/40 hover:bg-black/70 text-white items-center justify-center transition border border-white/15 cursor-pointer"
+        className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-12 rounded-xl bg-black/45 hover:bg-black/75 text-white items-center justify-center transition border border-white/20 cursor-pointer"
         aria-label="Next slide"
       >
-        <ChevronRight size={20} />
+        <ChevronRight size={22} />
       </button>
 
-      {/* Small Indicator Dots */}
-      <div className="flex items-center gap-1 absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20">
-        {heroSlides.map((s, idx) => (
+      <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1">
+        {heroSlides.map((slide, idx) => (
           <button
-            key={s.id}
+            key={slide.id}
             type="button"
             onClick={() => setCurrentSlide(idx)}
             aria-label={`Go to slide ${idx + 1}`}
             className="w-8 h-8 flex items-center justify-center rounded-full cursor-pointer"
           >
             <span
-              className={`h-1.5 rounded-full transition-all ${
-                idx === currentSlide ? "w-5 bg-[#F97316]" : "w-1.5 bg-white/45"
+              className={`h-2 rounded-full transition-all duration-200 ${
+                idx === currentSlide ? "w-7 bg-[#F97316]" : "w-2 bg-white/60 hover:bg-white/90"
               }`}
             />
           </button>

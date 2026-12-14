@@ -423,8 +423,8 @@ function ProductCardComponent({
         </div>
       </Link>
 
-      {/* Pinned Always-Visible Add to Cart & Buy Now Bar */}
-      <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-0 mt-auto">
+      {/* Pinned Single-Row Add to Cart & Buy Now Bar across Mobile, Tablet, and Desktop */}
+      <div className="px-2 pb-2.5 sm:px-3 sm:pb-3 pt-0 mt-auto">
         {!isAvailable ? (
           <div className="space-y-1.5">
             <button
@@ -446,38 +446,38 @@ function ProductCardComponent({
             </a>
           </div>
         ) : (
-          <div className="flex flex-col xl:grid xl:grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
             {justAdded ? (
               <button
                 type="button"
                 disabled
-                className="w-full min-h-[44px] rounded-[12px] bg-[#16A34A] text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-2"
+                className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] bg-[#16A34A] text-white font-bold text-[10px] sm:text-[11px] xl:text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-1"
               >
-                <Check size={15} />
+                <Check size={13} />
                 <span>Added ✓</span>
               </button>
             ) : qtyInCart > 0 ? (
-              <div className="w-full min-h-[44px] rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
+              <div className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
                 <button
                   type="button"
                   disabled={isUpdatingQty}
                   onClick={(e) => onUpdateCartQty(qtyInCart - 1, e)}
                   aria-label={`Decrease quantity of ${product.name}`}
-                  className="min-w-[34px] h-full min-h-[40px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
+                  className="min-w-[26px] sm:min-w-[32px] h-full min-h-[38px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
                 >
-                  <Minus size={14} />
+                  <Minus size={13} />
                 </button>
-                <span className="text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC] px-1">
-                  {isUpdatingQty ? <Loader2 size={13} className="animate-spin" /> : qtyInCart}
+                <span className="text-[11px] sm:text-xs font-extrabold text-[#0F172A] dark:text-[#F8FAFC] px-0.5">
+                  {isUpdatingQty ? <Loader2 size={12} className="animate-spin" /> : qtyInCart}
                 </span>
                 <button
                   type="button"
                   disabled={isUpdatingQty}
                   onClick={(e) => onUpdateCartQty(qtyInCart + 1, e)}
                   aria-label={`Increase quantity of ${product.name}`}
-                  className="min-w-[34px] h-full min-h-[40px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
+                  className="min-w-[26px] sm:min-w-[32px] h-full min-h-[38px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
                 >
-                  <Plus size={14} />
+                  <Plus size={13} />
                 </button>
               </div>
             ) : (
@@ -486,12 +486,12 @@ function ProductCardComponent({
                 onClick={onAddToCart}
                 disabled={isAddingToCart}
                 aria-label={`Add ${product.name} to cart`}
-                className="w-full min-h-[44px] rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-2"
+                className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[10px] sm:text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1"
               >
                 {isAddingToCart ? (
-                  <Loader2 size={14} className="animate-spin shrink-0" />
+                  <Loader2 size={12} className="animate-spin shrink-0" />
                 ) : (
-                  <ShoppingCart size={14} className="shrink-0" />
+                  <ShoppingCart size={12} className="shrink-0 hidden min-[400px]:inline sm:inline" />
                 )}
                 <span>{t("product.addToCart", "Add to Cart")}</span>
               </button>
@@ -502,12 +502,12 @@ function ProductCardComponent({
               onClick={onBuyNow}
               disabled={isBuyingNow}
               aria-label={`Buy ${product.name} now`}
-              className="w-full min-h-[44px] rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-2"
+              className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[10px] sm:text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1"
             >
               {isBuyingNow ? (
-                <Loader2 size={14} className="animate-spin shrink-0" />
+                <Loader2 size={12} className="animate-spin shrink-0" />
               ) : (
-                <Zap size={14} className="shrink-0" />
+                <Zap size={12} className="shrink-0 hidden min-[400px]:inline sm:inline" />
               )}
               <span>{t("product.buyNow", "Buy Now")}</span>
             </button>

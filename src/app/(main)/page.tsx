@@ -72,8 +72,8 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6 md:space-y-8 pb-8">
-      {/* 1. Two-Column Desktop / Single-Column Mobile Hero */}
-      <Suspense fallback={<div className="min-h-[430px] lg:h-[min(68vh,530px)] lg:min-h-[460px] bg-[#0F172A]" />}>
+      {/* 1. Full-Bleed Cycling Hero Carousel */}
+      <Suspense fallback={<div className="h-[260px] sm:h-[300px] md:h-[340px] lg:h-[370px] bg-[#0F172A]" />}>
         <AmazonHeroCarousel />
       </Suspense>
 
