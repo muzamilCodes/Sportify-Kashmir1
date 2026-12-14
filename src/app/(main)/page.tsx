@@ -73,11 +73,11 @@ export default async function HomePage() {
   return (
     <div className="space-y-6 md:space-y-8 pb-8">
       {/* 1. Full-Bleed Cycling Hero Carousel */}
-      <Suspense fallback={<div className="h-[260px] sm:h-[300px] md:h-[340px] lg:h-[370px] bg-[#0F172A]" />}>
+      <Suspense fallback={<div className="h-[270px] sm:h-[330px] md:h-[390px] lg:h-[440px] bg-[#0F172A]" />}>
         <AmazonHeroCarousel />
       </Suspense>
 
-      <div className="container max-w-[1500px] mx-auto px-3 sm:px-4 md:px-6 space-y-6 md:space-y-8">
+      <div className="container max-w-[1500px] mx-auto px-2.5 sm:px-4 md:px-6 space-y-6 md:space-y-8">
         {/* 2. Categories (populated sports only) */}
         <Suspense fallback={<div className="min-h-[120px]" />}>
           <SportsCategoryExplorer

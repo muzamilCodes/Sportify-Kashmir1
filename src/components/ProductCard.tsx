@@ -336,21 +336,21 @@ function ProductCardComponent({
         onClick={primeProductCache}
         className="flex flex-col flex-1"
       >
-        {/* Square Image Area (object-contain on neutral background so gear is never cropped) */}
-        <div className="relative aspect-square w-full bg-[#FAFAF9] dark:bg-slate-800/80 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
+        {/* Clean Edge-to-Edge Product Image Area (Zero empty letterbox strips) */}
+        <div className="relative aspect-[4/3] w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
           <ProductImage
             product={product}
             src={finalImageUrl}
             alt={product.name}
             priority={priority}
             fill
-            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-contain group-hover:scale-105 transition-transform duration-300 ease-out"
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 25vw, 20vw"
+            className="object-cover object-center group-hover:scale-105 transition-transform duration-300 ease-out"
           />
 
           {/* Discount Badge Top Left */}
           {isDiscounted && discountPercent > 0 && (
-            <span className="absolute top-2.5 left-2.5 bg-[#DC2626] text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow-sm tracking-wide">
+            <span className="absolute top-2 left-2 bg-[#DC2626] text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md shadow-sm tracking-wide">
               {discountPercent}% OFF
             </span>
           )}
@@ -360,7 +360,7 @@ function ProductCardComponent({
             type="button"
             onClick={onToggleWishlist}
             aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
-            className="absolute top-2.5 right-2.5 w-8 h-8 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/90 shadow-xs border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#DC2626] transition cursor-pointer"
+            className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/90 shadow-xs border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#DC2626] transition cursor-pointer"
           >
             <Heart
               size={15}
@@ -370,9 +370,9 @@ function ProductCardComponent({
         </div>
 
         {/* Product Details */}
-        <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between gap-2">
+        <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between gap-1.5">
           <div>
-            <h3 className="product-title font-display font-semibold text-sm sm:text-[15px] text-[#0F172A] dark:text-[#F8FAFC] line-clamp-2 min-h-[2.6rem] leading-snug group-hover:text-[#F97316] transition-colors">
+            <h3 className="product-title font-display font-semibold text-xs sm:text-sm text-[#0F172A] dark:text-[#F8FAFC] line-clamp-2 min-h-[2.3rem] sm:min-h-[2.5rem] leading-snug group-hover:text-[#F97316] transition-colors">
               {product.name}
             </h3>
 
@@ -446,24 +446,24 @@ function ProductCardComponent({
             </a>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
+          <div className="grid grid-cols-[1.2fr_1fr] gap-1 sm:gap-1.5">
             {justAdded ? (
               <button
                 type="button"
                 disabled
-                className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] bg-[#16A34A] text-white font-bold text-[10px] sm:text-[11px] xl:text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-1"
+                className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] bg-[#16A34A] text-white font-bold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-1.5"
               >
                 <Check size={13} />
                 <span>Added ✓</span>
               </button>
             ) : qtyInCart > 0 ? (
-              <div className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
+              <div className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
                 <button
                   type="button"
                   disabled={isUpdatingQty}
                   onClick={(e) => onUpdateCartQty(qtyInCart - 1, e)}
                   aria-label={`Decrease quantity of ${product.name}`}
-                  className="min-w-[26px] sm:min-w-[32px] h-full min-h-[38px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
+                  className="min-w-[26px] sm:min-w-[30px] h-full flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
                 >
                   <Minus size={13} />
                 </button>
@@ -475,7 +475,7 @@ function ProductCardComponent({
                   disabled={isUpdatingQty}
                   onClick={(e) => onUpdateCartQty(qtyInCart + 1, e)}
                   aria-label={`Increase quantity of ${product.name}`}
-                  className="min-w-[26px] sm:min-w-[32px] h-full min-h-[38px] flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
+                  className="min-w-[26px] sm:min-w-[30px] h-full flex items-center justify-center bg-[#16A34A] hover:bg-[#15803D] text-white transition cursor-pointer disabled:opacity-60"
                 >
                   <Plus size={13} />
                 </button>
@@ -486,12 +486,12 @@ function ProductCardComponent({
                 onClick={onAddToCart}
                 disabled={isAddingToCart}
                 aria-label={`Add ${product.name} to cart`}
-                className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[10px] sm:text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1"
+                className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1.5"
               >
                 {isAddingToCart ? (
                   <Loader2 size={12} className="animate-spin shrink-0" />
                 ) : (
-                  <ShoppingCart size={12} className="shrink-0 hidden min-[400px]:inline sm:inline" />
+                  <ShoppingCart size={12} className="shrink-0" />
                 )}
                 <span>{t("product.addToCart", "Add to Cart")}</span>
               </button>
@@ -502,12 +502,12 @@ function ProductCardComponent({
               onClick={onBuyNow}
               disabled={isBuyingNow}
               aria-label={`Buy ${product.name} now`}
-              className="w-full min-h-[42px] sm:min-h-[44px] rounded-[10px] sm:rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[10px] sm:text-[11px] xl:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1"
+              className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1.5"
             >
               {isBuyingNow ? (
                 <Loader2 size={12} className="animate-spin shrink-0" />
               ) : (
-                <Zap size={12} className="shrink-0 hidden min-[400px]:inline sm:inline" />
+                <Zap size={12} className="shrink-0" />
               )}
               <span>{t("product.buyNow", "Buy Now")}</span>
             </button>

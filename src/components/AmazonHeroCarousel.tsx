@@ -115,7 +115,7 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative h-[260px] sm:h-[300px] md:h-[340px] lg:h-[370px] w-full overflow-hidden bg-[#0F172A] select-none"
+      className="relative h-[270px] sm:h-[330px] md:h-[390px] lg:h-[440px] w-full overflow-hidden bg-[#0F172A] select-none"
     >
       {heroSlides.map((slide, idx) => {
         const isActive = idx === currentSlide;
@@ -135,10 +135,10 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
                 unoptimized
                 priority={idx === 0}
                 loading="eager"
-                className="object-cover object-center"
+                className="object-cover object-[70%_center] md:object-center"
               />
 
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/90 via-[#0F172A]/65 to-[#0F172A]/20 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/95 via-[#0F172A]/75 to-[#0F172A]/20 pointer-events-none" />
 
               <div className="container max-w-[1500px] mx-auto px-5 sm:px-8 md:px-14 lg:px-16 relative z-10">
                 <div className="max-w-xl md:max-w-2xl space-y-2 md:space-y-2.5">
