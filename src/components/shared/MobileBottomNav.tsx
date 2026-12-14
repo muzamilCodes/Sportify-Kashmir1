@@ -40,7 +40,7 @@ export default function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-bottom select-none"
+      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden safe-bottom select-none"
     >
       <div className="bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <div className="grid grid-cols-4 px-2 py-1 max-w-md mx-auto">
@@ -48,10 +48,10 @@ export default function MobileBottomNav() {
             <Link
               key={href}
               href={href}
-              className={`relative flex flex-col items-center justify-center min-h-[48px] py-1.5 rounded-xl transition-colors ${
+              className={`relative flex flex-col items-center justify-center min-h-[46px] py-1.5 rounded-[12px] transition-colors ${
                 active
                   ? "text-[#F97316] font-bold"
-                  : "text-[#0F172A]/75 dark:text-slate-300 hover:text-[#F97316]"
+                  : "text-[#0F172A]/80 dark:text-slate-300 hover:text-[#F97316]"
               }`}
             >
               {active && (

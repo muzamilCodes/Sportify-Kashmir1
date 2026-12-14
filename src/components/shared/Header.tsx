@@ -18,12 +18,12 @@ import {
   Download,
   MapPin,
   Building2,
-  Check,
   Camera,
   Mic,
   QrCode,
-  Shield,
   Trophy,
+  Globe,
+  BookOpen,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import dynamic from "next/dynamic";
@@ -100,7 +100,7 @@ export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSideDrawerOpen, setIsSideDrawerOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const { cartCount } = useCartCount();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -128,7 +128,7 @@ export default function Header() {
   const { language, setLanguage, currentLangOption, t } = useLanguage();
 
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const langMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -178,8 +178,8 @@ export default function Header() {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setIsUserMenuOpen(false);
       }
-      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
-        setIsLangMenuOpen(false);
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setIsMoreMenuOpen(false);
       }
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setShowSuggestions(false);
@@ -369,193 +369,143 @@ export default function Header() {
   }
 
   return (
-    <header suppressHydrationWarning className="sticky top-0 z-50 shadow-md">
-      {/* ── Top Announcement Bar (Desktop only, dynamic from /admin/settings) ── */}
-      {storeSettings?.announcementText && (
-        <div className="hidden lg:flex bg-gradient-to-r from-orange-600 via-amber-600 to-red-600 text-white text-[11px] sm:text-xs font-semibold py-1 px-4 text-center tracking-wide items-center justify-center gap-2 shadow-xs">
-          <span>{storeSettings.announcementText}</span>
-        </div>
-      )}
-
+    <header suppressHydrationWarning className="sticky top-0 z-50 shadow-sm border-b border-slate-800/80">
       {/* ═══════════════════════════════════════════════════════════════════════
-          ROW 1 & ROW 2 (Mobile: compact two-row header + category chips; Desktop: full toolbar)
+          PRIMARY BAR (Navy #0F172A):
+          Mobile Row 1: Menu | Logo | Cart
+          Mobile Row 2: Full-width Search
+          Desktop: Logo left | Wide Search Center | Account / Orders / Cart right
       ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="bg-[var(--color-nav)] text-white px-2 sm:px-4 py-1.5 sm:py-2">
-        {/* Compact Mobile Row 1: Menu | Logo | Cart | Account */}
-        <div className="flex lg:hidden items-center justify-between gap-2 pb-1.5">
-          <div className="flex items-center gap-1 min-w-0">
-            <button
-              type="button"
-              onClick={() => setIsSideDrawerOpen(true)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition cursor-pointer shrink-0"
-              aria-label="Open navigation menu"
-            >
-              <Menu size={22} />
-            </button>
-
-            <Link href="/" className="flex items-center gap-1.5 min-w-0 shrink-0">
-              <div className="w-7 h-7 bg-[#F97316] rounded-lg flex items-center justify-center shrink-0">
-                <Trophy size={15} className="text-[#0F172A]" />
-              </div>
-              <span className="font-display text-sm font-black tracking-tight text-white truncate">
-                Sportify<span className="text-[#F97316]">Kashmir</span>
-              </span>
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            <Link
-              href="/cart"
-              aria-label="Shopping cart"
-              className="relative min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition"
-            >
-              <ShoppingCart size={20} />
-              <span className="absolute top-1.5 right-1 bg-[#F97316] text-[#0F172A] text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none">
-                {cartCount}
-              </span>
-            </Link>
-            <Link
-              href={isLoggedIn ? "/profile" : "/login"}
-              aria-label={isLoggedIn ? "My account" : "Sign in"}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition"
-            >
-              <User size={20} />
-            </Link>
-          </div>
-        </div>
-
-        <div className="max-w-[1500px] mx-auto hidden lg:flex items-center justify-between gap-2 sm:gap-4">
-          {/* ── Left: Hamburger Menu (Mobile) + Logo ── */}
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsSideDrawerOpen(true)}
-              className="lg:hidden p-1.5 text-white hover:text-amber-400 transition cursor-pointer"
-              aria-label="Open navigation menu"
-            >
-              <Menu size={22} />
-            </button>
-
-            <Link
-              href="/"
-              className="flex items-center gap-1.5 px-1 sm:px-2 py-1 rounded-xs hover:outline-1 hover:outline-white shrink-0 group"
-            >
-              {storeSettings?.logoUrl ? (
-                <img
-                  src={
-                    storeSettings.logoUrl.startsWith("http") || storeSettings.logoUrl.startsWith("data:")
-                      ? storeSettings.logoUrl
-                      : `${API_URL}${storeSettings.logoUrl}`
-                  }
-                  alt="Sportify Kashmir"
-                  className="h-7 sm:h-8 max-w-[120px] sm:max-w-[150px] object-contain"
-                />
-              ) : (
-                <>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 rounded-lg flex items-center justify-center shadow-xs">
-                    <Trophy size={16} className="text-white" />
-                  </div>
-                  <div className="flex flex-col leading-none">
-                    <span className="font-display text-sm sm:text-lg font-black tracking-tight text-white flex items-center gap-1">
-                      Sportify<span className="text-orange-400">Kashmir</span>
-                    </span>
-                    <span className="text-[8px] sm:text-[9px] text-zinc-400 font-semibold tracking-[0.14em] uppercase -mt-0.5">
-                      Premium Sports Gear
-                    </span>
-                  </div>
-                </>
-              )}
-            </Link>
-          </div>
-
-          {/* ── Desktop Deliver To Location Button (Interactive Pincode Picker) ── */}
+      <div className="bg-[#0F172A] text-[#F8FAFC] px-4 md:px-6 py-2.5">
+        {/* Mobile Row 1: Menu | Logo | Cart (strictly clean, Account in bottom nav & drawer) */}
+        <div className="flex lg:hidden items-center justify-between gap-2 pb-2">
           <button
             type="button"
-            onClick={() => setIsPincodeModalOpen(true)}
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs hover:outline-1 hover:outline-white shrink-0 text-left cursor-pointer"
-            aria-label="Choose delivery pincode"
+            onClick={() => setIsSideDrawerOpen(true)}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-white hover:text-[#F97316] hover:bg-white/10 transition cursor-pointer shrink-0"
+            aria-label="Open navigation menu"
           >
-            <MapPin size={16} className="text-orange-400 shrink-0 mt-1" />
-            <div className="flex flex-col leading-tight">
-              <span className="text-[11px] text-gray-300 font-normal truncate max-w-[130px]">
-                {t("nav.deliverTo", "Deliver to")} {isLoggedIn && user ? (user.username || "You") : STORE_CONFIG.dispatchOrigin.split(",")[0]}
-              </span>
-              <span className="text-xs font-bold text-white whitespace-nowrap">
-                {deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}
-              </span>
-            </div>
+            <Menu size={22} />
           </button>
 
-          {/* ── Desktop Search Bar (Hidden on mobile, displayed in dedicated row 2 below) ── */}
-          <div className="hidden lg:block flex-1 min-w-0 max-w-2xl relative mx-2" ref={searchContainerRef}>
-            <form onSubmit={handleSearch} className="flex h-10 rounded-md overflow-hidden shadow-sm">
-              {/* Category Select Pill */}
-              <div className="relative flex items-center bg-[#f3f3f3] text-gray-800 border-r border-gray-300 hover:bg-[#e6e6e6] transition cursor-pointer">
+          <Link href="/" className="flex items-center gap-2 min-w-0 shrink-0">
+            <div className="w-8 h-8 bg-[#F97316] rounded-[10px] flex items-center justify-center shrink-0 shadow-xs">
+              <Trophy size={16} className="text-[#0F172A]" />
+            </div>
+            <span className="font-display text-base font-extrabold tracking-tight text-white truncate">
+              Sportify<span className="text-[#F97316]">Kashmir</span>
+            </span>
+          </Link>
+
+          <Link
+            href="/cart"
+            aria-label="Shopping cart"
+            className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-white hover:text-[#F97316] hover:bg-white/10 transition shrink-0"
+          >
+            <ShoppingCart size={21} />
+            <span className="absolute top-1.5 right-1 bg-[#F97316] text-[#0F172A] text-[10px] font-extrabold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center leading-none">
+              {cartCount}
+            </span>
+          </Link>
+        </div>
+
+        {/* Desktop Primary Bar (max-w-1280px, Logo Left | Wide Search Center | Account / Orders / Cart Right) */}
+        <div className="max-w-[1280px] mx-auto hidden lg:flex items-center justify-between gap-6">
+          {/* ── Left: Logo ── */}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 py-1 rounded-[12px] shrink-0 group focus-visible:outline-2 focus-visible:outline-[#F97316]"
+          >
+            {storeSettings?.logoUrl ? (
+              <img
+                src={
+                  storeSettings.logoUrl.startsWith("http") || storeSettings.logoUrl.startsWith("data:")
+                    ? storeSettings.logoUrl
+                    : `${API_URL}${storeSettings.logoUrl}`
+                }
+                alt="Sportify Kashmir"
+                className="h-9 max-w-[150px] object-contain"
+              />
+            ) : (
+              <>
+                <div className="w-9 h-9 bg-[#F97316] rounded-[10px] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                  <Trophy size={18} className="text-[#0F172A]" />
+                </div>
+                <div className="flex flex-col leading-none">
+                  <span className="font-display text-lg font-extrabold tracking-tight text-white">
+                    Sportify<span className="text-[#F97316]">Kashmir</span>
+                  </span>
+                  <span className="text-[10px] text-slate-300 font-semibold tracking-[0.12em] uppercase mt-0.5">
+                    Handwara Willow Hub
+                  </span>
+                </div>
+              </>
+            )}
+          </Link>
+
+          {/* ── Center: Wide Search Bar ── */}
+          <div className="flex-1 min-w-0 max-w-2xl relative mx-auto" ref={searchContainerRef}>
+            <form
+              onSubmit={handleSearch}
+              className="flex h-11 rounded-[12px] overflow-hidden bg-white shadow-sm ring-1 ring-white/10 focus-within:ring-2 focus-within:ring-[#F97316] transition"
+            >
+              <div className="relative flex items-center bg-slate-100 text-[#0F172A] border-r border-slate-200 hover:bg-slate-200/80 transition cursor-pointer">
                 <select
                   aria-label="Search category"
                   value={selectedSearchCat}
                   onChange={(e) => setSelectedSearchCat(e.target.value)}
-                  className="h-full px-2.5 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none pr-6 text-gray-800"
+                  className="h-full pl-3 pr-7 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none text-[#0F172A]"
                 >
                   {visibleSearchCategories.map((c) => (
-                    <option key={c.id} value={c.id} className="text-gray-900 bg-white">
+                    <option key={c.id} value={c.id} className="text-slate-900 bg-white">
                       {c.label}
                     </option>
                   ))}
                 </select>
-                <ChevronDown size={12} className="absolute right-1.5 text-gray-600 pointer-events-none" />
+                <ChevronDown size={13} className="absolute right-2 text-slate-600 pointer-events-none" />
               </div>
 
-              {/* Input */}
               <input
                 id="header-search-desktop"
                 name="search"
                 type="text"
                 aria-label="Search sports products"
-                placeholder={t("nav.searchPlaceholder", "Search Kashmir willow bats, match footballs, gym gear, jerseys...")}
+                placeholder={t("nav.searchPlaceholder", "Search Kashmir willow bats, leather balls, grips, kits...")}
                 value={searchQuery}
                 onFocus={() => {
                   if (searchQuery.trim().length >= 2) setShowSuggestions(true);
                 }}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 min-w-0 px-3.5 text-sm text-gray-900 bg-white placeholder-gray-500 outline-none"
+                className="flex-1 min-w-0 px-3.5 text-sm text-[#0F172A] bg-white placeholder-slate-500 outline-none"
               />
 
-              {/* Desktop Visual, Voice & QR Suite Action Icons */}
-              <div className="flex items-center gap-0.5 px-2 bg-white text-gray-500 shrink-0">
+              <div className="flex items-center gap-0.5 px-1.5 bg-white text-slate-500 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsVisualModalOpen(true)}
-                  className="p-1.5 hover:text-orange-500 text-gray-500 transition rounded-full cursor-pointer"
-                  title="Visual Search / AI Lens"
+                  className="p-2 hover:text-[#F97316] text-slate-500 transition rounded-full cursor-pointer"
+                  aria-label="Visual search"
+                  title="Visual Search"
                 >
                   <Camera size={17} />
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsVoiceModalOpen(true)}
-                  className="p-1.5 hover:text-orange-500 text-gray-500 transition rounded-full cursor-pointer"
+                  className="p-2 hover:text-[#F97316] text-slate-500 transition rounded-full cursor-pointer"
+                  aria-label="Voice search"
                   title="Voice Search"
                 >
                   <Mic size={17} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setIsQrModalOpen(true)}
-                  className="p-1.5 hover:text-orange-500 text-gray-500 transition rounded-full cursor-pointer"
-                  title="Website QR & AI Scanner"
-                >
-                  <QrCode size={17} />
-                </button>
               </div>
 
-              {/* Orange Primary Search Submit Button */}
               <button
                 type="submit"
                 aria-label="Submit search"
-                className="w-12 bg-[#F97316] hover:bg-orange-600 text-[#0F172A] flex items-center justify-center transition cursor-pointer shrink-0"
+                className="px-4 bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] flex items-center justify-center transition cursor-pointer shrink-0 font-bold"
               >
-                {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={19} />}
+                {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
               </button>
             </form>
 
@@ -610,95 +560,38 @@ export default function Header() {
             )}
           </div>
 
-          {/* ── Right Section Actions: User, Orders, Cart, Theme ── */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* ── Language Flag & Real Switcher Dropdown (Desktop & Tablet) ── */}
-            <div className="relative hidden xl:flex" ref={langMenuRef}>
-              <button
-                type="button"
-                onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs hover:outline-1 hover:outline-white text-xs font-bold text-white cursor-pointer group"
-                title="Change language"
-              >
-                <span className="text-base leading-none">{currentLangOption.flag}</span>
-                <span className="tracking-wide uppercase text-[11px] font-black">{currentLangOption.code}</span>
-                <ChevronDown size={10} className={`text-gray-400 group-hover:text-white transition-transform ${isLangMenuOpen ? "rotate-180" : ""}`} />
-              </button>
-
-              {/* Language Selection Modal Dropdown */}
-              {isLangMenuOpen && (
-                <div className="absolute right-0 top-full mt-1 w-56 bg-white text-gray-900 rounded-xl shadow-2xl border border-gray-200 py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                  <div className="px-3 py-1.5 border-b border-gray-100 flex items-center justify-between text-[11px] font-extrabold text-gray-500 uppercase tracking-wider">
-                    <span>{t("nav.language", "Select Language")}</span>
-                    <span className="text-orange-600 font-bold">4 Available</span>
-                  </div>
-                  <div className="p-1 space-y-0.5">
-                    {LANGUAGES.map((item) => {
-                      const isSelected = item.code === language;
-                      return (
-                        <button
-                          key={item.code}
-                          type="button"
-                          onClick={() => {
-                            setLanguage(item.code);
-                            setIsLangMenuOpen(false);
-                            toast.success(`Language set to ${item.name} (${item.nativeName})`);
-                          }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                            isSelected
-                              ? "bg-orange-50 text-orange-600 border border-orange-200"
-                              : "hover:bg-gray-100 text-gray-800"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-base leading-none">{item.flag}</span>
-                            <div className="text-left">
-                              <p className="leading-tight font-extrabold">{item.name}</p>
-                              <span className="text-[10px] text-gray-400 font-normal">{item.nativeName}</span>
-                            </div>
-                          </div>
-                          {isSelected && <Check size={15} className="text-orange-600 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-1 px-3 py-1.5 bg-gray-50 border-t border-gray-100 text-[10px] text-gray-500 text-center">
-                    🇮🇳 Serving Athletes across Kashmir
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* ── My Account Dropdown (Desktop Only, mobile has 'Account' in bottom nav) ── */}
-            <div className="relative hidden lg:block" ref={userMenuRef}>
+          {/* ── Right Section Actions: Account / Orders / Cart ── */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* ── My Account Dropdown (Desktop Only) ── */}
+            <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white text-left cursor-pointer"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-[12px] hover:bg-white/10 transition text-left cursor-pointer min-h-[44px]"
                 aria-label="My Account"
               >
                 {isLoggedIn && profileImageUrl && !imageError ? (
                   <img
                     src={profileImageUrl}
                     alt="Profile"
-                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover border border-amber-400 shrink-0"
+                    className="w-7 h-7 rounded-full object-cover border border-[#F97316] shrink-0"
                     onError={() => setImageError(true)}
                   />
                 ) : (
-                  <User size={18} className="text-gray-300 shrink-0 lg:hidden" />
+                  <User size={18} className="text-slate-300 shrink-0" />
                 )}
                 <div className="flex flex-col leading-tight">
-                  <span className="text-[10px] sm:text-[11px] text-gray-300 font-normal truncate max-w-[85px] sm:max-w-[110px]">
+                  <span className="text-[11px] text-slate-300 font-normal truncate max-w-[110px]">
                     {isLoggedIn && user ? `Hello, ${user.username || user.email?.split("@")[0]}` : t("nav.helloSignIn", "Hello, Sign in")}
                   </span>
-                  <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-0.5 whitespace-nowrap">
+                  <span className="text-xs font-bold text-white flex items-center gap-1 whitespace-nowrap">
                     <span>{t("nav.myAccount", "My Account")}</span>
-                    <ChevronDown size={10} className={`text-gray-400 transition-transform ${isUserMenuOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown size={11} className={`text-slate-300 transition-transform ${isUserMenuOpen ? "rotate-180" : ""}`} />
                   </span>
                 </div>
               </button>
 
-              {/* Mega Dropdown Menu (mounted lazily only when open) */}
+              {/* Mega Dropdown Menu */}
               {isUserMenuOpen && (
               <div
                 className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-14 sm:top-full mt-1 w-auto sm:w-[580px] lg:w-[660px] max-h-[82vh] overflow-y-auto overscroll-contain bg-white text-gray-900 rounded-2xl sm:rounded-lg shadow-2xl border border-gray-200 z-50"
@@ -903,46 +796,42 @@ export default function Header() {
               )}
             </div>
 
-            {/* ── Notification Center Bell (Desktop & Mobile) ── */}
-            <div className="flex items-center">
-              <NotificationCenter />
-            </div>
-
-            {/* ── Returns & Orders Button (Desktop Only) ── */}
+            {/* ── Orders Button (Desktop Only) ── */}
             <Link
               href="/orders"
-              className="hidden lg:flex flex-col leading-tight px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white text-left shrink-0"
-              aria-label="Returns and orders"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-[12px] hover:bg-white/10 transition text-left shrink-0 min-h-[44px]"
+              aria-label="Orders"
             >
-              <span className="text-[10px] sm:text-[11px] text-gray-300 font-normal">{t("nav.returnsOrders", "Returns")}</span>
-              <span className="text-[11px] sm:text-xs font-bold text-white whitespace-nowrap">&amp; Orders</span>
+              <ClipboardList size={18} className="text-slate-300 shrink-0" />
+              <div className="flex flex-col leading-tight">
+                <span className="text-[11px] text-slate-300 font-normal">{t("nav.returnsOrders", "Track")}</span>
+                <span className="text-xs font-bold text-white whitespace-nowrap">Orders</span>
+              </div>
             </Link>
 
-            {/* ── Cart Button (Desktop Only, mobile has Cart in bottom nav) ── */}
+            {/* ── Cart Button (Desktop Only) ── */}
             <Link
               href="/cart"
-              className="hidden lg:flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white shrink-0 relative"
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-[12px] bg-white/10 hover:bg-[#F97316] hover:text-[#0F172A] text-white transition shrink-0 relative min-h-[44px] font-bold group"
               aria-label="Shopping cart"
             >
               <div className="relative">
-                <ShoppingCart size={24} className="text-white" />
-                <span className="absolute -top-1.5 left-2.5 bg-[#F97316] text-[#0F172A] text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs">
+                <ShoppingCart size={20} />
+                <span className="absolute -top-2 -right-2 bg-[#F97316] group-hover:bg-[#0F172A] text-[#0F172A] group-hover:text-white text-[10px] font-extrabold rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none">
                   {cartCount}
                 </span>
               </div>
-              <span className="hidden sm:inline text-xs font-bold text-white mt-1">{t("nav.cart", "Cart")}</span>
+              <span className="text-xs font-bold">{t("nav.cart", "Cart")}</span>
             </Link>
-
-            {/* Theme Toggle */}
-            <div className="hidden lg:block pl-0.5">
-              <ThemeToggle />
-            </div>
           </div>
         </div>
 
         {/* ── Mobile Row 2: Full-Width Search Bar (16px font to prevent zoom) ── */}
-        <div className="lg:hidden px-0.5">
-          <form onSubmit={handleSearch} className="flex items-center h-11 bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 focus-within:ring-2 focus-within:ring-[#F97316] transition">
+        <div className="lg:hidden">
+          <form
+            onSubmit={handleSearch}
+            className="flex items-center h-11 bg-white rounded-[12px] overflow-hidden shadow-sm border border-slate-200 focus-within:ring-2 focus-within:ring-[#F97316] transition"
+          >
             <div className="pl-3 pr-1 text-slate-500 flex items-center shrink-0">
               <Search size={18} />
             </div>
@@ -962,7 +851,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => setIsVisualModalOpen(true)}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F97316] text-slate-600 rounded-full cursor-pointer"
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center hover:text-[#F97316] text-slate-600 rounded-full cursor-pointer"
                 aria-label="Visual search"
               >
                 <Camera size={17} />
@@ -970,7 +859,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => setIsQrModalOpen(true)}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F97316] text-slate-600 rounded-full cursor-pointer"
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center hover:text-[#F97316] text-slate-600 rounded-full cursor-pointer"
                 aria-label="Scan barcode or QR"
               >
                 <QrCode size={17} />
@@ -980,133 +869,222 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Mobile Horizontal Category & Quick Chip Row (replaces cluttered multi-strip, secondary items live in menu drawer) */}
-      <div className="lg:hidden bg-[#1E293B] text-white px-2.5 py-1.5 border-t border-slate-700/80 overflow-x-auto scrollbar-none">
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
+      {/* Mobile Horizontal Category Chips Row */}
+      <div className="lg:hidden bg-[#1E293B] text-white px-4 py-2 border-t border-slate-700/80 overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={() => setIsPincodeModalOpen(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-[#F5E9D3] shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold text-[#F5E9D3] shrink-0 cursor-pointer"
           >
             <MapPin size={12} className="text-[#F97316]" />
             <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
           </button>
           {hasPopulatedCategory("cricket") && (
-            <Link href="/products?search=cricket" className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-[#F97316] text-[11px] font-semibold shrink-0">
+            <Link href="/products?search=cricket" className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#F97316] text-xs font-semibold shrink-0 transition">
               Cricket Willow
             </Link>
           )}
           {hasPopulatedCategory("football") && (
-            <Link href="/products?search=football" className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold shrink-0">
+            <Link href="/products?search=football" className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#F97316] text-xs font-semibold shrink-0 transition">
               Football
             </Link>
           )}
           {hasPopulatedCategory("badminton") && (
-            <Link href="/products?search=badminton" className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold shrink-0">
+            <Link href="/products?search=badminton" className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#F97316] text-xs font-semibold shrink-0 transition">
               Badminton
             </Link>
           )}
           {hasPopulatedCategory("gym") && (
-            <Link href="/products?search=gym" className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold shrink-0">
-              Gym
+            <Link href="/products?search=gym" className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#F97316] text-xs font-semibold shrink-0 transition">
+              Gym &amp; Fitness
             </Link>
           )}
-          <Link href="/bat-finder" className="px-2.5 py-1 rounded-full bg-[#F97316]/20 border border-[#F97316]/40 text-[#F5E9D3] text-[11px] font-bold shrink-0">
+          <Link href="/bat-finder" className="px-3 py-1.5 rounded-full bg-[#F97316]/20 border border-[#F97316]/40 text-[#F5E9D3] text-xs font-bold shrink-0">
             Bat Finder
           </Link>
-          <Link href="/bundles" className="px-2.5 py-1 rounded-full bg-[#16A34A]/25 text-emerald-200 text-[11px] font-bold shrink-0">
+          <Link href="/bundles" className="px-3 py-1.5 rounded-full bg-[#16A34A]/25 text-emerald-200 text-xs font-bold shrink-0">
             Bundles
           </Link>
-          <Link href="/sale" className="px-2.5 py-1 rounded-full bg-[#DC2626]/30 text-red-100 text-[11px] font-bold shrink-0">
+          <Link href="/sale" className="px-3 py-1.5 rounded-full bg-[#DC2626]/30 text-red-100 text-xs font-bold shrink-0">
             Deals
           </Link>
         </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          ROW 3: Sub-Navigation Bar - Desktop Only
+          DESKTOP SLIM CATEGORY NAV + "More ▾" DROPDOWN FOR LOW-PRIORITY TOOLS
       ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="hidden lg:block bg-[var(--color-nav-secondary)] text-white px-2 sm:px-4 py-1.5 text-xs font-medium border-t border-zinc-700/80 overflow-x-auto scrollbar-none">
-        <div className="max-w-[1500px] mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1 sm:gap-2 whitespace-nowrap">
-            {/* ☰ All Drawer Button */}
+      <nav aria-label="Desktop categories" className="hidden lg:block bg-[#1E293B] text-[#F8FAFC] px-6 border-t border-slate-700/70">
+        <div className="max-w-[1280px] mx-auto h-11 flex items-center justify-between gap-4 text-[13px] font-medium">
+          <div className="flex items-center gap-1 whitespace-nowrap">
             <button
               type="button"
               onClick={() => setIsSideDrawerOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xs hover:outline-1 hover:outline-white font-bold text-white cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] hover:bg-white/10 font-bold text-white transition cursor-pointer"
             >
-              <Menu size={16} />
-              <span>{t("nav.all", "All")}</span>
+              <Menu size={15} />
+              <span>{t("nav.all", "All Gear")}</span>
             </button>
 
-            {/* Sportify Assistant Trigger */}
-            <button
-              type="button"
-              onClick={() => setIsRufusOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/50 text-amber-200 font-bold hover:bg-orange-500/35 transition cursor-pointer shadow-xs"
-            >
-              <Sparkles size={13} className="text-orange-300" />
-              <span>Ask Assistant</span>
-            </button>
-
-            {/* Sports Links (only show categories with available products) */}
             {hasPopulatedCategory("cricket") && (
-              <Link href="/products?search=cricket" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+              <Link href="/products?search=cricket" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 hover:text-[#F97316] transition">
                 {t("nav.cricket", "Cricket Willow")}
               </Link>
             )}
             {hasPopulatedCategory("football") && (
-              <Link href="/products?search=football" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+              <Link href="/products?search=football" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 hover:text-[#F97316] transition">
                 {t("nav.football", "Football")}
               </Link>
             )}
             {hasPopulatedCategory("badminton") && (
-              <Link href="/products?search=badminton" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+              <Link href="/products?search=badminton" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 hover:text-[#F97316] transition">
                 {t("nav.badminton", "Badminton")}
               </Link>
             )}
             {hasPopulatedCategory("gym") && (
-              <Link href="/products?search=gym" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
+              <Link href="/products?search=gym" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 hover:text-[#F97316] transition">
                 {t("nav.gym", "Gym & Fitness")}
               </Link>
             )}
-            <Link href="/products" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.reorder", "Reorder")}
+            <Link href="/bat-finder" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 text-[#F5E9D3] font-semibold transition">
+              Bat Finder
             </Link>
-            <button
-              type="button"
-              onClick={() => setIsPrimeModalOpen(true)}
-              className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white text-left cursor-pointer flex items-center gap-1"
-            >
-              <span>{t("nav.plus", "Sportify Plus")}</span>
-            </button>
-            <Link href="/wholesale" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white font-bold text-amber-300">
+            <Link href="/bundles" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 text-emerald-300 font-semibold transition">
+              Combos &amp; Deals
+            </Link>
+            <Link href="/wholesale" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 transition">
               {t("nav.wholesale", "Academy Wholesale")}
             </Link>
-            <Link href="/blog" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white font-semibold text-orange-300">
-              Sports Blog &amp; Guides
+            <Link href="/about" className="px-3 py-1.5 rounded-[12px] hover:bg-white/10 transition">
+              Workshop
             </Link>
-            <Link href="/contact" className="px-2 py-1 rounded-xs hover:outline-1 hover:outline-white">
-              {t("nav.service", "Customer Service")}
-            </Link>
-            <button
-              type="button"
-              onClick={() => setIsQrModalOpen(true)}
-              className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold hover:bg-cyan-500/30 transition cursor-pointer"
-            >
-              <QrCode size={13} className="text-cyan-300" />
-              <span>QR Scanner</span>
-            </button>
           </div>
 
-          {/* Right Store Location & Shipping Promise */}
-          <div className="hidden xl:flex items-center gap-2 text-[11px] font-bold text-amber-300 shrink-0">
-            <span>{STORE_CONFIG.dispatchOrigin}</span>
-            <span className="text-white/40">|</span>
-            <span className="text-gray-200">{STORE_CONFIG.shippingPromiseShort}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Compact Pincode Selector */}
+            <button
+              type="button"
+              onClick={() => setIsPincodeModalOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-[12px] bg-white/5 hover:bg-white/10 text-xs text-slate-200 transition cursor-pointer"
+              aria-label="Choose delivery pincode"
+            >
+              <MapPin size={13} className="text-[#F97316]" />
+              <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
+            </button>
+
+            {/* Dropdown for low-priority items (Assistant, QR, Blog, Reorder, Plus, Language, Theme, Notifications) */}
+            <div className="relative" ref={moreMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-[12px] bg-white/10 hover:bg-white/15 text-xs font-bold text-white transition cursor-pointer"
+                aria-expanded={isMoreMenuOpen}
+                aria-label="More options"
+              >
+                <span>More</span>
+                <ChevronDown size={13} className={`transition-transform ${isMoreMenuOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              {isMoreMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] rounded-[12px] shadow-2xl border border-slate-200 dark:border-slate-700 p-2 z-50 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      setIsRufusOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer text-left"
+                  >
+                    <Sparkles size={15} className="text-[#F97316]" />
+                    <span>Ask Sportify Assistant</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      setIsQrModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer text-left"
+                  >
+                    <QrCode size={15} className="text-cyan-600 dark:text-cyan-400" />
+                    <span>QR &amp; AI Scanner</span>
+                  </button>
+                  <Link
+                    href="/blog"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold"
+                  >
+                    <BookOpen size={15} className="text-[#F97316]" />
+                    <span>Sports Blog &amp; Bat Care</span>
+                  </Link>
+                  <Link
+                    href="/products"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold"
+                  >
+                    <Tag size={15} className="text-[#16A34A]" />
+                    <span>{t("nav.reorder", "Reorder Gear")}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      setIsPrimeModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer text-left"
+                  >
+                    <Trophy size={15} className="text-amber-500" />
+                    <span>{t("nav.plus", "Sportify Plus")}</span>
+                  </button>
+                  <Link
+                    href="/contact"
+                    onClick={() => setIsMoreMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold"
+                  >
+                    <Building2 size={15} className="text-slate-500 dark:text-slate-300" />
+                    <span>{t("nav.service", "Customer Support")}</span>
+                  </Link>
+
+                  <div className="my-1.5 border-t border-slate-200 dark:border-slate-700 pt-2 px-2">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Globe size={12} /> Language
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <NotificationCenter />
+                        <ThemeToggle />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {LANGUAGES.map((item) => {
+                        const isSelected = item.code === language;
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            onClick={() => {
+                              setLanguage(item.code);
+                              toast.success(`Language set to ${item.name}`);
+                            }}
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-bold uppercase cursor-pointer transition ${
+                              isSelected
+                                ? "bg-[#F97316] text-[#0F172A]"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }`}
+                          >
+                            {item.code}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* Lazy-Loaded Side Drawer, Pincode Picker, and Search Modals */}
       {isSideDrawerOpen && (
