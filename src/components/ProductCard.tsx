@@ -451,13 +451,13 @@ function ProductCardComponent({
               <button
                 type="button"
                 disabled
-                className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] bg-[#16A34A] text-white font-bold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-1.5"
+                className="w-full h-11 rounded-[12px] bg-[#16A34A] text-white font-bold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 shadow-sm whitespace-nowrap px-1.5"
               >
                 <Check size={13} />
                 <span>Added ✓</span>
               </button>
             ) : qtyInCart > 0 ? (
-              <div className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
+              <div className="w-full h-11 rounded-[12px] border-2 border-[#16A34A] bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between overflow-hidden">
                 <button
                   type="button"
                   disabled={isUpdatingQty}
@@ -486,7 +486,7 @@ function ProductCardComponent({
                 onClick={onAddToCart}
                 disabled={isAddingToCart}
                 aria-label={`Add ${product.name} to cart`}
-                className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1.5"
+                className="w-full h-11 rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1.5"
               >
                 {isAddingToCart ? (
                   <Loader2 size={12} className="animate-spin shrink-0" />
@@ -502,7 +502,7 @@ function ProductCardComponent({
               onClick={onBuyNow}
               disabled={isBuyingNow}
               aria-label={`Buy ${product.name} now`}
-              className="w-full h-10 sm:h-11 rounded-[10px] sm:rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1.5"
+              className="w-full h-11 rounded-[12px] bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] font-extrabold text-[10.5px] sm:text-xs flex items-center justify-center gap-1 transition shadow-sm cursor-pointer disabled:opacity-70 whitespace-nowrap px-1.5"
             >
               {isBuyingNow ? (
                 <Loader2 size={12} className="animate-spin shrink-0" />

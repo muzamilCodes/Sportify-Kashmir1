@@ -110,12 +110,18 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
   return (
     <section
       aria-label="Featured Sports Collections"
+      aria-roledescription="carousel"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") prevSlide();
+        else if (e.key === "ArrowRight") nextSlide();
+      }}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative h-[270px] sm:h-[330px] md:h-[390px] lg:h-[440px] w-full overflow-hidden bg-[#0F172A] select-none"
+      className="relative h-[270px] sm:h-[330px] md:h-[390px] lg:h-[440px] w-full overflow-hidden bg-[#0F172A] select-none focus:outline-none"
     >
       {heroSlides.map((slide, idx) => {
         const isActive = idx === currentSlide;
