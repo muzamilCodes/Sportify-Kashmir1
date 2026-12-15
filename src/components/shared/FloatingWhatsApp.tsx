@@ -39,56 +39,60 @@ export default function FloatingWhatsApp() {
     >
       {/* Quick Questions Popup Menu */}
       {isOpen && (
-        <div className="mb-3 w-72 sm:w-80 rounded-2xl bg-white dark:bg-gray-900 shadow-2xl border border-gray-200 dark:border-gray-800 p-4 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="mb-3 w-72 sm:w-80 rounded-2xl bg-white dark:bg-[#131C2E] shadow-xl border border-slate-200 dark:border-slate-800 p-4 animate-in fade-in slide-in-from-bottom-3 duration-200">
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xs">
-                <MessageCircle size={18} />
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-[#F97316] text-[#0F172A] flex items-center justify-center">
+                <MessageCircle size={17} />
               </div>
               <div>
-                <h4 className="text-xs font-black text-gray-900 dark:text-white">Sportify Kashmir Support</h4>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Online • Instant Reply
+                <h4 className="text-xs font-bold text-[#0F172A] dark:text-white">Sportify Support</h4>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" />
+                  WhatsApp Desk
                 </span>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-full cursor-pointer"
+              className="text-slate-400 hover:text-[#0F172A] dark:hover:text-white p-1 rounded-full cursor-pointer"
+              aria-label="Close WhatsApp menu"
             >
               <X size={16} />
             </button>
           </div>
 
-          <p className="text-xs text-gray-600 dark:text-gray-300 my-3 leading-relaxed">
-            Need help selecting Kashmir Willow bats, football studs, or custom team jerseys? Chat directly with our sports specialists!
+          <p className="text-xs text-slate-600 dark:text-slate-300 my-3 leading-relaxed">
+            Ask about Kashmir willow bats, delivery pincodes, or academy orders.
           </p>
 
           {/* Quick Question Chips */}
           <div className="space-y-1.5">
             {[
-              "🏏 Help me choose Kashmir Willow Bat",
-              "📦 Kashmir & Pan-India Delivery Inquiry",
-              "👕 Custom Team Jersey & Academy Bulk Order",
-              "💵 Cash on Delivery (COD) & UPI Questions",
+              "Help me choose a Kashmir Willow Bat",
+              "Kashmir & Pan-India Delivery Inquiry",
+              "Academy & Custom Jersey Bulk Order",
+              "Cash on Delivery (COD) & UPI Help",
             ].map((msg, i) => (
               <button
                 key={i}
+                type="button"
                 onClick={() => handleOpenWhatsApp(msg)}
-                className="w-full text-left px-3 py-2 text-[11px] font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-600 rounded-xl transition cursor-pointer flex items-center justify-between"
+                className="w-full text-left px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-slate-200 bg-slate-50 dark:bg-slate-800/80 hover:border-[#F97316] border border-transparent rounded-xl transition cursor-pointer flex items-center justify-between"
               >
                 <span>{msg}</span>
-                <span className="text-emerald-500 font-bold">›</span>
+                <span className="text-[#F97316] font-bold">›</span>
               </button>
             ))}
           </div>
 
           {/* Direct Chat CTA */}
           <button
+            type="button"
             onClick={() => handleOpenWhatsApp()}
-            className="w-full mt-3 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white text-xs font-bold rounded-xl shadow-md flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="sk-btn-primary w-full mt-3 py-2.5 text-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <MessageCircle size={15} />
             <span>Start WhatsApp Chat</span>
@@ -96,32 +100,15 @@ export default function FloatingWhatsApp() {
         </div>
       )}
 
-      {/* Tooltip on First Visit */}
-      {showTooltip && !isOpen && (
-        <div className="mb-2 hidden sm:flex items-center gap-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-3 py-1.5 rounded-full shadow-lg border border-gray-200 dark:border-gray-800 text-xs font-bold animate-bounce">
-          <Sparkles size={14} className="text-emerald-500" />
-          <span>Chat with Sports Expert</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowTooltip(false);
-            }}
-            className="text-gray-400 hover:text-gray-600 ml-1 text-xs"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Floating WhatsApp Button */}
+      {/* Calm Floating WhatsApp Action */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Contact Sportify Kashmir on WhatsApp"
         title="Chat on WhatsApp"
-        className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-gradient-to-tr from-emerald-500 to-green-600 text-white shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all cursor-pointer ring-3 sm:ring-4 ring-emerald-500/20 group"
+        className="w-12 h-12 rounded-full bg-[#0F172A] dark:bg-[#F97316] text-white dark:text-[#0F172A] border border-slate-700/60 dark:border-transparent shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
       >
-        <MessageCircle className="w-6 h-6 sm:w-7 sm:h-7 group-hover:rotate-12 transition-transform" />
+        <MessageCircle className="w-5 h-5" />
       </button>
     </div>
   );

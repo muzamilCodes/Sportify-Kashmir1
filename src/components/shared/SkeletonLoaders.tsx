@@ -19,26 +19,19 @@ function SkeletonBlock({ className = "" }: { className?: string }) {
 /** Skeleton matching the ProductCard layout */
 export function ProductCardSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden animate-pulse flex flex-col justify-between h-full">
+    <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pulse flex flex-col justify-between h-full">
       {/* Image placeholder */}
       <SkeletonBlock className="aspect-square w-full !rounded-none" />
 
       {/* Content */}
-      <div className="p-3 sm:p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+      <div className="p-3.5 sm:p-4 space-y-2.5 flex-1 flex flex-col justify-between">
         <div className="space-y-2">
           {/* Title */}
           <SkeletonBlock className="h-4 w-5/6 !rounded" />
           <SkeletonBlock className="h-3.5 w-3/5 !rounded" />
 
-          {/* Stars & Reviews */}
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <div className="flex gap-0.5">
-              {[...Array(5)].map((_, i) => (
-                <SkeletonBlock key={i} className="w-3 h-3 !rounded-full" />
-              ))}
-            </div>
-            <SkeletonBlock className="h-3 w-8 !rounded" />
-          </div>
+          {/* Reviews */}
+          <SkeletonBlock className="h-3 w-20 !rounded pt-0.5" />
         </div>
 
         {/* Price */}
@@ -48,20 +41,20 @@ export function ProductCardSkeleton() {
       </div>
 
       {/* Action Buttons Skeleton */}
-      <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-0">
-        <div className="grid grid-cols-2 gap-1.5">
-          <SkeletonBlock className="h-8 w-full !rounded-lg" />
-          <SkeletonBlock className="h-8 w-full !rounded-lg" />
+      <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 pt-0">
+        <div className="flex gap-1.5">
+          <SkeletonBlock className="h-10 flex-1 !rounded-xl" />
+          <SkeletonBlock className="h-10 w-20 !rounded-xl" />
         </div>
       </div>
     </div>
   );
 }
 
-/** Grid of product card skeletons: 2 cols mobile, 3 sm, 4 md, 5 desktop */
-export function ProductGridSkeleton({ count = 10 }: { count?: number }) {
+/** Grid of product card skeletons matching crisp 4-col desktop grid */
+export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
       {[...Array(count)].map((_, i) => (
         <ProductCardSkeleton key={i} />
       ))}

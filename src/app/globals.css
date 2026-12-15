@@ -7,87 +7,87 @@
 
 /* ─── CSS Custom Properties (Light Theme — Default) ──────────────── */
 :root {
-  /* Cricket & Willow Brand Palette */
+  /* Primary 2-Color Minimal Brand Palette (Deep Navy + Sportify Orange) + Neutrals */
   --color-brand-primary: #F97316;
-  --color-brand-secondary: #16A34A;
+  --color-brand-secondary: #0F172A;
   --color-brand-gradient: #F97316;
-  --color-pitch-green: #16A34A;
-  --color-pitch-green-accessible: #15803D;
-  --color-willow-cream: #F5E9D3;
-  --color-sale-red: #DC2626;
+  --color-pitch-green: #0F172A;
+  --color-pitch-green-accessible: #0F172A;
+  --color-willow-cream: #F4F4F5;
+  --color-sale-red: #F97316;
 
   /* Surfaces */
-  --color-bg-primary: #FAFAF9;
+  --color-bg-primary: #FAFAFA;
   --color-bg-secondary: #FFFFFF;
-  --color-bg-tertiary: #F5E9D3;
+  --color-bg-tertiary: #F4F4F5;
   --color-bg-elevated: #FFFFFF;
   --color-bg-overlay: rgba(15, 23, 42, 0.55);
   --color-nav: #0F172A;
-  --color-nav-secondary: #1E293B;
+  --color-nav-secondary: #162032;
   --font-display: var(--font-poppins), "Poppins", system-ui, sans-serif;
   --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
 
   /* Text */
   --color-text-primary: #0F172A;
-  --color-text-secondary: #64748B;
+  --color-text-secondary: #475569;
   --color-text-tertiary: #64748B;
   --color-text-inverted: #F8FAFC;
 
   /* Borders */
-  --color-border-primary: #E2E8F0;
+  --color-border-primary: #E5E7EB;
   --color-border-secondary: #CBD5E1;
   --color-border-focus: #F97316;
 
-  /* Semantic */
+  /* Semantic (Restrained for clarity) */
   --color-success: #16A34A;
-  --color-warning: #F59E0B;
+  --color-warning: #F97316;
   --color-error: #DC2626;
-  --color-info: #2563EB;
+  --color-info: #0F172A;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  --shadow-brand: 0 4px 20px rgba(249, 115, 22, 0.25);
+  /* Subtle Nike/Decathlon elevation */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 6px 18px -6px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 28px -8px rgba(15, 23, 42, 0.1);
+  --shadow-xl: 0 20px 36px -12px rgba(15, 23, 42, 0.14);
+  --shadow-brand: 0 6px 20px rgba(249, 115, 22, 0.22);
 
   /* Radius */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  --radius-xl: 1.25rem;
   --radius-full: 9999px;
 
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-base: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ─── Dark Theme (Navy Cricket Palette) ───────────────────────────── */
+/* ─── Dark Theme (Deep Navy Minimal Palette) ──────────────────────── */
 .dark {
-  --color-bg-primary: #0F172A;
-  --color-bg-secondary: #1E293B;
-  --color-bg-tertiary: #334155;
-  --color-bg-elevated: #1E293B;
-  --color-bg-overlay: rgba(15, 23, 42, 0.78);
+  --color-bg-primary: #0B1120;
+  --color-bg-secondary: #131C2E;
+  --color-bg-tertiary: #1E293B;
+  --color-bg-elevated: #162032;
+  --color-bg-overlay: rgba(11, 17, 32, 0.8);
   --color-nav: #0F172A;
-  --color-nav-secondary: #1E293B;
+  --color-nav-secondary: #162032;
 
   --color-text-primary: #F8FAFC;
-  --color-text-secondary: #94A3B8;
+  --color-text-secondary: #CBD5E1;
   --color-text-tertiary: #94A3B8;
   --color-text-inverted: #0F172A;
 
-  --color-border-primary: #334155;
-  --color-border-secondary: #475569;
+  --color-border-primary: #1E293B;
+  --color-border-secondary: #334155;
   --color-border-focus: #F97316;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-  --shadow-brand: 0 4px 20px rgba(249, 115, 22, 0.15);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
+  --shadow-xl: 0 20px 36px -12px rgba(0, 0, 0, 0.55);
+  --shadow-brand: 0 6px 20px rgba(249, 115, 22, 0.16);
 }
 
 /* ─── Base Styles ────────────────────────────────────────────────── */
@@ -101,9 +101,6 @@ html {
 body {
   overflow-x: clip;
     background-color: var(--color-bg-primary);
-    background-image:
-      radial-gradient(ellipse 80% 50% at 0% -10%, rgba(249, 115, 22, 0.08), transparent 55%),
-      radial-gradient(ellipse 60% 40% at 100% 0%, rgba(239, 68, 68, 0.06), transparent 50%);
     color: var(--color-text-primary);
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
@@ -665,9 +662,7 @@ body {
 }
 
 .dark body {
-  background-image:
-    radial-gradient(ellipse 80% 50% at 0% -10%, rgba(249, 115, 22, 0.12), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(239, 68, 68, 0.08), transparent 50%);
+  background-color: var(--color-bg-primary);
 }
 .sk-nav {
   background: var(--color-nav);
@@ -678,7 +673,7 @@ body {
 .sk-product-card {
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border-primary);
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow: var(--shadow-sm);
   transition:
     transform var(--transition-base),
@@ -686,14 +681,14 @@ body {
     border-color var(--transition-base);
 }
 .sk-product-card:hover {
-  border-color: rgba(249, 115, 22, 0.55);
-  box-shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.2), var(--shadow-md);
+  border-color: rgba(249, 115, 22, 0.45);
+  box-shadow: var(--shadow-md);
   transform: translateY(-2px);
 }
 .sk-section-title {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 .sk-btn-primary {
   background: #F97316;
@@ -701,7 +696,7 @@ body {
   font-weight: 700;
   border-radius: 12px;
   min-height: 44px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+  box-shadow: var(--shadow-sm);
   transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 .sk-btn-primary:hover {
@@ -712,32 +707,43 @@ body {
   transform: scale(0.98);
 }
 .sk-btn-cart {
-  background: #15803D;
-  border: 1px solid #16A34A;
+  background: #0F172A;
+  border: 1px solid #0F172A;
   color: #FFFFFF;
-  font-weight: 700;
+  font-weight: 600;
   border-radius: 12px;
   min-height: 44px;
-  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.16);
-  transition: background-color var(--transition-fast), transform var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 .sk-btn-cart:hover {
-  background: #166534;
+  background: #F97316;
+  border-color: #F97316;
+  color: #0F172A;
+}
+.dark .sk-btn-cart {
+  background: #F97316;
+  border-color: #F97316;
+  color: #0F172A;
+}
+.dark .sk-btn-cart:hover {
+  background: #EA580C;
+  border-color: #EA580C;
 }
 .sk-btn-cart:active {
   transform: scale(0.98);
 }
 .sk-btn-secondary {
-  background: var(--color-bg-secondary);
-  border: 1.5px solid var(--color-border-secondary);
+  background: transparent;
+  border: 1px solid var(--color-border-secondary);
   color: var(--color-text-primary);
   font-weight: 600;
   border-radius: 12px;
   min-height: 44px;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
 }
 .sk-btn-secondary:hover {
   border-color: #F97316;
+  color: #F97316;
 }
 .sk-page-shell {
   min-height: 100vh;

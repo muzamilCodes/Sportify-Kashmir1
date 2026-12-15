@@ -52,28 +52,28 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="bg-[#0F172A] text-slate-300 mt-0 pt-6 pb-24 md:pb-6 text-xs border-t border-slate-800">
-      <div className="container mx-auto px-4 max-w-5xl">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-4 gap-y-4">
+    <footer className="bg-[#0F172A] text-slate-300 mt-0 pt-12 pb-24 md:pb-10 text-xs border-t border-slate-800">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-8 gap-y-8">
           {/* 1. Brand */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
-              <div className="w-6 h-6 bg-[#F97316] rounded flex items-center justify-center text-[#0F172A] font-black text-xs shrink-0">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 bg-[#F97316] rounded-lg flex items-center justify-center text-[#0F172A] font-black text-xs shrink-0">
                 SK
               </div>
-              <span className="font-bold text-white text-sm tracking-tight">
+              <span className="font-bold text-white text-base tracking-tight">
                 Sportify <span className="text-[#F97316]">Kashmir</span>
               </span>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-400 leading-relaxed max-w-xs">
               Handwara&apos;s authentic Kashmir willow cricket &amp; sports store.
             </p>
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <a
                 href={STORE_CONFIG.social.whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-[#16A34A] text-slate-200 hover:text-white flex items-center justify-center transition"
+                className="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
                 aria-label="WhatsApp Sportify Kashmir"
                 title="WhatsApp"
               >
@@ -83,7 +83,7 @@ export default function Footer() {
                 href={STORE_CONFIG.social.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
+                className="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
                 aria-label="Instagram Sportify Kashmir"
                 title="Instagram"
               >
@@ -97,7 +97,7 @@ export default function Footer() {
                 href={STORE_CONFIG.social.youtube}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-[#DC2626] text-slate-200 hover:text-white flex items-center justify-center transition"
+                className="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
                 aria-label="YouTube Sportify Kashmir"
                 title="YouTube"
               >
@@ -110,7 +110,7 @@ export default function Footer() {
                 href={STORE_CONFIG.social.googleBusiness}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
+                className="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
                 aria-label="Google Business Profile"
                 title="Google Business Profile"
               >
@@ -118,7 +118,7 @@ export default function Footer() {
               </a>
               <Link
                 href="/blog"
-                className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
+                className="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-[#F97316] text-slate-200 hover:text-[#0F172A] flex items-center justify-center transition"
                 aria-label="Sports Care Guides Blog"
                 title="Blog"
               >
@@ -245,7 +245,7 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+        <div className="mt-10 pt-6 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
           <p>© {currentYear} Sportify Kashmir</p>
           <div className="flex items-center gap-2">
             <Link href="/privacy-policy" className="hover:text-[#F97316] transition">

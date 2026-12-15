@@ -92,15 +92,15 @@ export default async function HomePage() {
   const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
 
   return (
-    <div className="space-y-6 md:space-y-8 pb-8">
-      {/* 1. Full-Bleed Cycling Hero Carousel */}
-      <Suspense fallback={<div className="h-[270px] sm:h-[330px] md:h-[390px] lg:h-[440px] bg-[#0F172A]" />}>
+    <div className="space-y-12 md:space-y-16 lg:space-y-20 pb-16">
+      {/* 1. Clean Hero Showcase */}
+      <Suspense fallback={<div className="h-[340px] sm:h-[400px] md:h-[440px] lg:h-[480px] bg-[#0F172A]" />}>
         <AmazonHeroCarousel initialBanners={initialBanners} />
       </Suspense>
 
-      <div className="container max-w-[1500px] mx-auto px-2.5 sm:px-4 md:px-6 space-y-6 md:space-y-8">
+      <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14 md:space-y-16 lg:space-y-20">
         {/* 2. Categories (populated sports only) */}
-        <Suspense fallback={<div className="min-h-[120px]" />}>
+        <Suspense fallback={<div className="min-h-[96px]" />}>
           <SportsCategoryExplorer
             initialCategories={initialCategories}
             initialProducts={initialProducts}

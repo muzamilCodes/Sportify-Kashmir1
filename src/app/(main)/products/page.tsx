@@ -437,22 +437,24 @@ function ProductsContent() {
 
   return (
     <div className="sk-page-shell">
-      {/* ─── Hero Banner ─── */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-orange-500 via-orange-600 to-red-500 text-white py-8 md:py-11">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(255,255,255,0.18),transparent_45%)] pointer-events-none" />
-        <div className="container mx-auto px-4 text-center relative">
-          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white">
+      {/* ─── Clean Minimal Store Header Banner ─── */}
+      <div className="bg-[#0F172A] text-white py-10 md:py-14 border-b border-slate-800">
+        <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F97316] mb-2">
+            Official Sports Equipment
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white">
             Shop All Products
           </h1>
-          <p className="text-sm sm:text-base text-white/95 max-w-xl mx-auto font-medium">
-            Discover premium cricket, football, and athletic sports gear across Kashmir
+          <p className="text-sm text-slate-300 max-w-lg mx-auto mt-2">
+            Kashmir willow cricket bats, field gear, and match accessories.
           </p>
         </div>
       </div>
 
-      <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6">
+      <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* ─── Search & Controls Bar ─── */}
-        <div className="bg-white/95 dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-3 sm:p-4 mb-4 sticky top-16 z-20 backdrop-blur-md">
+        <div className="bg-white/95 dark:bg-[#131C2E]/95 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 mb-8 sticky top-24 lg:top-28 z-20 backdrop-blur-md">
           {/* Row 1: Search */}
           <div className="relative mb-3">
             <label htmlFor="products-search-input" className="sr-only">
@@ -809,8 +811,8 @@ function ProductsContent() {
             </button>
           </div>
         ) : viewMode === "grid" ? (
-          /* Grid View */
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+          /* Spacious 4-Col Grid View */
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
             {paginatedProducts.map((product, index) => {
               const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
               const hasDiscount = Boolean(product.discount && product.discount > 0);
@@ -848,8 +850,8 @@ function ProductsContent() {
                         className="w-full h-full object-contain"
                       />
                       {hasDiscount && (
-                        <div className="absolute top-1 left-1 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-10">
-                          {product.discount}% OFF
+                        <div className="absolute top-1.5 left-1.5 bg-[#F97316] text-[#0F172A] text-[10px] font-bold px-1.5 py-0.5 rounded z-10">
+                          -{product.discount}%
                         </div>
                       )}
                     </Link>

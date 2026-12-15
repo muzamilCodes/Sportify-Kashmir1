@@ -75,7 +75,7 @@ function deriveSections(rawList: HomeProduct[]) {
   );
   const featuredPool = sortedByPopularity.filter((p) => !reservedDealIds.has(p._id));
 
-  // Round-robin across sports categories so Best-Selling / Featured shows diverse items (up to 10)
+  // Round-robin across sports categories so Best-Selling / Featured shows diverse items (up to 8 for balanced 4-col rows)
   const byCategory = new Map<string, HomeProduct[]>();
   for (const item of featuredPool) {
     const catName = (typeof item.category === "object" ? item.category?.name : item.category) || "Sports";
@@ -86,20 +86,20 @@ function deriveSections(rawList: HomeProduct[]) {
   const diverseFeatured: HomeProduct[] = [];
   const buckets = Array.from(byCategory.values());
   let round = 0;
-  while (diverseFeatured.length < 10) {
+  while (diverseFeatured.length < 8) {
     let added = false;
     for (const bucket of buckets) {
       if (bucket[round]) {
         diverseFeatured.push(bucket[round]);
         added = true;
-        if (diverseFeatured.length >= 10) break;
+        if (diverseFeatured.length >= 8) break;
       }
     }
     if (!added) break;
     round++;
   }
 
-  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 10);
+  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 8);
   const featuredIds = new Set(featuredProducts.map((p) => p._id));
 
   // Dedicated Kashmir Willow Collection (prefer cricket/bat/willow items not already duplicated when catalog allows)
@@ -109,13 +109,13 @@ function deriveSections(rawList: HomeProduct[]) {
     return hasSpecs || /\b(willow|bat|cricket)\b/i.test(`${p.name} ${catName}`);
   });
   const distinctWillow = allWillow.filter((p) => !featuredIds.has(p._id));
-  const willowProducts = (distinctWillow.length >= 3 ? distinctWillow : allWillow).slice(0, 5);
+  const willowProducts = (distinctWillow.length >= 3 ? distinctWillow : allWillow).slice(0, 4);
 
   // Deals & Special Offers (fallback to discounted items rather than disappearing cleanly)
   const disjointPool = sortedByPopularity.filter((p) => !featuredIds.has(p._id));
   const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
   const dealSource = discountedDisjoint.length >= 2 ? discountedDisjoint : allDiscounted;
-  const saleProducts = dealSource.slice(0, dealSource.length >= 10 ? 10 : 5);
+  const saleProducts = dealSource.slice(0, dealSource.length >= 8 ? 8 : 4);
 
   return {
     availableProducts,
@@ -311,31 +311,26 @@ export default function HomeClient({
   };
 
   return (
-    <div className="space-y-6 md:space-y-8 pb-12">
-      {/* 3. Featured Bats Section */}
+    <div className="space-y-14 md:space-y-16 lg:space-y-20">
+      {/* 3. Featured Sports Gear (Clean 4-Column Decathlon/Nike Grid) */}
       <section aria-labelledby="featured-bats-heading" className="cv-auto">
-          <div className="flex justify-between items-end mb-5 gap-3">
-            <div>
-              <h2 id="featured-bats-heading" className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-[#0F172A] dark:text-white">
-                {t("home.featuredSports", "Featured Sports Gear")}
-              </h2>
-              <p className="text-[13px] sm:text-[14px] text-[#64748B] dark:text-slate-400 mt-0.5">
-                Top-selling equipment across Cricket, Football, Badminton, Cycling &amp; more
-              </p>
-            </div>
+          <div className="flex justify-between items-end mb-6 gap-4">
+            <h2 id="featured-bats-heading" className="sk-section-title text-xl sm:text-2xl lg:text-[26px] text-[#0F172A] dark:text-white">
+              {t("home.featuredSports", "Featured Sports Gear")}
+            </h2>
             <Link
               href="/products"
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline group shrink-0 min-h-[44px]"
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:underline group shrink-0"
             >
               <span>{t("home.viewAll", "View All")}</span>
-              <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
+              <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
 
           {loading ? (
-            <ProductGridSkeleton count={10} />
+            <ProductGridSkeleton count={8} />
           ) : featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
               {featuredProducts.map((product, idx) => {
                 const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                 const hasDiscount = (product.discount ?? 0) > 0;
@@ -357,15 +352,15 @@ export default function HomeClient({
               })}
             </div>
           ) : (
-            <div className="text-center py-12 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-4">
-              <p className="text-zinc-600 dark:text-zinc-300 text-sm font-medium">
+            <div className="text-center py-12 bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 px-4">
+              <p className="text-slate-600 dark:text-slate-300 text-sm font-medium">
                 {loadError || "No featured products available at the moment."}
               </p>
               {loadError && (
                 <button
                   type="button"
                   onClick={fetchProducts}
-                  className="mt-3 inline-flex items-center px-4 py-2 text-xs font-bold rounded-xl bg-orange-500 text-white hover:bg-orange-600 transition cursor-pointer"
+                  className="mt-4 sk-btn-primary inline-flex items-center px-5 py-2.5 text-xs cursor-pointer"
                 >
                   Retry Loading Products
                 </button>
@@ -376,25 +371,25 @@ export default function HomeClient({
 
         {/* 4. Kashmir Willow Collection */}
         {willowProducts.length > 0 && (
-          <section aria-labelledby="willow-collection-heading" className="cv-auto rounded-2xl bg-[#F5E9D3]/55 dark:bg-slate-800/45 border border-amber-200/70 dark:border-slate-700/80 p-4 sm:p-5">
-            <div className="flex justify-between items-end mb-4 gap-3">
+          <section aria-labelledby="willow-collection-heading" className="cv-auto rounded-2xl bg-[#F4F4F5] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-8">
+            <div className="flex justify-between items-end mb-6 gap-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-400">
-                  <Sparkles size={13} /> Handcrafted in Sangam &amp; Anantnag
-                </span>
-                <h2 id="willow-collection-heading" className="sk-section-title text-[20px] sm:text-[25px] text-[#0F172A] dark:text-white mt-0.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F97316]">
+                  Sangam &amp; Anantnag Willow
+                </p>
+                <h2 id="willow-collection-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-white mt-1">
                   Kashmir Willow Collection
                 </h2>
               </div>
               <Link
                 href="/products?category=Cricket"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline shrink-0 min-h-[40px]"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:underline shrink-0"
               >
                 <span>Shop Cricket</span>
-                <ChevronRight size={16} />
+                <ChevronRight size={15} />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
               {willowProducts.map((product) => (
                 <ProductCard
                   key={product._id}
@@ -415,24 +410,19 @@ export default function HomeClient({
         {/* 5. Featured Sports Brands */}
         {brands.length > 0 && (
           <section aria-labelledby="brands-heading" className="cv-auto">
-            <div className="flex justify-between items-end mb-4 gap-3">
-              <div>
-                <h2 id="brands-heading" className="sk-section-title text-[20px] sm:text-[24px] text-[#0F172A] dark:text-white">
-                  Featured Sports Brands
-                </h2>
-                <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
-                  Trusted equipment labels carried in our Handwara &amp; online catalog
-                </p>
-              </div>
+            <div className="flex justify-between items-end mb-6 gap-4">
+              <h2 id="brands-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-white">
+                Featured Brands
+              </h2>
               <Link
                 href="/brands"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline shrink-0 min-h-[40px]"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:underline shrink-0"
               >
                 <span>All Brands</span>
-                <ChevronRight size={16} />
+                <ChevronRight size={15} />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
               {brands.slice(0, 6).map((brand) => {
                 const slug = brand.name
                   .toLowerCase()
@@ -448,13 +438,13 @@ export default function HomeClient({
                   <Link
                     key={brand._id}
                     href={`/brands/${slug}`}
-                    className="group bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 hover:border-[#F97316] rounded-xl p-3.5 flex flex-col items-center justify-center text-center transition shadow-xs hover:shadow-md min-h-[92px]"
+                    className="group bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 hover:border-[#F97316] rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center transition min-h-[96px]"
                   >
-                    <span className="text-sm font-extrabold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate w-full">
+                    <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate w-full">
                       {brand.name}
                     </span>
-                    <span className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">
-                      {count > 0 ? `${count} item${count === 1 ? "" : "s"} in stock` : "Explore gear"}
+                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {count > 0 ? `${count} item${count === 1 ? "" : "s"}` : "Explore"}
                     </span>
                   </Link>
                 );
@@ -465,22 +455,23 @@ export default function HomeClient({
 
         {/* 6. Special Offers & Combo Deals */}
         {(saleProducts.length > 0 || willowProducts.length > 0) && (
-          <section aria-labelledby="deals-heading" className="cv-auto space-y-4">
-            <div className="rounded-2xl bg-gradient-to-r from-[#0F172A] via-slate-900 to-orange-950/90 text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-700/70">
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F97316]/20 text-[#F97316] text-[11px] font-bold">
-                  <Package size={12} /> Combo Kit Builder
-                </span>
-                <h3 className="text-base sm:text-lg font-extrabold">
-                  Save 10% on Complete Match Kit Bundles (Bat + Grip + Ball + Toe Guard)
+          <section aria-labelledby="deals-heading" className="cv-auto space-y-8">
+            <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-slate-800">
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F97316] flex items-center gap-1.5">
+                  <Package size={13} />
+                  <span>Combo Kit Builder</span>
+                </p>
+                <h3 className="text-lg sm:text-xl font-bold">
+                  Save 10% on Complete Match Kit Bundles
                 </h3>
-                <p className="text-xs text-slate-300">
-                  Pick any in-stock Kashmir Willow bat and bundle essential match accessories.
+                <p className="text-xs sm:text-sm text-slate-300">
+                  Pair any Kashmir Willow bat with grip, leather ball, and toe guard.
                 </p>
               </div>
               <Link
                 href="/bundles"
-                className="sk-btn-primary px-4 py-2.5 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+                className="sk-btn-primary px-5 py-2.5 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <span>Build Combo Deal</span>
                 <ChevronRight size={15} />
@@ -488,26 +479,21 @@ export default function HomeClient({
             </div>
 
             {saleProducts.length > 0 && (
-              <>
-                <div className="flex justify-between items-end mb-2 gap-3">
-                  <div>
-                    <h2 id="deals-heading" className="sk-section-title text-[22px] sm:text-[26px] md:text-[30px] text-[#0F172A] dark:text-white">
-                      {t("home.specialDeals", "Special Offers & Deals")}
-                    </h2>
-                    <p className="text-[13px] sm:text-[14px] text-[#64748B] dark:text-slate-400 mt-0.5">
-                      {t("home.specialDealsSub", "Transparent pricing across in-stock equipment")}
-                    </p>
-                  </div>
+              <div>
+                <div className="flex justify-between items-end mb-6 gap-4">
+                  <h2 id="deals-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-white">
+                    {t("home.specialDeals", "Special Offers & Deals")}
+                  </h2>
                   <Link
                     href="/sale"
-                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#F97316] hover:underline group shrink-0 min-h-[44px]"
+                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:underline group shrink-0"
                   >
                     <span>Explore All Deals</span>
-                    <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
                   {saleProducts.map((product) => {
                     const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                     const hasDiscount = (product.discount ?? 0) > 0;
@@ -527,70 +513,68 @@ export default function HomeClient({
                     );
                   })}
                 </div>
-              </>
+              </div>
             )}
           </section>
         )}
 
-        {/* 5. Why Choose Us Grid */}
-        <section aria-labelledby="why-choose-heading" className="pt-6 border-t border-zinc-200 dark:border-zinc-800 cv-auto">
-          <div className="mb-5">
-            <h2 id="why-choose-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-[#F8FAFC]">
-              {t("home.whyChoose", "Why Choose Sportify Kashmir")}
-            </h2>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 flex items-start gap-3.5 shadow-xs">
-              <div className="w-10 h-10 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+        {/* 7. Why Choose Sportify Kashmir (Strict 2-Colour Icons) */}
+        <section aria-labelledby="why-choose-heading" className="pt-8 border-t border-slate-200 dark:border-slate-800 cv-auto">
+          <h2 id="why-choose-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-[#F8FAFC] mb-6">
+            {t("home.whyChoose", "Why Choose Sportify Kashmir")}
+          </h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className="p-5 rounded-2xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#F97316]/10 text-[#F97316] flex items-center justify-center shrink-0">
                 <Truck size={20} />
               </div>
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">
+                <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white">
                   {t("features.fastDelivery.title")}
                 </h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                   {t("features.fastDelivery.desc")}
                 </p>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 flex items-start gap-3.5 shadow-xs">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="p-5 rounded-2xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#F97316]/10 text-[#F97316] flex items-center justify-center shrink-0">
                 <Shield size={20} />
               </div>
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">
+                <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white">
                   {t("features.genuineGear.title")}
                 </h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                   {t("features.genuineGear.desc")}
                 </p>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 flex items-start gap-3.5 shadow-xs">
-              <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="p-5 rounded-2xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#F97316]/10 text-[#F97316] flex items-center justify-center shrink-0">
                 <Clock size={20} />
               </div>
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">
+                <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white">
                   {t("features.support.title")}
                 </h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                   {t("features.support.desc")}
                 </p>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 flex items-start gap-3.5 shadow-xs">
-              <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+            <div className="p-5 rounded-2xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#F97316]/10 text-[#F97316] flex items-center justify-center shrink-0">
                 <Award size={20} />
               </div>
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">
+                <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white">
                   {t("features.authenticWillow.title")}
                 </h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                   {t("features.authenticWillow.desc")}
                 </p>
               </div>

@@ -66,14 +66,14 @@ export default function PriceDisplay({
         )}
         {isDiscounted && showBadge && (
           <span
-            className={`${sizeMap.badge} inline-flex items-center rounded bg-[#DC2626] text-white font-bold tracking-wide leading-none`}
+            className={`${sizeMap.badge} inline-flex items-center rounded-md bg-[#0F172A] dark:bg-[#F97316] text-white dark:text-[#0F172A] font-bold tracking-wide leading-none`}
           >
             {discountPercent}% OFF
           </span>
         )}
       </div>
       {isDiscounted && showSavings && savings > 0 && (
-        <span className={`block mt-0.5 ${sizeMap.savings} font-semibold text-[#16A34A] dark:text-emerald-400`}>
+        <span className={`block mt-1 ${sizeMap.savings} font-semibold text-[#F97316]`}>
           Save {formatInr(savings)} ({discountPercent}%)
         </span>
       )}

@@ -43,12 +43,12 @@ import {
 } from "lucide-react";
 
 const ABOUT_STATS = [
-  { value: 15000, label: "Happy Customers", icon: <Smile className="w-8 h-8" />, suffix: "+", color: "from-green-500 to-emerald-600" },
-  { value: 800, label: "Products", icon: <Package className="w-8 h-8" />, suffix: "+", color: "from-blue-500 to-indigo-600" },
-  { value: 70, label: "Brands", icon: <Crown className="w-8 h-8" />, suffix: "+", color: "from-purple-500 to-pink-600" },
-  { value: 6, label: "Years", icon: <Diamond className="w-8 h-8" />, suffix: "+", color: "from-orange-500 to-red-600" },
-  { value: 99, label: "Satisfaction", icon: <ThumbsUp className="w-8 h-8" />, suffix: "%", color: "from-teal-500 to-cyan-600" },
-  { value: 24, label: "Support", icon: <Clock className="w-8 h-8" />, suffix: "/7", color: "from-rose-500 to-pink-600" },
+  { value: 15000, label: "Happy Customers", icon: <Smile className="w-7 h-7" />, suffix: "+", color: "from-[#0F172A] to-[#1E293B]" },
+  { value: 800, label: "Products", icon: <Package className="w-7 h-7" />, suffix: "+", color: "from-[#0F172A] to-[#1E293B]" },
+  { value: 70, label: "Brands", icon: <Crown className="w-7 h-7" />, suffix: "+", color: "from-[#F97316] to-[#EA580C]" },
+  { value: 6, label: "Years", icon: <Diamond className="w-7 h-7" />, suffix: "+", color: "from-[#0F172A] to-[#1E293B]" },
+  { value: 99, label: "Satisfaction", icon: <ThumbsUp className="w-7 h-7" />, suffix: "%", color: "from-[#F97316] to-[#EA580C]" },
+  { value: 24, label: "Support", icon: <Clock className="w-7 h-7" />, suffix: "/7", color: "from-[#0F172A] to-[#1E293B]" },
 ];
 
 export default function AboutPage() {
@@ -178,56 +178,56 @@ export default function AboutPage() {
 
   const whyChooseUs = [
     {
-      icon: <Truck className="w-8 h-8" />,
-      title: "Fast & Free Delivery",
-      description: "Free shipping on orders above ₹999 with 2-3 days delivery across Kashmir",
-      color: "from-blue-500 to-cyan-500",
-      stat: "2-3 Days",
+      icon: <Truck className="w-7 h-7" />,
+      title: "Fast Kashmir & India Delivery",
+      description: "Free shipping on orders above ₹999 with express dispatch from Handwara.",
+      color: "from-[#0F172A] to-[#1E293B]",
+      stat: "1-3 Days",
     },
     {
-      icon: <Shield className="w-8 h-8" />,
-      title: "100% Authentic Products",
-      description: "Every product is genuine with manufacturer warranty and quality guarantee",
-      color: "from-green-500 to-emerald-500",
+      icon: <Shield className="w-7 h-7" />,
+      title: "Authentic Willow & Gear",
+      description: "Hand-inspected bats and genuine athletic equipment with quality guarantee.",
+      color: "from-[#F97316] to-[#EA580C]",
       stat: "100% Genuine",
     },
     {
-      icon: <Headphones className="w-8 h-8" />,
-      title: "24/7 Customer Support",
-      description: "Our team is always ready to help you with any questions or concerns",
-      color: "from-purple-500 to-pink-500",
-      stat: "24/7 Available",
+      icon: <Headphones className="w-7 h-7" />,
+      title: "Dedicated Player Support",
+      description: "Direct guidance via WhatsApp and phone for bat weight, balance, and sizing.",
+      color: "from-[#0F172A] to-[#1E293B]",
+      stat: "Daily Support",
     },
     {
-      icon: <RefreshCw className="w-8 h-8" />,
+      icon: <RefreshCw className="w-7 h-7" />,
       title: "7-Day Replacement Guarantee",
-      description: "7-day replacement guarantee on unused items in original condition",
-      color: "from-orange-500 to-red-500",
+      description: "Straightforward 7-day replacement guarantee on unused items in original packaging.",
+      color: "from-[#F97316] to-[#EA580C]",
       stat: "7 Days",
     },
     {
-      icon: <CreditCard className="w-8 h-8" />,
+      icon: <CreditCard className="w-7 h-7" />,
       title: "Secure Payments",
-      description: "Multiple payment options with secure encrypted transactions",
-      color: "from-teal-500 to-cyan-500",
-      stat: "100% Secure",
+      description: "COD, UPI, and card payments protected with server-side verification.",
+      color: "from-[#0F172A] to-[#1E293B]",
+      stat: "Verified",
     },
     {
-      icon: <Award className="w-8 h-8" />,
-      title: "Expert Advice",
-      description: "Get personalized recommendations from our sports specialists",
-      color: "from-rose-500 to-pink-500",
-      stat: "Expert Team",
+      icon: <Award className="w-7 h-7" />,
+      title: "Workshop Cleft Selection",
+      description: "Crafted and pressed in Sangam & Anantnag for tournament durability.",
+      color: "from-[#F97316] to-[#EA580C]",
+      stat: "Crafted",
     },
   ];
 
   const values = [
-    { icon: <Diamond className="w-8 h-8" />, title: "Quality First", description: "We never compromise on quality. Every product meets rigorous standards.", color: "from-blue-500 to-cyan-500" },
-    { icon: <Handshake className="w-8 h-8" />, title: "Customer Trust", description: "Building lasting relationships through transparency and reliability.", color: "from-green-500 to-emerald-500" },
-    { icon: <Heart className="w-8 h-8" />, title: "Community Focus", description: "Supporting local sports communities across Kashmir.", color: "from-rose-500 to-pink-500" },
-    { icon: <Leaf className="w-8 h-8" />, title: "Sustainability", description: "Minimizing environmental impact through responsible practices.", color: "from-emerald-500 to-teal-500" },
-    { icon: <Rocket className="w-8 h-8" />, title: "Innovation", description: "Continuously improving products and customer experience.", color: "from-purple-500 to-indigo-500" },
-    { icon: <Zap className="w-8 h-8" />, title: "Passion", description: "Our love for sports drives everything we do.", color: "from-orange-500 to-red-500" },
+    { icon: <Diamond className="w-7 h-7" />, title: "Quality First", description: "Consistent willow selection and strict inspection.", color: "from-[#0F172A] to-[#1E293B]" },
+    { icon: <Handshake className="w-7 h-7" />, title: "Customer Trust", description: "Transparent pricing, honest specs, real reviews.", color: "from-[#F97316] to-[#EA580C]" },
+    { icon: <Heart className="w-7 h-7" />, title: "Community Focus", description: "Supporting athletes, clubs, and school academies.", color: "from-[#0F172A] to-[#1E293B]" },
+    { icon: <Leaf className="w-7 h-7" />, title: "Responsible Craft", description: "Sustainable local Kashmir willow seasoning.", color: "from-[#F97316] to-[#EA580C]" },
+    { icon: <Rocket className="w-7 h-7" />, title: "Modern Fit", description: "Smart Bat Finder recommendations for every player.", color: "from-[#0F172A] to-[#1E293B]" },
+    { icon: <Zap className="w-7 h-7" />, title: "Built to Play", description: "Balanced gear ready for match day.", color: "from-[#F97316] to-[#EA580C]" },
   ];
 
   const milestones = [
@@ -247,84 +247,62 @@ export default function AboutPage() {
   ];
 
   return (
-    <div className="about-page min-h-screen bg-white dark:bg-slate-950">
-      {/* Hero Section */}
-      <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-orange-50 via-white to-red-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950"></div>
-        <div className="absolute top-20 left-10 w-72 h-72 bg-orange-200 dark:bg-orange-600/20 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-30 animate-pulse"></div>
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-red-200 dark:bg-red-600/15 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-30 animate-pulse delay-1000"></div>
-        
-        <div className="absolute top-1/4 left-[10%] w-4 h-4 bg-orange-500 rounded-full animate-float"></div>
-        <div className="absolute top-2/3 right-[15%] w-6 h-6 bg-red-500 rounded-full animate-float delay-1000"></div>
-        <div className="absolute bottom-1/4 left-[20%] w-3 h-3 bg-yellow-500 rounded-full animate-float delay-2000"></div>
-
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-5xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 bg-white/85 dark:bg-slate-800/90 border border-orange-100 dark:border-slate-700 backdrop-blur rounded-full px-4 py-2 mb-6 shadow-lg animate-fade-in-up">
-              <Sparkles className="w-4 h-4 text-orange-500" />
-              <span className="text-sm font-medium bg-gradient-to-r from-orange-600 to-red-600 dark:from-orange-400 dark:to-amber-300 bg-clip-text text-transparent">Welcome to Sportify Kashmir</span>
-            </div>
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-gray-900 dark:text-white mb-6 animate-fade-in-up animation-delay-200">
-              We're on a mission to{" "}
-              <span className="bg-gradient-to-r from-orange-600 via-red-500 to-pink-500 bg-clip-text text-transparent">
-                transform sports
-              </span>
-              <br />in Kashmir
-            </h1>
-            <p className="text-xl text-gray-600 dark:text-slate-300 mb-10 max-w-2xl mx-auto animate-fade-in-up animation-delay-400">
-              Bringing world-class sports equipment and a community of passionate athletes together. 
-              Quality, authenticity, and speed - that's our promise to you.
+    <div className="about-page min-h-screen bg-[#FAFAFA] dark:bg-[#0B1120]">
+      {/* Clean Minimal Editorial Hero Section */}
+      <section id="hero" className="bg-[#0F172A] text-white py-20 md:py-28 border-b border-slate-800">
+        <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl mx-auto text-center space-y-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F97316]">
+              Our Story &amp; Workshop
             </p>
-            <div className="flex flex-wrap justify-center gap-4 animate-fade-in-up animation-delay-600">
-              <Link href="/products" className="group relative inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-full font-semibold hover:shadow-xl transition-all duration-300 hover:scale-105">
-                Explore Products
-                <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
+            <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight leading-[1.1]">
+              Crafted to transform{" "}
+              <span className="text-[#F97316]">sports in Kashmir</span>
+            </h1>
+            <p className="text-sm sm:text-lg text-slate-300 max-w-xl mx-auto leading-relaxed">
+              Hand-seasoned Sangam willow cricket bats and authentic match gear, tested for athletes and academies across India.
+            </p>
+            <div className="pt-2 flex flex-wrap justify-center gap-3">
+              <Link href="/products" className="sk-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm">
+                <span>Explore Products</span>
+                <ChevronRight className="w-4 h-4" />
               </Link>
-              <Link href="/contact" className="inline-flex items-center gap-2 px-8 py-4 border-2 border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-full font-semibold hover:border-orange-500 hover:text-orange-500 dark:hover:text-orange-400 transition-all duration-300">
+              <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] border border-white/25 text-white hover:bg-white/10 rounded-xl font-semibold text-sm transition">
                 Get in Touch
               </Link>
             </div>
-            
-            <div className="flex flex-wrap justify-center gap-8 mt-16 animate-fade-in-up animation-delay-800">
-              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
-                <Shield className="w-5 h-5 text-green-500" />
-                <span className="text-sm">100% Authentic</span>
+
+            <div className="flex flex-wrap justify-center gap-6 pt-8 text-xs sm:text-sm text-slate-300 border-t border-slate-800/80">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-[#F97316]" />
+                <span>Authentic Willow</span>
               </div>
-              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
-                <Truck className="w-5 h-5 text-blue-500" />
-                <span className="text-sm">Free Shipping</span>
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-[#F97316]" />
+                <span>Free Shipping ₹999+</span>
               </div>
-              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
-                <Clock className="w-5 h-5 text-orange-500" />
-                <span className="text-sm">Fast Delivery</span>
-              </div>
-              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
-                <RefreshCw className="w-5 h-5 text-purple-500" />
-                <span className="text-sm">7-Day Return / Easy Returns</span>
+              <div className="flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 text-[#F97316]" />
+                <span>7-Day Replacement Guarantee</span>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
-          <div className="w-6 h-10 border-2 border-gray-400 dark:border-slate-500 rounded-full flex justify-center">
-            <div className="w-1 h-2 bg-gray-400 dark:bg-slate-400 rounded-full mt-2 animate-scroll"></div>
           </div>
         </div>
       </section>
 
-      {/* Sticky Navigation */}
-      <div className="sticky top-20 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm border-b border-gray-200 dark:border-slate-800">
-        <div className="container mx-auto px-4">
-          <div className="flex items-center justify-center gap-1 md:gap-2 py-3 overflow-x-auto">
+      {/* Clean Sticky Section Navigation */}
+      <div className="sticky top-16 z-30 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div className="container max-w-[1400px] mx-auto px-4">
+          <div className="flex items-center justify-center gap-2 py-3 overflow-x-auto scrollbar-none">
             {navItems.map((item) => (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => scrollToSection(item.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   activeSection === item.id
-                    ? "bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md"
-                    : "text-gray-600 dark:text-slate-200 hover:text-orange-500 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-slate-800"
+                    ? "bg-[#F97316] text-[#0F172A]"
+                    : "text-slate-600 dark:text-slate-300 hover:text-[#F97316] hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
                 {item.icon}

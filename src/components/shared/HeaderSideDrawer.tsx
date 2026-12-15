@@ -160,28 +160,28 @@ export default function HeaderSideDrawer({
           )}
 
           <div className="py-2">
-            <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
+            <div className="px-5 py-1 text-xs font-bold text-[#F97316] uppercase tracking-wider">
               Trending in Kashmir
             </div>
-            <Link href="/products?search=kashmir+willow" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 transition">
+            <Link href="/products?search=kashmir+willow" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-[#F97316] transition">
               <span>Kashmir Willow Cricket Bats</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/bat-finder" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 transition">
+            <Link href="/bat-finder" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-[#F97316] transition">
               <span>Bat Finder Quiz</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/bundles" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+            <Link href="/bundles" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 font-semibold hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-[#F97316] transition">
               <span>Match Kit Combo Bundles</span>
-              <ChevronRight size={16} className="text-emerald-500" />
+              <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/sale" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-red-600 dark:text-red-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+            <Link href="/sale" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-[#F97316] font-semibold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Season Deals &amp; Offers</span>
-              <ChevronRight size={16} className="text-red-400" />
+              <ChevronRight size={16} className="text-[#F97316]" />
             </Link>
-            <Link href="/wholesale" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-orange-600 dark:text-orange-400 font-bold hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+            <Link href="/wholesale" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-800 dark:text-gray-200 font-semibold hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-[#F97316] transition">
               <span>Academy &amp; School Wholesale</span>
-              <ChevronRight size={16} className="text-orange-400" />
+              <ChevronRight size={16} className="text-gray-400" />
             </Link>
           </div>
 
