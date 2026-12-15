@@ -6,7 +6,7 @@ const admin = require("../middlewares/admin");
 const couponController = require("../controllers/couponController");
 
 // Public / Checkout Validation & Spin Wheel
-router.get("/all", couponController.getAllCoupons);
+router.get("/all", optionalAuthorize, couponController.getAllCoupons);
 router.post("/validate", optionalAuthorize, couponController.validateCoupon);
 router.get("/spin-config", couponController.getSpinConfig);
 router.get("/spin-status", optionalAuthorize, couponController.getSpinStatus);

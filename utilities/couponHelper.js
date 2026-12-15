@@ -126,27 +126,34 @@ async function markCouponUsed(code, userId) {
   if (!code) return;
   try {
     const cleanCode = String(code).trim().toUpperCase();
-    const coupon = await Coupon.findOne({ code: cleanCode });
-    if (!coupon) return;
-
-    coupon.usedCount = (coupon.usedCount || 0) + 1;
+    // Atomic increment guarding usageLimit under concurrent checkouts
+    const updated = await Coupon.findOneAndUpdate(
+      {
+        code: cleanCode,
+        isActive: true,
+        $or: [{ usageLimit: { $lte: 0 } }, { $expr: { $lt: ["$usedCount", "$usageLimit"] } }],
+      },
+      { $inc: { usedCount: 1 } },
+      { new: true }
+    );
+    if (!updated) return;
 
     if (userId) {
-      const userUsageIndex = (coupon.usedBy || []).findIndex(
+      const userUsageIndex = (updated.usedBy || []).findIndex(
         (u) => u.user && u.user.toString() === userId.toString()
       );
       if (userUsageIndex >= 0) {
-        coupon.usedBy[userUsageIndex].count += 1;
+        updated.usedBy[userUsageIndex].count += 1;
       } else {
-        coupon.usedBy.push({ user: userId, count: 1 });
+        updated.usedBy.push({ user: userId, count: 1 });
       }
     }
 
-    if (coupon.usageLimit > 0 && coupon.usedCount >= coupon.usageLimit) {
-      coupon.isActive = false;
+    if (updated.usageLimit > 0 && updated.usedCount >= updated.usageLimit) {
+      updated.isActive = false;
     }
 
-    await coupon.save();
+    await updated.save();
   } catch (err) {
     console.error("[Coupon] Error marking coupon as used:", err);
   }

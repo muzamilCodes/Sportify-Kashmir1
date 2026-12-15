@@ -93,10 +93,11 @@ exports.getPostById = async (req, res) => {
     }
 
     if (!post) {
+      const escapedPostId = String(postId).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       post = await Post.findOne({
         $or: [
           { slug: postId },
-          { postTitle: new RegExp(`^${postId}$`, "i") }
+          { postTitle: new RegExp(`^${escapedPostId}$`, "i") }
         ]
       }).populate("postAuthorId", "username email");
     }

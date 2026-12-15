@@ -1,6 +1,8 @@
 const { Brand } = require("../models/brandModel");
 const { resHandler } = require("../utilities/resHandler");
 
+const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 exports.addBrand = async (req, res) => {
   try {
     const { name, description, image, logo } = req.body;
@@ -9,7 +11,7 @@ exports.addBrand = async (req, res) => {
       return resHandler(res, 400, "Brand name is required");
     }
 
-    const existingBrand = await Brand.findOne({ name: { $regex: new RegExp(`^${name}$`, 'i') } });
+    const existingBrand = await Brand.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, 'i') } });
     if (existingBrand) {
       return resHandler(res, 400, "Brand already exists");
     }
@@ -43,7 +45,7 @@ exports.editBrand = async (req, res) => {
 
     // Check if name is taken by another brand
     const existingBrand = await Brand.findOne({
-      name: { $regex: new RegExp(`^${name}$`, 'i') },
+      name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, 'i') },
       _id: { $ne: brandId }
     });
     if (existingBrand) {

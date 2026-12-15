@@ -76,37 +76,47 @@ exports.createOrder = async (req, res) => {
     let productsArr = [];
     let orderValue = 0;
 
-    if (!quantity || quantity === "") {
-      return resHandler(res, 400, "Qty Feild is necessary ");
+    if (!quantity || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
+      return resHandler(res, 400, "Quantity must be a positive integer");
     }
 
     if (!productId || !addressId || !userId) {
       return resHandler(res, 400, "Some query Params are missing!");
     }
 
-    let user = await User.findById(userId);
+    const [user, product, address] = await Promise.all([
+      User.findById(userId),
+      Product.findById(productId),
+      Address.findOne({ _id: addressId, userId }),
+    ]);
 
-    const product = await Product.findById(productId);
+    if (!user) return resHandler(res, 404, "User not found");
+    if (!product || product.isArchived || product.isAvailable === false) {
+      return resHandler(res, 404, "Product not found or unavailable");
+    }
+    if (!address) {
+      return resHandler(res, 403, "Selected delivery address does not belong to your account");
+    }
 
-    const orderProduct = { productId, quantity };
+    const qty = Number(quantity);
+    const unitPrice = Math.round(
+      Math.max(0, Number(product.price || 0) * (1 - Math.min(100, Math.max(0, Number(product.discount || 0))) / 100)) *
+        100
+    ) / 100;
+    const orderProduct = { productId, quantity: qty, price: unitPrice };
 
     productsArr.push(orderProduct);
-
-    orderValue = quantity * product.price; // value is not calculated in the right format
-
-    if (user.addresses && user.addresses.includes(addressId) === false) {
-      return resHandler(
-        res,
-        400,
-        "This AddressId doesnot belong to logged in user!"
-      );
-    }
+    orderValue = Math.round(unitPrice * qty * 100) / 100;
 
     const order = await createOrderWithInventory(Order, {
       userId: userId, // Already should be ObjectId from token
       shippingAddress: addressId,
       products: productsArr,
+      subtotal: orderValue,
       orderValue: orderValue,
+      totalAmount: orderValue,
+      paymentMethod: "cod",
+      paymentStatus: "pending",
       ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
@@ -120,8 +130,10 @@ exports.createOrder = async (req, res) => {
     });
 
     if (order) {
-      user.orders.push(order._id);
-      await user.save();
+      if (Array.isArray(user.orders)) {
+        user.orders.push(order._id);
+        await user.save();
+      }
       void publishOrderUpdate(Order, order._id);
       void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
         console.warn("Async order notification failed:", err?.message);
@@ -131,7 +143,7 @@ exports.createOrder = async (req, res) => {
     }
   } catch (error) {
     console.error(error);
-    return resHandler(res, 500, "Server Error!");
+    return resHandler(res, error?.statusCode || 500, error?.statusCode ? error.message : "Server Error!");
   }
 };
 
@@ -146,32 +158,36 @@ exports.createCartorder = async (req, res) => {
       return resHandler(res, 400, "No params Found!");
     }
 
-    let cart = await Cart.findById(cartId);
+    const [cart, user, address] = await Promise.all([
+      Cart.findById(cartId),
+      User.findById(userId),
+      Address.findOne({ _id: addressId, userId }),
+    ]);
 
-    let user = await User.findById(userId);
-
-    if (!cart || cart.cartValue === 0) {
+    if (!cart || !Array.isArray(cart.products) || cart.products.length === 0) {
       return resHandler(res, 404, "Cart Empty!");
     }
 
     // Check if cart belongs to user
     if (cart.userId.toString() !== userId.toString()) {
-      return resHandler(res, 400, "Cart does not belong to user!");
+      return resHandler(res, 403, "Cart does not belong to user!");
     }
 
-    // Check if address belongs to user
-    if (user.addresses && user.addresses.includes(addressId) === false) {
-      return resHandler(res, 400, "This AddressId doesnot belong to logged in user!");
+    if (!address) {
+      return resHandler(res, 403, "Selected delivery address does not belong to your account!");
     }
 
-    const products = cart.products;
-    const orderValue = cart.cartValue;
+    const { products, total: orderValue } = await getPricedCart(userId);
 
     const createOrder = await createOrderWithInventory(Order, {
       userId: userId, // Already ObjectId from token
       shippingAddress: addressId,
       products,
+      subtotal: orderValue,
       orderValue,
+      totalAmount: orderValue,
+      paymentMethod: "cod",
+      paymentStatus: "pending",
       ...generateTrackingMetadata(),
       orderStatus: "pending",
       statusHistory: [
@@ -185,10 +201,15 @@ exports.createCartorder = async (req, res) => {
     });
 
     if (createOrder) {
-      user.orders.push(createOrder._id);
-      cart.cartValue = 0
-      cart.products = []
-      await Promise.all([user.save(), cart.save()]);
+      if (Array.isArray(user.orders)) {
+        user.orders.push(createOrder._id);
+      }
+      cart.cartValue = 0;
+      cart.products = [];
+      await Promise.all([
+        Array.isArray(user.orders) ? user.save() : Promise.resolve(),
+        cart.save(),
+      ]);
       void publishOrderUpdate(Order, createOrder._id);
       void notifyOrderEvent(createOrder._id, { type: "created", status: "pending" }).catch((err) => {
         console.warn("Async order notification failed:", err?.message);
@@ -197,7 +218,7 @@ exports.createCartorder = async (req, res) => {
     }
   } catch (error) {
     console.error(error);
-    return resHandler(res, 500, "Server Error!");
+    return resHandler(res, error?.statusCode || 500, error?.statusCode ? error.message : "Server Error!");
   }
 };
 
@@ -374,15 +395,18 @@ exports.createOrderFromCheckout = async (req, res) => {
     };
 
     if (userId) {
-      // Logged in user
-      const user = await User.findById(userId);
+      if (!shippingAddress) {
+        return res.status(400).json({ success: false, message: "Shipping address is required" });
+      }
+      const ownedAddress = await Address.findOne({ _id: shippingAddress, userId }).lean();
+      if (!ownedAddress) {
+        return res.status(403).json({ success: false, message: "Selected shipping address does not belong to your account" });
+      }
       orderData.userId = userId;
       orderData.shippingAddress = shippingAddress;
 
-      // Get user's cart
       cart = await Cart.findOne({ userId });
     } else {
-      // Guest user - save customer details
       orderData.guestAddress = {
         fullName: guestAddress?.fullName || customerDetails?.name || "Guest User",
         mobileNumber: guestAddress?.mobileNumber || customerDetails?.phone || "",
@@ -393,8 +417,7 @@ exports.createOrderFromCheckout = async (req, res) => {
         postalCode: guestAddress?.postalCode || guestAddress?.pincode || "",
       };
 
-      // Get guest cart by cartId
-      cart = await Cart.findById(cartId);
+      cart = cartId ? await Cart.findById(cartId) : null;
     }
 
     if (!cart || cart.products.length === 0) {
@@ -404,8 +427,37 @@ exports.createOrderFromCheckout = async (req, res) => {
       });
     }
 
-    orderData.products = cart.products;
-    orderData.orderValue = cart.cartValue;
+    // Recompute line-item prices & total from DB Product instead of trusting cart.cartValue
+    const populatedProducts = [];
+    let recomputedTotal = 0;
+    for (const item of cart.products) {
+      const prod = await Product.findById(item.productId).select("price discount isArchived isAvailable stock name").lean();
+      if (!prod || prod.isArchived || prod.isAvailable === false) {
+        return res.status(400).json({ success: false, message: `"${prod?.name || "Product"}" is unavailable` });
+      }
+      const qty = Number(item.quantity || 0);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid cart quantity" });
+      }
+      const unitPrice = Math.round(Number(prod.price || 0) * (1 - Math.min(100, Math.max(0, Number(prod.discount || 0))) / 100) * 100) / 100;
+      const customFee = item.customName ? 199 : 0;
+      recomputedTotal += (unitPrice + customFee) * qty;
+      populatedProducts.push({
+        productId: item.productId,
+        quantity: qty,
+        size: item.size || "",
+        color: item.color || "",
+        customName: item.customName || "",
+        customizationFee: customFee,
+        priceAtPurchase: unitPrice,
+      });
+    }
+    recomputedTotal = Math.round(recomputedTotal * 100) / 100;
+
+    orderData.products = populatedProducts;
+    orderData.orderValue = recomputedTotal;
+    orderData.subtotal = recomputedTotal;
+    orderData.totalAmount = recomputedTotal;
     Object.assign(orderData, generateTrackingMetadata());
     orderData.statusHistory = [
       {
@@ -424,28 +476,17 @@ exports.createOrderFromCheckout = async (req, res) => {
       });
 
       const options = {
-        amount: Math.round(cart.cartValue * 100),
+        amount: Math.round(recomputedTotal * 100),
         currency: 'INR',
         receipt: `order_${Date.now()}`,
       };
 
       const razorpayOrder = await razorpay.orders.create(options);
-      orderData.razorpayOrderId = razorpayOrder.id;
-
-      const order = await createOrderWithInventory(Order, orderData);
-      if (userId) {
-        await User.findByIdAndUpdate(userId, { $push: { orders: order._id } });
-      }
-      void publishOrderUpdate(Order, order._id);
-      void notifyOrderEvent(order._id, { type: "created", status: "pending" }).catch((err) => {
-        console.warn("Async order notification failed:", err?.message);
-      });
-
+      // Do NOT decrement inventory or persist unpaid Order prematurely; return paymentOrder for /orders/verify
       return res.status(200).json({
         success: true,
-        message: "Order created successfully",
+        message: "Payment order initiated",
         data: {
-          order: order,
           paymentOrder: razorpayOrder
         }
       });
@@ -596,28 +637,54 @@ exports.verifyAndCreateOrder = async (req, res) => {
     const userId = req.userId;
     const crypto = require("crypto");
 
-    // Verify Razorpay signature
-    const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET);
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ success: false, message: "Missing Razorpay verification details" });
+    }
+
+    // Verify Razorpay signature with constant-time comparison
+    const hmac = crypto.createHmac("sha256", String(process.env.RAZORPAY_KEY_SECRET || "").trim());
     hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
     const generatedSignature = hmac.digest("hex");
 
-    if (generatedSignature !== razorpay_signature) {
+    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+    const genBuf = Buffer.from(generatedSignature, "utf8");
+    if (sigBuf.length !== genBuf.length || !crypto.timingSafeEqual(sigBuf, genBuf)) {
       return res.status(400).json({
         success: false,
         message: "Invalid payment signature",
       });
     }
 
-    const { products, total } = await getPricedCart(userId);
+    // Idempotency guard: prevent duplicate orders on retries or replayed payment IDs
+    const existingOrder = await Order.findOne({
+      $or: [
+        { userId, razorpayOrderId: razorpay_order_id },
+        { razorpayPaymentId: razorpay_payment_id },
+      ],
+    });
+    if (existingOrder) {
+      return res.status(200).json({
+        success: true,
+        message: "Order already verified",
+        data: existingOrder,
+      });
+    }
+
+    const [{ products, total }, setting, addressDoc] = await Promise.all([
+      getPricedCart(userId),
+      Setting.findOne().select("freeShippingThreshold").lean(),
+      shippingAddressId
+        ? Address.findOne({ _id: shippingAddressId, userId }).select("pincode").lean()
+        : Promise.resolve(null),
+    ]);
+    if (shippingAddressId && !addressDoc) {
+      return res.status(403).json({ success: false, message: "Selected address does not belong to your account" });
+    }
     const { code: appliedCode, discountAmount: serverDiscount, freeShipping } = await calculateCouponDiscount(
       req.body.couponCode,
       total,
       userId
     );
-    const [addressDoc, setting] = await Promise.all([
-      shippingAddressId ? Address.findById(shippingAddressId).select("pincode").lean() : Promise.resolve(null),
-      Setting.findOne().select("freeShippingThreshold").lean(),
-    ]);
     const shippingCharge = calculateShippingCharge(
       total,
       addressDoc?.pincode || guestAddress?.postalCode,
@@ -627,9 +694,15 @@ exports.verifyAndCreateOrder = async (req, res) => {
     const finalTotal = Math.max(0, Math.round((total - serverDiscount + shippingCharge) * 100) / 100);
     const Razorpay = require("razorpay");
     const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
-    const paymentOrder = await razorpay.orders.fetch(razorpay_order_id);
+    const [paymentOrder, paymentDetails] = await Promise.all([
+      razorpay.orders.fetch(razorpay_order_id),
+      razorpay.payments.fetch(razorpay_payment_id).catch(() => null),
+    ]);
     if (paymentOrder.amount !== Math.round(finalTotal * 100) || paymentOrder.currency !== "INR") {
       return res.status(400).json({ success: false, message: "Payment amount does not match the current cart" });
+    }
+    if (paymentDetails && (paymentDetails.status === "failed" || (paymentDetails.order_id && paymentDetails.order_id !== razorpay_order_id))) {
+      return res.status(400).json({ success: false, message: "Payment verification failed at gateway" });
     }
 
     // Only server-derived cart data is persisted; the browser never controls prices or line items.
@@ -670,7 +743,7 @@ exports.verifyAndCreateOrder = async (req, res) => {
     const order = await createOrderWithInventory(Order, orderData);
 
     await Promise.all([
-      req.body.couponCode ? markCouponUsed(req.body.couponCode, userId) : Promise.resolve(),
+      appliedCode ? markCouponUsed(appliedCode, userId) : Promise.resolve(),
       userId
         ? Cart.findOneAndUpdate({ userId: userId }, { $set: { products: [], cartValue: 0 } })
         : Promise.resolve(),
@@ -978,6 +1051,12 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
 
+    const actingUser = await getActingUser(req);
+    const isOwner = order.userId && String(order.userId._id || order.userId) === String(req.userId);
+    if (!isOwner && !actingUser?.isAdmin) {
+      return res.status(403).json({ success: false, message: "Access denied for this order" });
+    }
+
     const currentStatus = normalizeOrderStatus(order.orderStatus);
     if (currentStatus === "delivered") {
       return res.status(400).json({ success: false, message: "Cannot reject an order that has already been delivered" });
@@ -1067,6 +1146,12 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
 
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
+    }
+
+    const actingUser = await getActingUser(req);
+    const isOwner = order.userId && String(order.userId._id || order.userId) === String(req.userId);
+    if (!isOwner && !actingUser?.isAdmin) {
+      return res.status(403).json({ success: false, message: "Access denied for this order" });
     }
 
     const currentStatus = normalizeOrderStatus(order.orderStatus);

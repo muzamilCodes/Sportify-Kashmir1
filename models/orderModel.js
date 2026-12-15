@@ -129,8 +129,11 @@ const orderSchema = new mongoose.Schema(
 // Indexes
 orderSchema.index({ userId: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ "products.productId": 1 });
 orderSchema.index({ paymentStatus: 1 });
 orderSchema.index({ razorpayOrderId: 1 });
+orderSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 orderSchema.index({ trackingId: 1 });
 
 module.exports = mongoose.model("Order", orderSchema);

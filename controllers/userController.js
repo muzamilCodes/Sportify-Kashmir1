@@ -141,10 +141,12 @@ exports.register = async (req, res) => {
       profilePic: profilePic,
       otp: otp,
       otpExpiry: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+      otpAttempts: 0,
+      lastOtpSentAt: new Date(),
       isVerified: false,
     });
 
-    console.log(`🔑 [REGISTRATION OTP GENERATED] Email: ${targetUser.email} | OTP: ${otp}`);
+    console.log(`🔑 [REGISTRATION OTP GENERATED] Email: ${targetUser.email}`);
 
     // Send registration OTP email with inbox-optimized template
     let emailSent = false;
@@ -220,6 +222,13 @@ exports.login = async (req, res) => {
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(401).json({ success: false, message: "Invalid credentials" });
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been deactivated. Please contact support.",
+      });
+    }
 
     if (!user.isVerified) {
       return res.status(400).json({
@@ -308,7 +317,8 @@ exports.updateProfile = async (req, res) => {
       (key) => updateData[key] === undefined && delete updateData[key]
     );
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select("-password");
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true })
+      .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
 
     return res.status(200).json({
       success: true,
@@ -403,11 +413,20 @@ exports.verifyOTP = async (req, res) => {
       });
     }
 
+    if ((user.otpAttempts || 0) >= 5) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many failed OTP attempts. Please request a new OTP.",
+      });
+    }
+
     if (
       user.otp !== String(otp).trim() ||
       !user.otpExpiry ||
       user.otpExpiry < new Date()
     ) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
       return res.status(400).json({
         success: false,
         message: "Invalid or expired OTP",
@@ -417,6 +436,7 @@ exports.verifyOTP = async (req, res) => {
     user.isVerified = true;
     user.otp = null;
     user.otpExpiry = null;
+    user.otpAttempts = 0;
 
     await user.save();
 
@@ -471,14 +491,23 @@ exports.resendOTP = async (req, res) => {
     const user = await User.findOne({ email: cleanEmail });
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
+    if (user.lastOtpSentAt && Date.now() - new Date(user.lastOtpSentAt).getTime() < 60 * 1000) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait 60 seconds before requesting another OTP.",
+      });
+    }
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
+    user.otpAttempts = 0;
+    user.lastOtpSentAt = new Date();
 
     await user.save();
 
-    console.log(`🔑 [RESEND OTP GENERATED] Email: ${cleanEmail} | OTP: ${otp}`);
+    console.log(`🔑 [RESEND OTP GENERATED] Email: ${cleanEmail}`);
 
     const emailSent = await sendEmail(
       cleanEmail,
@@ -506,15 +535,31 @@ exports.resendOTP = async (req, res) => {
 exports.verifyResetOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    const cleanOtp = String(otp || "").trim();
+    if (!cleanEmail || !cleanOtp) {
+      return res.status(400).json({ success: false, message: "Email and OTP required" });
+    }
+    const user = await User.findOne({ email: cleanEmail });
     if (!user) return res.status(400).json({ success: false, message: "User not found" });
-    if (user.otp !== otp || user.otpExpiry < new Date()) {
+    if ((user.otpAttempts || 0) >= 5) {
+      return res.status(429).json({ success: false, message: "Too many failed OTP attempts. Request a new OTP." });
+    }
+    if (!user.otp || user.otp !== cleanOtp || !user.otpExpiry || user.otpExpiry < new Date()) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
       return res.status(400).json({ success: false, message: "Invalid or expired OTP" });
     }
+    const resetToken = jwt.sign(
+      { userId: user._id, email: user.email, purpose: "password_reset" },
+      process.env.SECRET_KEY,
+      { expiresIn: "10m" }
+    );
     user.otp = null;
     user.otpExpiry = null;
+    user.otpAttempts = 0;
     await user.save();
-    return res.status(200).json({ success: true, message: "OTP verified" });
+    return res.status(200).json({ success: true, message: "OTP verified", resetToken });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Server error" });
   }
@@ -524,22 +569,29 @@ exports.verifyResetOTP = async (req, res) => {
 exports.forgotPass = async (req, res) => {
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email });
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    if (!cleanEmail) return res.status(400).json({ success: false, message: "Email is required" });
+    const user = await User.findOne({ email: cleanEmail });
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (user.lastOtpSentAt && Date.now() - new Date(user.lastOtpSentAt).getTime() < 60 * 1000) {
+      return res.status(429).json({ success: false, message: "Please wait 60 seconds before requesting another OTP." });
+    }
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    user.otpAttempts = 0;
+    user.lastOtpSentAt = new Date();
     await user.save();
     try {
       const emailSent = await sendEmail(
-        email,
+        cleanEmail,
         `[${otp}] is your Sportify Kashmir Password Reset Code`,
         sendEmail.getOtpTemplate(otp, "Password Reset Code", user.username)
       );
       if (!emailSent) {
         return res.status(502).json({ success: false, message: "OTP could not be delivered. Please try again later.", emailError: sendEmail.getLastError() });
       }
-      console.log(`OTP sent to ${email}: ${otp}`);
+      console.log(`Password reset OTP sent to ${cleanEmail}`);
       res.json({ success: true, message: "OTP sent" });
     } catch (emailErr) {
       console.error("Email send failed:", emailErr);
@@ -623,7 +675,8 @@ exports.changeUsername = async (req, res) => {
       updateData.profilePic = await uploadProfileImage(uploadedProfile);
     }
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select("-password");
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true })
+      .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
     return res.status(200).json({ 
       success: true, 
       message: "Profile updated successfully", 
@@ -641,7 +694,7 @@ exports.changeUsername = async (req, res) => {
 exports.verifyUser = async (req, res) => {
   try {
     const userId = req.userId;
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
     if (user) return res.status(200).json({ message: "User Verified", payload: user });
     return res.status(400).json({ message: "User not found" });
   } catch (error) {
@@ -650,21 +703,53 @@ exports.verifyUser = async (req, res) => {
   }
 };
 
-// ===================== RESET PASSWORD (via OTP) =====================
+// ===================== RESET PASSWORD (via verified resetToken or valid OTP) =====================
 exports.resetPassword = async (req, res) => {
   try {
-    const { email, newPassword } = req.body;
-    if (!email || !newPassword) {
+    const { email, newPassword, resetToken, otp } = req.body;
+    const cleanEmail = String(email || "").toLowerCase().trim();
+    if (!cleanEmail || !newPassword) {
       return res.status(400).json({ success: false, message: "Email and new password required" });
     }
-    const user = await User.findOne({ email });
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ success: false, message: "New password must be at least 6 characters" });
+    }
+
+    const user = await User.findOne({ email: cleanEmail });
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    let authorizedReset = false;
+    if (resetToken) {
+      try {
+        const decoded = jwt.verify(String(resetToken), process.env.SECRET_KEY);
+        if (
+          decoded?.purpose === "password_reset" &&
+          String(decoded.userId) === String(user._id) &&
+          String(decoded.email).toLowerCase() === cleanEmail
+        ) {
+          authorizedReset = true;
+        }
+      } catch {
+        return res.status(401).json({ success: false, message: "Reset session expired. Please verify OTP again." });
+      }
+    } else if (otp && user.otp && user.otp === String(otp).trim() && user.otpExpiry && user.otpExpiry > new Date()) {
+      authorizedReset = true;
+    }
+
+    if (!authorizedReset) {
+      return res.status(401).json({
+        success: false,
+        message: "OTP verification required before resetting password",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(String(newPassword), 12);
     user.password = hashedPassword;
     user.otp = null;
     user.otpExpiry = null;
+    user.otpAttempts = 0;
     await user.save();
     return res.status(200).json({ success: true, message: "Password reset successfully" });
   } catch (error) {
@@ -678,7 +763,7 @@ exports.verifyAdmin = async (req, res) => {
   try {
     const userId = req.userId;
     if (!userId) return res.status(401).json({ success: false, message: "User ID missing" });
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
     if (user.isAdmin === true) return res.status(200).json({ success: true, message: "Admin Verified", payload: user });
     return res.status(403).json({ success: false, message: "Only admin can access" });
@@ -688,11 +773,36 @@ exports.verifyAdmin = async (req, res) => {
   }
 };
 
-// ===================== GET ALL USERS (admin) =====================
+// ===================== GET ALL USERS (admin - with masked financial fields) =====================
 exports.getAllUsers = async (req, res) => {
   try {
-    const users = await User.find({}, "username email mobile isAdmin isActive createdAt savedCards savedUpi savedBankAccounts walletBalance walletTransactions isPrime").sort({ createdAt: -1 });
-    return res.status(200).json({ success: true, data: users });
+    const users = await User.find(
+      {},
+      "username email mobile isAdmin isActive createdAt savedCards savedUpi savedBankAccounts walletBalance walletTransactions isPrime"
+    )
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const sanitized = users.map((u) => ({
+      ...u,
+      savedCards: (u.savedCards || []).map((c) => {
+        const last4 = c.rawLast4 || String(c.cardNumber || "").replace(/\D/g, "").slice(-4);
+        return {
+          ...c,
+          cardNumber: last4 ? `•••• •••• •••• ${last4}` : "••••",
+        };
+      }),
+      savedBankAccounts: (u.savedBankAccounts || []).map((b) => {
+        const tail = String(b.accountNumber || "").slice(-4);
+        return {
+          ...b,
+          accountNumber: tail ? `••••••${tail}` : "••••",
+        };
+      }),
+      walletTransactions: (u.walletTransactions || []).map(({ razorpaySignature, ...tx }) => tx),
+    }));
+
+    return res.status(200).json({ success: true, data: sanitized });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ success: false, message: "Server error" });
@@ -731,10 +841,9 @@ exports.updateUserStatus = async (req, res) => {
 exports.makeAdmin = async (req, res) => {
   try {
     const { userId } = req.params;
-    const user = await User.findById(userId);
+    const user = await User.findByIdAndUpdate(userId, { isAdmin: true }, { new: true })
+      .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
     if (!user) return res.status(404).json({ message: "User not found" });
-    user.isAdmin = true;
-    await user.save();
     res.status(200).json({ message: "User made admin", user });
   } catch (error) {
     console.error(error);
@@ -747,9 +856,10 @@ exports.initializeFirstAdmin = async (req, res) => {
   try {
     const userId = req.userId;
     if (!userId) return res.status(401).json({ success: false, message: "User ID missing" });
-    const existingAdmin = await User.findOne({ isAdmin: true });
-    if (existingAdmin) return res.status(403).json({ success: false, message: "Admin already exists" });
-    const user = await User.findByIdAndUpdate(userId, { isAdmin: true }, { new: true });
+    const existingAdminCount = await User.countDocuments({ isAdmin: true });
+    if (existingAdminCount > 0) return res.status(403).json({ success: false, message: "Admin already exists" });
+    const user = await User.findByIdAndUpdate(userId, { isAdmin: true }, { new: true })
+      .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
     return res.status(200).json({ success: true, message: "You are now admin", payload: user });
   } catch (error) {

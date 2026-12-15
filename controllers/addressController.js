@@ -119,6 +119,10 @@ exports.updateAddress = async (req, res) => {
       return resHandler(res, 404, "Address Not Found!");
     }
 
+    if (String(findAddress.userId) !== String(req.userId)) {
+      return resHandler(res, 403, "Access denied: address does not belong to your account");
+    }
+
     findAddress.firstName = firstName;
     findAddress.lastName = lastName;
     findAddress.street = street;
@@ -156,14 +160,16 @@ exports.removeAddress = async (req, res) => {
       return resHandler(res, 404, "Address Not Found!");
     }
 
-    // Remove address reference from user
+    if (String(address.userId) !== String(userId)) {
+      return resHandler(res, 403, "Access denied: address does not belong to your account");
+    }
 
-    // at max it will run three times
-    user.addresses = user.addresses.filter(
-      (addrId) => addrId.toString() !== addressId
-    );
-
-    await user.save(); // db query
+    if (Array.isArray(user.addresses)) {
+      user.addresses = user.addresses.filter(
+        (addrId) => addrId.toString() !== addressId
+      );
+      await user.save(); // db query
+    }
 
     // Remove the address document
     await Address.findByIdAndDelete(addressId); // db query
@@ -223,13 +229,17 @@ exports.getUserAddresses = async (req, res) => {
 exports.getAddressById = async (req, res) => {
   try {
     const { addressId } = req.params;
-    const address= await Address.findById(addressId);
+    const address = await Address.findById(addressId);
 
-    if (address) {
-      resHandler(res, 200, undefined,address );
-    } else {
-      resHandler(res, 404, `No addresses Found!`);
+    if (!address) {
+      return resHandler(res, 404, `No addresses Found!`);
     }
+
+    if (String(address.userId) !== String(req.userId)) {
+      return resHandler(res, 403, "Access denied: address does not belong to your account");
+    }
+
+    return resHandler(res, 200, undefined, address);
   } catch (error) {
     console.error(error)
     return resHandler(res, 500, "Server Error");

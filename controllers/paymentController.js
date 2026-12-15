@@ -31,8 +31,8 @@ function isTempSavedCheckoutEnabled() {
   const flag = String(process.env.ALLOW_TEMP_SAVED_CHECKOUT || "").trim().toLowerCase();
   if (flag === "false" || flag === "0" || flag === "off") return false;
   if (flag === "true" || flag === "1" || flag === "on") return true;
-  // Active temporarily while real Razorpay API keys are not yet configured
-  return !isValidRazorpayConfig();
+  // Active temporarily only in non-production environments when Razorpay keys are absent
+  return process.env.NODE_ENV !== "production" && !isValidRazorpayConfig();
 }
 
 function getRazorpayClient() {
@@ -671,10 +671,12 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       });
     }
 
-    // Idempotency guard: avoid duplicate order creation if verify callback is retried
+    // Idempotency guard: avoid duplicate order creation on retried callbacks or reused paymentId
     const existingOrder = await Order.findOne({
-      userId,
-      razorpayOrderId: razorpay_order_id,
+      $or: [
+        { userId, razorpayOrderId: razorpay_order_id },
+        { razorpayPaymentId: razorpay_payment_id },
+      ],
     });
     if (existingOrder) {
       return res.status(200).json({
@@ -709,11 +711,23 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
         message: "Payment amount does not match the current cart",
       });
     }
+    if (paymentOrder.notes?.userId && String(paymentOrder.notes.userId) !== String(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "Payment order does not belong to this account",
+      });
+    }
 
     // Fetch exact payment instrument metadata (card network, UPI/GPay VPA, bank, wallet)
     let paymentDetails = null;
     try {
       paymentDetails = await razorpay.payments.fetch(razorpay_payment_id);
+      if (paymentDetails?.order_id && paymentDetails.order_id !== razorpay_order_id) {
+        return res.status(400).json({
+          success: false,
+          message: "Payment ID does not belong to the verified Razorpay order",
+        });
+      }
       if (paymentDetails?.status === "failed") {
         return res.status(400).json({
           success: false,
@@ -909,18 +923,48 @@ exports.verifyPrimePayment = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    if (razorpay_signature) {
-      if (!isValidRazorpayConfig() || !razorpay_order_id || !razorpay_payment_id) {
-        return res.status(400).json({ success: false, message: "Invalid Razorpay verification payload" });
-      }
-      const hmac = crypto.createHmac("sha256", String(process.env.RAZORPAY_KEY_SECRET).trim());
-      hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
-      const generatedSignature = hmac.digest("hex");
-      const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
-      const genBuf = Buffer.from(generatedSignature, "utf8");
-      if (sigBuf.length !== genBuf.length || !crypto.timingSafeEqual(sigBuf, genBuf)) {
-        return res.status(400).json({ success: false, message: "Invalid payment signature" });
-      }
+    if (!["annual", "quarterly"].includes(plan)) {
+      return res.status(400).json({ success: false, message: "Invalid Prime plan selected" });
+    }
+
+    if (!isValidRazorpayConfig()) {
+      return res.status(503).json({
+        success: false,
+        message: "Online payment gateway is not configured on the server.",
+      });
+    }
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing Razorpay payment signature or verification details",
+      });
+    }
+
+    const hmac = crypto.createHmac("sha256", String(process.env.RAZORPAY_KEY_SECRET).trim());
+    hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
+    const generatedSignature = hmac.digest("hex");
+    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+    const genBuf = Buffer.from(generatedSignature, "utf8");
+    if (sigBuf.length !== genBuf.length || !crypto.timingSafeEqual(sigBuf, genBuf)) {
+      return res.status(400).json({ success: false, message: "Invalid payment signature" });
+    }
+
+    const razorpay = getRazorpayClient();
+    const expectedPaise = (plan === "annual" ? 499 : 199) * 100;
+    const [rzpOrder, rzpPayment] = await Promise.all([
+      razorpay.orders.fetch(razorpay_order_id),
+      razorpay.payments.fetch(razorpay_payment_id).catch(() => null),
+    ]);
+
+    if (rzpOrder.amount !== expectedPaise || rzpOrder.currency !== "INR") {
+      return res.status(400).json({ success: false, message: "Prime payment amount mismatch" });
+    }
+    if (rzpOrder.notes?.userId && String(rzpOrder.notes.userId) !== String(userId)) {
+      return res.status(403).json({ success: false, message: "Prime order does not belong to this user" });
+    }
+    if (rzpPayment && (rzpPayment.status === "failed" || (rzpPayment.order_id && rzpPayment.order_id !== razorpay_order_id))) {
+      return res.status(400).json({ success: false, message: "Invalid or failed Prime payment at gateway" });
     }
 
     const today = new Date();
@@ -964,5 +1008,41 @@ exports.verifyPrimePayment = async (req, res) => {
       success: false,
       message: extractRazorpayErrorMessage(error, "Failed to verify Prime payment"),
     });
+  }
+};
+
+exports.handleRazorpayWebhook = async (req, res) => {
+  try {
+    const signature = req.headers["x-razorpay-signature"];
+    const secret = String(process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || "").trim();
+    if (!secret || !signature) {
+      return res.status(400).json({ success: false, message: "Missing webhook signature or secret" });
+    }
+    const payloadStr = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+    const expected = crypto.createHmac("sha256", secret).update(payloadStr).digest("hex");
+    const sigBuf = Buffer.from(String(signature), "utf8");
+    const expBuf = Buffer.from(expected, "utf8");
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return res.status(400).json({ success: false, message: "Invalid webhook signature" });
+    }
+
+    const event = req.body?.event;
+    const paymentEntity = req.body?.payload?.payment?.entity;
+    if (paymentEntity?.order_id && event === "payment.captured") {
+      await Order.updateOne(
+        { razorpayOrderId: paymentEntity.order_id, paymentStatus: { $ne: "paid" } },
+        { $set: { paymentStatus: "paid", razorpayPaymentId: paymentEntity.id } }
+      );
+    } else if (paymentEntity?.order_id && event === "payment.failed") {
+      await Order.updateOne(
+        { razorpayOrderId: paymentEntity.order_id, paymentStatus: "pending" },
+        { $set: { paymentStatus: "failed" } }
+      );
+    }
+
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("❌ Razorpay webhook error:", error);
+    return res.status(500).json({ success: false, message: "Webhook processing failed" });
   }
 };

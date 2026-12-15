@@ -133,12 +133,33 @@ exports.updateReturnStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: "Return request not found" });
     }
 
+    const previousStatus = returnDoc.status;
     if (status) returnDoc.status = status;
     if (adminNote !== undefined) returnDoc.adminNote = String(adminNote).trim();
     if (refundAmount !== undefined) returnDoc.refundAmount = Number(refundAmount);
     returnDoc.processedAt = new Date();
 
     await returnDoc.save();
+
+    // Restore inventory on approved/refunded return if order inventory hasn't already been released
+    if (
+      (status === "approved" || status === "refunded") &&
+      previousStatus !== "approved" &&
+      previousStatus !== "refunded" &&
+      returnDoc.type !== "exchange" &&
+      returnDoc.orderId
+    ) {
+      try {
+        const Order = require("../models/orderModel");
+        const { releaseOrderInventory } = require("../utilities/inventoryService");
+        const linkedOrder = await Order.findById(returnDoc.orderId);
+        if (linkedOrder) {
+          await releaseOrderInventory(linkedOrder, `Return ${status} (#${returnDoc.orderNumber || returnDoc._id})`);
+        }
+      } catch (invErr) {
+        console.warn("Return inventory restore skipped:", invErr?.message);
+      }
+    }
 
     // Notify Customer in-app
     if (returnDoc.userId) {

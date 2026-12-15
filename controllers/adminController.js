@@ -3,22 +3,45 @@ const Order = require("../models/orderModel");
 const { User } = require("../models/userModel");
 const { Category } = require("../models/categoryModel");
 const Setting = require("../models/settingModel");
+const InventoryHistory = require("../models/inventoryHistoryModel");
+const StockNotification = require("../models/stockNotificationModel");
 
 function buildStatusCountQuery(statuses) {
   return Array.isArray(statuses) ? { $in: statuses } : statuses;
 }
 
-// Revenue is based on completed/confirmed sales, regardless of whether the
-// customer paid online or by COD. Pending and cancelled orders are excluded.
+// Revenue excludes cancelled, rejected, refunded orders and failed/unpaid online orders.
 const REVENUE_STATUSES = ["confirmed", "processing", "shipped", "out_for_delivery", "delivered"];
 const revenueMatch = (extra = {}) => ({
-  orderStatus: { $ne: "cancelled" },
+  orderStatus: { $nin: ["cancelled", "rejected"] },
+  paymentStatus: { $nin: ["failed", "refunded"] },
   $or: [
-    { orderStatus: { $in: REVENUE_STATUSES } },
-    { paymentStatus: "paid" }
+    { paymentStatus: "paid" },
+    {
+      paymentMethod: "cod",
+      orderStatus: { $in: REVENUE_STATUSES },
+    },
   ],
-  ...extra
+  ...extra,
 });
+
+async function notifyBackInStockSubscribers(product) {
+  try {
+    if (!product || Number(product.stock || 0) <= 0) return;
+    const subscribers = await StockNotification.find({
+      productId: product._id,
+      notifiedAt: null,
+    }).limit(100);
+    if (!subscribers.length) return;
+    const ids = subscribers.map((s) => s._id);
+    await StockNotification.updateMany(
+      { _id: { $in: ids } },
+      { $set: { notifiedAt: new Date() } }
+    );
+  } catch (err) {
+    console.warn("Back-in-stock notification check skipped:", err?.message);
+  }
+}
 
 // Get dashboard statistics
 exports.getDashboardStats = async (req, res) => {
@@ -32,12 +55,37 @@ exports.getDashboardStats = async (req, res) => {
     // Get total users
     const totalUsers = await User.countDocuments();
     
-    // Get total revenue from real, non-cancelled sales.
+    // Get total & net revenue from real, non-cancelled / non-refunded sales.
     const revenueResult = await Order.aggregate([
       { $match: revenueMatch() },
-      { $group: { _id: null, total: { $sum: "$orderValue" } } }
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$orderValue" },
+          net: {
+            $sum: {
+              $max: [
+                0,
+                {
+                  $subtract: [
+                    "$orderValue",
+                    { $add: [{ $ifNull: ["$shippingCharge", 0] }, { $ifNull: ["$codFee", 0] }] },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
     ]);
-    const totalRevenue = revenueResult[0]?.total || 0;
+    const totalRevenue = Math.round((revenueResult[0]?.total || 0) * 100) / 100;
+    const netSales = Math.round((revenueResult[0]?.net || 0) * 100) / 100;
+
+    const cancelledRevenueResult = await Order.aggregate([
+      { $match: { orderStatus: { $in: ["cancelled", "rejected"] } } },
+      { $group: { _id: null, total: { $sum: "$orderValue" } } },
+    ]);
+    const cancelledRevenue = Math.round((cancelledRevenueResult[0]?.total || 0) * 100) / 100;
     
     // Get today's orders & revenue
     const today = new Date();
@@ -84,6 +132,19 @@ exports.getDashboardStats = async (req, res) => {
     const cancelledOrders = await Order.countDocuments({
       orderStatus: "cancelled"
     });
+    const rejectedOrders = await Order.countDocuments({
+      orderStatus: "rejected"
+    });
+
+    const [lowStockCount, outOfStockCount, lowStockProducts] = await Promise.all([
+      Product.countDocuments({ isArchived: { $ne: true }, stock: { $gt: 0, $lte: 10 } }),
+      Product.countDocuments({ isArchived: { $ne: true }, stock: { $lte: 0 } }),
+      Product.find({ isArchived: { $ne: true }, stock: { $lte: 10 } })
+        .select("name stock price")
+        .sort({ stock: 1 })
+        .limit(6)
+        .lean(),
+    ]);
     
     // Get recent orders (last 5)
     const recentOrders = await Order.find()
@@ -159,6 +220,8 @@ exports.getDashboardStats = async (req, res) => {
           totalOrders,
           totalUsers,
           totalRevenue,
+          netSales,
+          cancelledRevenue,
           todayOrders,
           todayRevenue,
           pendingOrders,
@@ -167,11 +230,15 @@ exports.getDashboardStats = async (req, res) => {
           outForDeliveryOrders,
           deliveredOrders,
           cancelledOrders,
+          rejectedOrders,
+          lowStockCount,
+          outOfStockCount,
           productsGrowth,
           ordersGrowth,
           usersGrowth,
           revenueGrowth
         },
+        lowStockProducts,
         recentOrders: formattedOrders
       }
     });
@@ -187,32 +254,47 @@ exports.getDashboardStats = async (req, res) => {
 // Get chart data for revenue over time
 exports.getRevenueChart = async (req, res) => {
   try {
-    const { days = 30 } = req.query;
-    const daysInt = parseInt(days);
-    
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - daysInt);
-    
+    const { days = 30, startDate: rawStart, endDate: rawEnd } = req.query;
+    const daysInt = Math.min(365, Math.max(1, Number.parseInt(String(days), 10) || 30));
+
+    const dateFilter = {};
+    if (rawStart) {
+      dateFilter.$gte = new Date(String(rawStart));
+    } else {
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - daysInt);
+      dateFilter.$gte = startDate;
+    }
+    if (rawEnd) {
+      dateFilter.$lte = new Date(String(rawEnd));
+    }
+
     const revenueData = await Order.aggregate([
       {
         $match: {
           ...revenueMatch(),
-          createdAt: { $gte: startDate }
-        }
+          createdAt: dateFilter,
+        },
       },
       {
         $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+          _id: {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$createdAt",
+              timezone: "Asia/Kolkata",
+            },
+          },
           total: { $sum: "$orderValue" },
-          count: { $sum: 1 }
-        }
+          count: { $sum: 1 },
+        },
       },
-      { $sort: { _id: 1 } }
+      { $sort: { _id: 1 } },
     ]);
-    
+
     return res.status(200).json({
       success: true,
-      data: revenueData
+      data: revenueData,
     });
   } catch (error) {
     console.error("Revenue chart error:", error);
@@ -226,13 +308,14 @@ exports.getRevenueChart = async (req, res) => {
 // Inventory management data
 exports.getInventoryData = async (req, res) => {
   try {
-    const products = await Product.find()
+    const products = await Product.find({ isArchived: { $ne: true } })
       .populate("category", "name")
       .populate("brand", "name")
       .sort({ stock: 1 })
       .lean();
 
     const stockSumResult = await Product.aggregate([
+      { $match: { isArchived: { $ne: true } } },
       { $group: { _id: null, totalStock: { $sum: "$stock" } } }
     ]);
     const totalItemsInStock = stockSumResult[0]?.totalStock || 0;
@@ -293,17 +376,34 @@ exports.updateProductStock = async (req, res) => {
       });
     }
 
-    const updated = await Product.findByIdAndUpdate(
-      productId,
-      { stock: Number(stock) },
-      { new: true }
-    );
-
-    if (!updated) {
+    const existing = await Product.findById(productId).select("stock").lean();
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: "Product not found",
       });
+    }
+
+    const previousStock = Number(existing.stock || 0);
+    const nextStock = Number(stock);
+
+    const updated = await Product.findByIdAndUpdate(
+      productId,
+      { stock: nextStock },
+      { new: true }
+    );
+
+    void InventoryHistory.create({
+      productId: updated._id,
+      changeAmount: nextStock - previousStock,
+      previousStock,
+      newStock: nextStock,
+      reason: "Admin stock adjustment",
+      performedBy: req.userId || undefined,
+    }).catch(() => {});
+
+    if (previousStock <= 0 && nextStock > 0) {
+      void notifyBackInStockSubscribers(updated);
     }
 
     return res.status(200).json({
@@ -323,34 +423,58 @@ exports.updateProductStock = async (req, res) => {
 // Analytics & Reports data
 exports.getReportsData = async (req, res) => {
   try {
-    // Total sales & order count
+    const { days = 30 } = req.query;
+    const daysInt = Math.min(365, Math.max(1, Number.parseInt(String(days), 10) || 30));
+    const periodStart = new Date();
+    periodStart.setDate(periodStart.getDate() - daysInt);
+
+    // Total sales, net sales & order count
     const salesResult = await Order.aggregate([
-      { $match: revenueMatch() },
-      { $group: { _id: null, total: { $sum: "$orderValue" }, count: { $sum: 1 } } }
+      { $match: revenueMatch({ createdAt: { $gte: periodStart } }) },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$orderValue" },
+          net: {
+            $sum: {
+              $max: [
+                0,
+                {
+                  $subtract: [
+                    "$orderValue",
+                    { $add: [{ $ifNull: ["$shippingCharge", 0] }, { $ifNull: ["$codFee", 0] }] },
+                  ],
+                },
+              ],
+            },
+          },
+          count: { $sum: 1 },
+        },
+      },
     ]);
-    const totalSales = salesResult[0]?.total || 0;
+    const totalSales = Math.round((salesResult[0]?.total || 0) * 100) / 100;
+    const netSales = Math.round((salesResult[0]?.net || 0) * 100) / 100;
     const paidOrdersCount = salesResult[0]?.count || 0;
 
     // Customer metrics
     const totalCustomers = await User.countDocuments({ isAdmin: false });
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const newCustomers = await User.countDocuments({
       isAdmin: false,
-      createdAt: { $gte: thirtyDaysAgo }
+      createdAt: { $gte: periodStart },
     });
 
     const conversionRate = totalCustomers > 0 
       ? Math.round((paidOrdersCount / totalCustomers) * 100 * 10) / 10
       : 0;
 
-    // Category breakdown
+    // Category breakdown (unwinds Order.products correctly)
     const categorySales = await Order.aggregate([
-      { $match: revenueMatch() },
-      { $unwind: "$orderItems" },
+      { $match: revenueMatch({ createdAt: { $gte: periodStart } }) },
+      { $unwind: "$products" },
       {
         $lookup: {
           from: "products",
-          localField: "orderItems.productId",
+          localField: "products.productId",
           foreignField: "_id",
           as: "productDetails"
         }
@@ -366,25 +490,64 @@ exports.getReportsData = async (req, res) => {
       },
       { $unwind: { path: "$categoryDetails", preserveNullAndEmptyArrays: true } },
       {
+        $addFields: {
+          effectiveUnitPrice: {
+            $ifNull: [
+              "$products.priceAtPurchase",
+              {
+                $multiply: [
+                  { $ifNull: ["$productDetails.price", 0] },
+                  { $subtract: [1, { $divide: [{ $ifNull: ["$productDetails.discount", 0] }, 100] }] },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      {
         $group: {
           _id: "$categoryDetails.name",
-          totalRevenue: { $sum: { $multiply: ["$orderItems.price", "$orderItems.quantity"] } },
-          itemsSold: { $sum: "$orderItems.quantity" }
+          totalRevenue: { $sum: { $multiply: ["$effectiveUnitPrice", "$products.quantity"] } },
+          itemsSold: { $sum: "$products.quantity" }
         }
       },
       { $sort: { totalRevenue: -1 } }
     ]);
 
-    // Top selling products
+    // Top selling products (unwinds Order.products correctly)
     const topProducts = await Order.aggregate([
-      { $match: revenueMatch() },
-      { $unwind: "$orderItems" },
+      { $match: revenueMatch({ createdAt: { $gte: periodStart } }) },
+      { $unwind: "$products" },
+      {
+        $lookup: {
+          from: "products",
+          localField: "products.productId",
+          foreignField: "_id",
+          as: "productDetails",
+        },
+      },
+      { $unwind: { path: "$productDetails", preserveNullAndEmptyArrays: true } },
+      {
+        $addFields: {
+          effectiveUnitPrice: {
+            $ifNull: [
+              "$products.priceAtPurchase",
+              {
+                $multiply: [
+                  { $ifNull: ["$productDetails.price", 0] },
+                  { $subtract: [1, { $divide: [{ $ifNull: ["$productDetails.discount", 0] }, 100] }] },
+                ],
+              },
+            ],
+          },
+        },
+      },
       {
         $group: {
-          _id: "$orderItems.productId",
-          name: { $first: "$orderItems.name" },
-          totalRevenue: { $sum: { $multiply: ["$orderItems.price", "$orderItems.quantity"] } },
-          quantitySold: { $sum: "$orderItems.quantity" }
+          _id: "$products.productId",
+          name: { $first: { $ifNull: ["$productDetails.name", "Product"] } },
+          totalRevenue: { $sum: { $multiply: ["$effectiveUnitPrice", "$products.quantity"] } },
+          quantitySold: { $sum: "$products.quantity" }
         }
       },
       { $sort: { quantitySold: -1 } },
@@ -395,15 +558,19 @@ exports.getReportsData = async (req, res) => {
       success: true,
       data: {
         totalSales,
+        netSales,
         newCustomers,
         totalCustomers,
         conversionRate,
         categorySales: categorySales.map(c => ({
           category: c._id || "Uncategorized",
-          revenue: c.totalRevenue,
+          revenue: Math.round((c.totalRevenue || 0) * 100) / 100,
           itemsSold: c.itemsSold
         })),
-        topProducts
+        topProducts: topProducts.map((p) => ({
+          ...p,
+          totalRevenue: Math.round((p.totalRevenue || 0) * 100) / 100,
+        })),
       }
     });
   } catch (error) {

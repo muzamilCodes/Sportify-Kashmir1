@@ -115,6 +115,10 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+userSchema.index({ isAdmin: 1, createdAt: -1 });
+userSchema.index({ createdAt: -1 });
+userSchema.index({ "walletTransactions.razorpayPaymentId": 1 }, { sparse: true });
+
 const User = mongoose.model("User", userSchema);
 
 module.exports = { User };

@@ -36,7 +36,7 @@ const admin = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("-password -otp -otpExpiry -otpAttempts");
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -44,12 +44,16 @@ const admin = async (req, res, next) => {
       });
     }
 
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Account is deactivated.",
+      });
+    }
+
     const isAdminUser =
       user.isAdmin === true ||
-      String(user.isAdmin) === "true" ||
-      user.role === "admin" ||
-      user.email === "warmuzamil68@gmail.com" ||
-      user.email === "warmuzamil113@gmail.com";
+      String(user.isAdmin) === "true";
 
     if (isAdminUser) {
       req.user = user;

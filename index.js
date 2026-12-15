@@ -43,16 +43,19 @@ const corsOptions = {
       const cleanO = o ? o.replace(/\/$/, "") : "";
       return cleanOrigin === cleanO;
     });
+    const isProjectPreview =
+      /^https:\/\/sportify-kashmir1(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(cleanOrigin) ||
+      /^https:\/\/sportify-kashmir1(?:-[a-z0-9-]+)?\.onrender\.com$/i.test(cleanOrigin);
+    const isPrivate172 = /^http:\/\/172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}(?::\d+)?$/.test(cleanOrigin);
 
     if (
-      isAllowed || 
-      cleanOrigin.startsWith('http://localhost:') || 
+      isAllowed ||
+      isProjectPreview ||
+      cleanOrigin.startsWith('http://localhost:') ||
       cleanOrigin.startsWith('http://127.0.0.1:') ||
       cleanOrigin.startsWith('http://10.') ||
       cleanOrigin.startsWith('http://192.168.') ||
-      cleanOrigin.startsWith('http://172.') ||
-      cleanOrigin.endsWith('.vercel.app') ||
-      cleanOrigin.endsWith('.onrender.com') ||
+      isPrivate172 ||
       cleanOrigin === 'https://sportify-kashmir1.vercel.app'
     ) {
       callback(null, true);
@@ -83,12 +86,33 @@ app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 app.use(cookieParser());
 
 const requestBuckets = new Map();
+const rateCleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of requestBuckets) {
+    if (!v || v.resetAt <= now) requestBuckets.delete(k);
+  }
+}, 15 * 60 * 1000);
+if (rateCleanupTimer.unref) rateCleanupTimer.unref();
+
+const SENSITIVE_RATE_PREFIXES = [
+  "/user/login",
+  "/user/register",
+  "/user/send-otp",
+  "/user/resend-otp",
+  "/user/verify-otp",
+  "/user/verify-reset-otp",
+  "/user/forgot-pass",
+  "/user/forgot-password",
+  "/user/reset-password",
+];
+
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") return next();
-  const key = `${req.ip}:${req.path.startsWith("/user/login") || req.path.startsWith("/user/register") ? "auth" : "api"}`;
+  const isAuthPath = SENSITIVE_RATE_PREFIXES.some((prefix) => req.path.startsWith(prefix));
+  const key = `${req.ip}:${isAuthPath ? "auth" : "api"}`;
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
-  const limit = req.path.startsWith("/user/login") || req.path.startsWith("/user/register") ? 50 : 1000;
+  const limit = isAuthPath ? 50 : 1000;
   const bucket = requestBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     requestBuckets.set(key, { count: 1, resetAt: now + windowMs });

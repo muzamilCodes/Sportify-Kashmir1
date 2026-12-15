@@ -1,6 +1,8 @@
 const { Category } = require("../models/categoryModel");
 const { resHandler } = require("../utilities/resHandler");
 
+const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 exports.addCategory = async (req, res) => {
   try {
     const { name, description, subcategories, image } = req.body;
@@ -9,7 +11,7 @@ exports.addCategory = async (req, res) => {
       return resHandler(res, 400, "Category name is required");
     }
 
-    const existingCategory = await Category.findOne({ name: { $regex: new RegExp(`^${name}$`, 'i') } });
+    const existingCategory = await Category.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, 'i') } });
     if (existingCategory) {
       return resHandler(res, 400, "Category already exists");
     }
@@ -44,7 +46,7 @@ exports.editCategory = async (req, res) => {
 
     // Check if name is taken by another category
     const existingCategory = await Category.findOne({
-      name: { $regex: new RegExp(`^${name}$`, 'i') },
+      name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, 'i') },
       _id: { $ne: categoryId }
     });
     if (existingCategory) {

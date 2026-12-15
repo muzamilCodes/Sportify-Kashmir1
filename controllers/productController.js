@@ -5,6 +5,8 @@ const Review = require("../models/reviewModel");
 const cloudinary = require("../utilities/cloudinary");
 const { resHandler } = require("../utilities/resHandler");
 
+const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 async function attachReviewStats(products) {
   const list = Array.isArray(products) ? products : [];
   if (list.length === 0) return list;
@@ -149,7 +151,7 @@ exports.addProduct = async (req, res) => {
     if (isValidObjectId(category)) {
       categoryDoc = await Category.findById(category);
     } else {
-      categoryDoc = await Category.findOne({ name: { $regex: new RegExp(`^${category}$`, 'i') } });
+      categoryDoc = await Category.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(category)}$`, 'i') } });
     }
     
     if (!categoryDoc) {
@@ -163,7 +165,7 @@ exports.addProduct = async (req, res) => {
       if (isValidObjectId(brand)) {
         brandDoc = await Brand.findById(brand);
       } else {
-        brandDoc = await Brand.findOne({ name: { $regex: new RegExp(`^${brand}$`, 'i') } });
+        brandDoc = await Brand.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(brand)}$`, 'i') } });
       }
       if (brandDoc) {
         brandId = brandDoc._id;
@@ -253,7 +255,7 @@ exports.editProduct = async (req, res) => {
       if (isValidObjectId(category)) {
         categoryDoc = await Category.findById(category);
       } else {
-        categoryDoc = await Category.findOne({ name: { $regex: new RegExp(`^${category}$`, 'i') } });
+        categoryDoc = await Category.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(category)}$`, 'i') } });
       }
       if (categoryDoc) {
         product.category = categoryDoc._id;
@@ -275,7 +277,7 @@ exports.editProduct = async (req, res) => {
         if (isValidObjectId(brand)) {
           brandDoc = await Brand.findById(brand);
         } else {
-          brandDoc = await Brand.findOne({ name: { $regex: new RegExp(`^${brand}$`, 'i') } });
+          brandDoc = await Brand.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(brand)}$`, 'i') } });
         }
         if (brandDoc) {
           product.brand = brandDoc._id;
@@ -365,7 +367,16 @@ exports.editProduct = async (req, res) => {
       product.discount = Math.max(0, Math.min(100, Number(discount) || 0));
     }
     if (stock !== undefined && stock !== "") {
-      product.stock = Math.max(0, Number(stock) || 0);
+      const previousStock = Number(product.stock || 0);
+      const nextStock = Math.max(0, Number(stock) || 0);
+      product.stock = nextStock;
+      if (previousStock <= 0 && nextStock > 0) {
+        const StockNotification = require("../models/stockNotificationModel");
+        void StockNotification.updateMany(
+          { productId: product._id, notifiedAt: null },
+          { $set: { notifiedAt: new Date() } }
+        ).catch(() => {});
+      }
     }
 
     // 7. Arrays: colors, sizes, tags
@@ -535,14 +546,15 @@ exports.getProductsByCategory = async (req, res) => {
       "sports-wear": "sports wear",
     };
     const lookupName = aliasMap[cleanCategory.toLowerCase()] || cleanCategory;
-    const regexPattern = `^${lookupName.replace(/[-_]/g, "[-_\\s&/]*")}$`;
+    const escapedLookup = escapeRegExp(lookupName);
+    const regexPattern = `^${escapedLookup.replace(/\\-|_/g, "[-_\\s&/]*")}$`;
     let categoryDoc = await Category.findOne({
       name: { $regex: new RegExp(regexPattern, "i") },
     });
 
     if (!categoryDoc) {
       categoryDoc = await Category.findOne({
-        name: { $regex: new RegExp(lookupName.replace(/[-_]/g, ".*"), "i") },
+        name: { $regex: new RegExp(escapedLookup.replace(/\\-|_/g, ".*"), "i") },
       });
     }
 

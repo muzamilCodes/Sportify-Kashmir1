@@ -12,5 +12,6 @@ router.post("/create", authorize, paymentController.createPaymentOrder);
 router.post("/verify", authorize, paymentController.verifyPaymentAndCreateOrder);
 router.post("/prime/create-order", authorize, paymentController.createPrimePaymentOrder);
 router.post("/prime/verify", authorize, paymentController.verifyPrimePayment);
+router.post("/webhook", paymentController.handleRazorpayWebhook);
 
 module.exports = router;

@@ -21,7 +21,7 @@ router.put("/isAvialable/:productId", authorize, admin, controller.isAvailOrNot)
 router.get("/getAll", controller.getAllProducts);
 router.get("/sale", controller.getSaleProducts);
 router.get("/category/:category", controller.getProductsByCategory);
-router.get("/debug", controller.debugProducts);
+router.get("/debug", authorize, admin, controller.debugProducts);
 router.get("/get/:productId", controller.getProductById);
 router.get("/:productId", controller.getProductById);
 

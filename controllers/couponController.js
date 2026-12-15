@@ -57,13 +57,33 @@ async function findExistingSpin({ userId, deviceId, fingerprintHash }) {
   return SpinRecord.findOne({ $or: orConditions }).sort({ createdAt: -1 }).lean();
 }
 
-// 1. Get All Coupons (Admin or Public listing of active promo codes)
+// 1. Get All Coupons (Admin gets full list; Public gets only active non-spin promo codes without user PII)
 exports.getAllCoupons = async (req, res) => {
   try {
-    const coupons = await Coupon.find().sort({ createdAt: -1 });
+    let isAdminCaller = false;
+    if (req.userId) {
+      const { User } = require("../models/userModel");
+      const caller = await User.findById(req.userId).select("isAdmin").lean();
+      isAdminCaller = Boolean(caller && (caller.isAdmin === true || String(caller.isAdmin) === "true"));
+    }
+
+    if (isAdminCaller) {
+      const coupons = await Coupon.find().select("-usedBy").sort({ createdAt: -1 });
+      return res.status(200).json({ success: true, data: coupons });
+    }
+
+    const publicCoupons = await Coupon.find({
+      isActive: true,
+      expiryDate: { $gt: new Date() },
+      code: { $not: /^SPIN/i },
+    })
+      .select("code discountType discountValue maxDiscountAmount minOrderValue expiryDate")
+      .sort({ createdAt: -1 })
+      .lean();
+
     return res.status(200).json({
       success: true,
-      data: coupons,
+      data: publicCoupons,
     });
   } catch (error) {
     console.error("Get coupons error:", error);

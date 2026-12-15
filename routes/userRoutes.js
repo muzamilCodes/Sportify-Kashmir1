@@ -5,8 +5,8 @@ const admin = require("../middlewares/admin");
 const upload = require("../middlewares/multer");
 const router = express.Router();
 
-// Debug endpoint to see all users
-router.get("/debug/users", async (req, res) => {
+// Debug endpoint to see all users (admin only)
+router.get("/debug/users", authorize, admin, async (req, res) => {
   try {
     const { User } = require("../models/userModel");
     const users = await User.find({}, { email: 1, username: 1, mobile: 1, _id: 1 });
@@ -16,8 +16,8 @@ router.get("/debug/users", async (req, res) => {
   }
 });
 
-// Debug endpoint for env vars
-router.get("/test-env", (req, res) => {
+// Debug endpoint for env vars (admin only)
+router.get("/test-env", authorize, admin, (req, res) => {
   res.json({
     EMAIL_USER: process.env.EMAIL_USER ? process.env.EMAIL_USER.substring(0, 3) + '***' : 'Not Set',
     EMAIL_PASS_SET: !!process.env.EMAIL_PASS,
