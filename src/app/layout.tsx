@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   title: `${STORE_CONFIG.name} — ${STORE_CONFIG.tagline}`,
   description: `Handwara-based Kashmir willow cricket bats & sports gear store crafted in Sangam & Anantnag workshops. ${STORE_CONFIG.shippingPromiseDetailed}.`,
   keywords:
-    "sports equipment, cricket gear, football accessories, athletic wear, Kashmir sports, sportify kashmir, sports shop kashmir",
+    "Kashmir Willow Cricket Bats, Sports Shop in Kashmir, Cricket Equipment in Kashmir, Buy Sports Equipment Online, sportify kashmir, athletic wear Kashmir, Handwara sports store",
   icons: {
     icon: [
       { url: "/favicon.png", type: "image/png" },
@@ -56,15 +56,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     siteName: "Sportify Kashmir",
-    title: "Sportify Kashmir — Premium Sports Equipment & Apparel",
+    title: "Sportify Kashmir — Kashmir Willow Cricket Bats & Sports Equipment",
     description:
-      "Kashmir's premier destination for premium sports equipment, athletic apparel, and expert advice.",
+      "Shop handcrafted Kashmir Willow cricket bats, leather balls, and genuine sports equipment online from Handwara, Kashmir.",
+    images: [
+      {
+        url: "/hero-banner-1.webp",
+        width: 1200,
+        height: 630,
+        alt: "Sportify Kashmir — Authentic Kashmir Willow Cricket Bats & Sports Gear",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Sportify Kashmir — Premium Sports Equipment & Apparel",
+    title: "Sportify Kashmir — Kashmir Willow Cricket Bats & Sports Equipment",
     description:
-      "Kashmir's premier destination for premium sports equipment, athletic apparel, and expert advice.",
+      "Shop handcrafted Kashmir Willow cricket bats and authentic sports gear online in Kashmir.",
+    images: ["/hero-banner-1.webp"],
   },
   verification: {
     google: "SGFKbVbcg_kobHDJwrMpSDIszpsvZ-Dt7gBJ39tITdo",
@@ -159,7 +168,7 @@ export default function RootLayout({
               "priceRange": "₹₹",
               "potentialAction": {
                 "@type": "SearchAction",
-                "target": "https://sportify-kashmir1.vercel.app/products?search={search_term_string}",
+                "target": `${SITE_URL}/products?search={search_term_string}`,
                 "query-input": "required name=search_term_string"
               }
             }),

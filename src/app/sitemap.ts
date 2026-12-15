@@ -14,6 +14,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "",
     "/products",
     "/categories",
+    "/brands",
+    "/sports",
+    "/blog",
+    "/compare",
     "/sale",
     "/new-arrivals",
     "/about",
@@ -40,22 +44,65 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: route === "" ? 1.0 : route === "/products" ? 0.9 : 0.8,
   }));
 
-  // Fetch real products for dynamic sitemap URLs
   let productRoutes: MetadataRoute.Sitemap = [];
+  let categoryRoutes: MetadataRoute.Sitemap = [];
+  let brandRoutes: MetadataRoute.Sitemap = [];
+  let blogRoutes: MetadataRoute.Sitemap = [];
+
   try {
-    const res = await fetch(`${apiUrl}/product/getAll`, { next: { revalidate: 3600 } });
-    const data = await res.json();
-    if (data.success && Array.isArray(data.data)) {
-      productRoutes = data.data.map((prod: any) => ({
+    const [prodRes, catRes, brandRes, postRes] = await Promise.all([
+      fetch(`${apiUrl}/product/getAll?limit=250`, { next: { revalidate: 3600 } }).catch(() => null),
+      fetch(`${apiUrl}/category/all`, { next: { revalidate: 3600 } }).catch(() => null),
+      fetch(`${apiUrl}/brand/all`, { next: { revalidate: 3600 } }).catch(() => null),
+      fetch(`${apiUrl}/posts/getAll`, { next: { revalidate: 3600 } }).catch(() => null),
+    ]);
+
+    if (prodRes && prodRes.ok) {
+      const data = await prodRes.json().catch(() => null);
+      const list = Array.isArray(data?.data) ? data.data : data?.data?.items || [];
+      productRoutes = list.map((prod: any) => ({
         url: `${baseUrl}/product/${prod._id}`,
         lastModified: prod.updatedAt || new Date().toISOString(),
         changeFrequency: "weekly" as const,
         priority: 0.85,
       }));
     }
+
+    if (catRes && catRes.ok) {
+      const catData = await catRes.json().catch(() => null);
+      const cats = Array.isArray(catData?.data) ? catData.data : [];
+      categoryRoutes = cats.map((c: any) => ({
+        url: `${baseUrl}/categories/${encodeURIComponent(String(c.name || "").toLowerCase().replace(/\s+/g, "-"))}`,
+        lastModified: c.updatedAt || new Date().toISOString(),
+        changeFrequency: "weekly" as const,
+        priority: 0.75,
+      }));
+    }
+
+    if (brandRes && brandRes.ok) {
+      const brandData = await brandRes.json().catch(() => null);
+      const brands = Array.isArray(brandData?.data) ? brandData.data : [];
+      brandRoutes = brands.map((b: any) => ({
+        url: `${baseUrl}/brands/${String(b.name || "").toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-")}`,
+        lastModified: b.updatedAt || new Date().toISOString(),
+        changeFrequency: "weekly" as const,
+        priority: 0.7,
+      }));
+    }
+
+    if (postRes && postRes.ok) {
+      const postData = await postRes.json().catch(() => null);
+      const posts = Array.isArray(postData?.posts) ? postData.posts : postData?.data || [];
+      blogRoutes = posts.map((post: any) => ({
+        url: `${baseUrl}/blog/${post._id}`,
+        lastModified: post.updatedAt || new Date().toISOString(),
+        changeFrequency: "monthly" as const,
+        priority: 0.7,
+      }));
+    }
   } catch {
     // Graceful fallback if API unavailable during build
   }
 
-  return [...routes, ...productRoutes];
+  return [...routes, ...productRoutes, ...categoryRoutes, ...brandRoutes, ...blogRoutes];
 }

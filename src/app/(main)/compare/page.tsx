@@ -17,6 +17,17 @@ type Product = {
   productImgUrls?: string[];
   brand?: { name: string } | string;
   category?: { name: string } | string;
+  rating?: number;
+  reviewCount?: number;
+  batSpecs?: {
+    willowGrade?: string;
+    weightRange?: string;
+    grains?: string;
+    handleType?: string;
+    batSize?: string;
+    pressing?: string;
+    ballType?: string;
+  };
 };
 
 export default function ComparePage() {
@@ -61,6 +72,13 @@ export default function ComparePage() {
       (p) => (typeof p.category === "object" ? p.category?.name || "—" : p.category || "—"),
     ],
     ["Availability", (p) => (p.stock > 0 ? "In stock" : "Out of stock")],
+    ["Rating", (p) => (p.reviewCount ? `${Number(p.rating || 0).toFixed(1)} ★ (${p.reviewCount})` : "No reviews yet")],
+    ["Willow Grade", (p) => p.batSpecs?.willowGrade || "—"],
+    ["Weight Range", (p) => p.batSpecs?.weightRange || "—"],
+    ["Grains", (p) => p.batSpecs?.grains || "—"],
+    ["Handle Type", (p) => p.batSpecs?.handleType || "—"],
+    ["Bat Size", (p) => p.batSpecs?.batSize || "—"],
+    ["Ball Type", (p) => p.batSpecs?.ballType || "—"],
     ["Sizes", (p) => p.sizes?.join(", ") || "—"],
     ["Colors", (p) => p.colors?.join(", ") || "—"],
   ];

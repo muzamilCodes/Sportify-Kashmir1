@@ -71,6 +71,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
 
   // Home Page Sections
   "home.featured": "Featured Bats & Gear",
+  "home.featuredSports": "Featured Sports Gear",
   "home.featuredBats": "Featured Cricket Bats",
   "home.featuredProducts": "Featured Bats & Gear",
   "home.featuredSub": "In-stock handcrafted bats & trending picks ready to dispatch",

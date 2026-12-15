@@ -20,6 +20,7 @@ import {
   XCircle,
   AlertCircle,
   Trash2,
+  RotateCcw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
@@ -89,7 +90,48 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [reordering, setReordering] = useState(false);
   const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
+
+  const handleReorder = async () => {
+    if (!order?.products?.length) return;
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please login to reorder");
+      router.push("/login");
+      return;
+    }
+    setReordering(true);
+    let added = 0;
+    try {
+      for (const item of order.products) {
+        const pid = typeof item.productId === "object" ? (item.productId as any)?._id : item.productId;
+        if (!pid) continue;
+        const res = await fetch(`${API_URL}/cart/addtoCart/${pid}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ quantity: Math.max(1, Number(item.quantity || 1)) }),
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success) added++;
+      }
+      window.dispatchEvent(new Event("cartUpdated"));
+      if (added > 0) {
+        toast.success(`Added ${added} item(s) to cart for reorder`);
+        router.push("/cart");
+      } else {
+        toast.error("Items from this order are currently unavailable");
+      }
+    } catch {
+      toast.error("Could not reorder items right now");
+    } finally {
+      setReordering(false);
+    }
+  };
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -190,8 +232,6 @@ export default function OrderDetailPage() {
       })
       .catch(console.error);
   }, [orderId]);
-
-  const [removing, setRemoving] = useState(false);
 
   const cancelOrder = async () => {
     if (!confirm("Are you sure you want to cancel this order?")) return;
@@ -529,12 +569,24 @@ export default function OrderDetailPage() {
               </button>
             </div>
 
-            <Link href="/products">
-              <button className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white rounded-xl font-bold text-xs shadow-md transition cursor-pointer">
-                <Home className="w-4 h-4" />
-                <span>Continue Shopping</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleReorder}
+                disabled={reordering}
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#16A34A] hover:bg-[#15803D] text-white rounded-xl font-bold text-xs transition disabled:opacity-50 cursor-pointer shadow-xs"
+              >
+                {reordering ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                <span>Reorder Items</span>
               </button>
-            </Link>
+
+              <Link href="/products">
+                <button className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white rounded-xl font-bold text-xs shadow-md transition cursor-pointer">
+                  <Home className="w-4 h-4" />
+                  <span>Continue Shopping</span>
+                </button>
+              </Link>
+            </div>
           </div>
         </div>
 

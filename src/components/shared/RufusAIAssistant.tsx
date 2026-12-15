@@ -104,15 +104,19 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
   useEffect(() => {
     const fetchDbProducts = async () => {
       try {
-        const res = await fetch(`${API_URL}/product/getAll`);
+        const res = await fetch(`${API_URL}/product/getAll?limit=120`);
         const data = await res.json();
-        if (data.success && Array.isArray(data.data)) {
-          setDbProducts(data.data);
+        const rawList = Array.isArray(data?.data) ? data.data : data?.data?.items || [];
+        if (data.success && Array.isArray(rawList)) {
+          const inStockList = rawList.filter(
+            (p: any) => !p?.isArchived && p?.isAvailable !== false && (p?.stock ?? 0) > 0
+          );
+          setDbProducts(inStockList);
 
-          // Update initial message with real database product
-          const cricketBat = data.data.find((p: DbProduct) =>
+          // Update initial message with real in-stock database product
+          const cricketBat = inStockList.find((p: DbProduct) =>
             p.name.toLowerCase().includes("willow") || p.name.toLowerCase().includes("bat")
-          ) || data.data[0];
+          ) || inStockList[0];
 
           if (cricketBat) {
             setMessages((prev) => [
@@ -216,14 +220,10 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
         window.dispatchEvent(new Event("cartUpdated"));
         toast.success(`Added "${product.name}" to cart!`);
       } else {
-        toast.success(`Added ${product.name} to cart!`);
-        setAddedCartIds((prev) => [...prev, product.id]);
-        window.dispatchEvent(new Event("cartUpdated"));
+        toast.error(data.message || "Could not add item to cart.");
       }
     } catch {
-      toast.success(`Added ${product.name} to cart!`);
-      setAddedCartIds((prev) => [...prev, product.id]);
-      window.dispatchEvent(new Event("cartUpdated"));
+      toast.error("Unable to add item right now. Please try again.");
     }
   };
 

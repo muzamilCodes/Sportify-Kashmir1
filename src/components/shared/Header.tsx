@@ -819,7 +819,7 @@ export default function Header() {
                         </Link>
                       </li>
                       <li>
-                        <Link href="/products" onClick={() => setIsUserMenuOpen(false)} className="hover:text-orange-600 flex items-center gap-1.5">
+                        <Link href="/sale" onClick={() => setIsUserMenuOpen(false)} className="hover:text-orange-600 flex items-center gap-1.5">
                           <Tag size={13} className="text-orange-500" />
                           <span>Deals &amp; Sale</span>
                         </Link>

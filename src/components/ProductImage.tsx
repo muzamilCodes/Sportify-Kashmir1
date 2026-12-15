@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { resolveProductImage } from "@/lib/imageHelper";
 
@@ -35,6 +35,10 @@ function ProductImageComponent({
 }: ProductImageProps) {
   const [hasError, setHasError] = useState(false);
   const resolved = resolveProductImage(src || url || product) || FALLBACK_IMAGE;
+
+  useEffect(() => {
+    setHasError(false);
+  }, [resolved]);
   const displaySrc = hasError ? FALLBACK_IMAGE : resolved;
   const safeAlt = alt || "Sportify Kashmir product gear";
 

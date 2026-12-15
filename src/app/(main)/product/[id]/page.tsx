@@ -32,10 +32,13 @@ import {
   Sparkles,
   X,
   Loader2,
+  ZoomIn,
+  GitCompare,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
+import RecentlyViewed from "@/components/RecentlyViewed";
 import { cachedJson, getCachedJson } from "@/lib/clientCache";
 import { ProductDetailSkeleton } from "@/components/shared/SkeletonLoaders";
 import PriceDisplay from "@/components/shared/PriceDisplay";
@@ -163,6 +166,48 @@ export default function ProductDetailPage() {
   const [sizeGuideTab, setSizeGuideTab] = useState<"bats" | "shoes" | "apparel">("bats");
   const [showPrimeModal, setShowPrimeModal] = useState(false);
   const [show3DView, setShow3DView] = useState(false);
+  const [showZoomModal, setShowZoomModal] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
+  const [inCompare, setInCompare] = useState(false);
+  const [allCatalogPool, setAllCatalogPool] = useState<RelatedProduct[]>([]);
+
+  useEffect(() => {
+    const syncCompare = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem("compareProducts") || "[]") as string[];
+        setInCompare(list.includes(productId));
+      } catch {
+        setInCompare(false);
+      }
+    };
+    syncCompare();
+    window.addEventListener("compareUpdated", syncCompare);
+    return () => window.removeEventListener("compareUpdated", syncCompare);
+  }, [productId]);
+
+  const toggleCompareProduct = () => {
+    if (!product?._id) return;
+    try {
+      const current = JSON.parse(localStorage.getItem("compareProducts") || "[]") as string[];
+      let updated: string[];
+      if (current.includes(product._id)) {
+        updated = current.filter((id) => id !== product._id);
+        toast.success("Removed from comparison");
+      } else {
+        if (current.length >= 4) {
+          toast.error("You can compare up to 4 products");
+          return;
+        }
+        updated = [...current, product._id];
+        toast.success("Added to comparison");
+      }
+      localStorage.setItem("compareProducts", JSON.stringify(updated));
+      setInCompare(updated.includes(product._id));
+      window.dispatchEvent(new Event("compareUpdated"));
+    } catch {
+      toast.error("Could not update comparison");
+    }
+  };
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifying, setNotifying] = useState(false);
   const relatedSectionRef = useRef<HTMLDivElement>(null);
@@ -322,8 +367,6 @@ export default function ProductDetailPage() {
         
         const defaultArea = areasList[0] || mainPO.Name;
         setSelectedArea(defaultArea);
-        localStorage.setItem("selectedDeliveryArea", defaultArea);
-        localStorage.setItem("deliveryPincode", pin);
 
         const officeNames = postOffices
           .slice(0, 2)
@@ -343,6 +386,14 @@ export default function ProductDetailPage() {
           : isJK
           ? "2–4 Business Days • J&K Courier (Free Shipping on ₹999+ • COD Available)"
           : "4–7 Business Days • Pan-India Courier (Free Shipping on ₹999+)";
+
+        saveLocationSelection({
+          pincode: pin,
+          area: defaultArea,
+          label: `${defaultArea}, ${mainPO.District || mainPO.State || ""}`.replace(/,\s*$/, ""),
+          speed,
+          express: isJK,
+        });
 
         setDeliveryResult({
           pincode: pin,
@@ -493,19 +544,26 @@ export default function ProductDetailPage() {
 
   const fetchRelatedProducts = async () => {
     try {
-      const result = await cachedJson<any>(`${API_URL}/product/getAll?limit=8&available=true&inStock=true&includeTotal=false`, 120_000);
+      const result = await cachedJson<any>(`${API_URL}/product/getAll?limit=30&available=true&inStock=true&includeTotal=false`, 120_000);
       const products = Array.isArray(result?.data) ? result.data : result?.data?.items || [];
       if (result?.success && products.length) {
-        // Get products from same category, excluding current product
-        const related = products
-          .filter((p: any) => p._id !== productId && p.isAvailable && !p.isArchived)
-          .slice(0, 5);
-        setRelatedProducts(related);
+        setAllCatalogPool(products);
       }
     } catch (error) {
       console.error("Error fetching related products:", error);
     }
   };
+
+  useEffect(() => {
+    if (!allCatalogPool.length) return;
+    const currentCat = product ? getCategoryName(product.category).toLowerCase() : "";
+    const candidates = allCatalogPool.filter((p: any) => p._id !== productId && p.isAvailable && !p.isArchived);
+    const sameCat = currentCat
+      ? candidates.filter((p: any) => getCategoryName(p.category).toLowerCase() === currentCat)
+      : [];
+    const others = candidates.filter((p: any) => !sameCat.some((s: any) => s._id === p._id));
+    setRelatedProducts([...sameCat, ...others].slice(0, 5));
+  }, [allCatalogPool, product, productId]);
 
   const handleAddToCart = async () => {
     try {
@@ -586,6 +644,7 @@ export default function ProductDetailPage() {
       const result = await response.json();
 
       if (result.success) {
+        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Proceeding to checkout...");
         router.push("/checkout");
       } else if (
@@ -728,15 +787,29 @@ export default function ProductDetailPage() {
                   }}
                   className="relative bg-gray-100 dark:bg-gray-850 rounded-2xl overflow-hidden aspect-square mb-3 sm:mb-4 group touch-pan-y"
                 >
-                  {/* 3D View Toggle Button */}
-                  <button
-                    type="button"
-                    onClick={() => setShow3DView(true)}
-                    className="absolute top-3 left-3 z-20 px-3 py-1.5 rounded-full bg-black/80 hover:bg-black text-white text-xs font-black backdrop-blur-md border border-orange-500/50 flex items-center gap-1.5 shadow-xl transition active:scale-95 cursor-pointer animate-pulse"
-                  >
-                    <Sparkles size={13} className="text-orange-400" />
-                    <span>🪄 3D 360° View</span>
-                  </button>
+                  {/* 3D View & Photo Zoom Controls */}
+                  <div className="absolute top-3 left-3 z-20 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShow3DView(true)}
+                      className="px-3 py-1.5 rounded-full bg-black/80 hover:bg-black text-white text-xs font-black backdrop-blur-md border border-orange-500/50 flex items-center gap-1.5 shadow-xl transition active:scale-95 cursor-pointer"
+                    >
+                      <Sparkles size={13} className="text-orange-400" />
+                      <span>3D 360°</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setZoomScale(1);
+                        setShowZoomModal(true);
+                      }}
+                      aria-label="Zoom product image"
+                      className="px-2.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-900 dark:text-white text-xs font-bold backdrop-blur-md border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-md hover:border-orange-500 transition cursor-pointer"
+                    >
+                      <ZoomIn size={13} className="text-orange-500" />
+                      <span>Zoom</span>
+                    </button>
+                  </div>
 
                   <ProductImage
                     product={product.productImgUrls?.[selectedImage] || product}
@@ -1144,6 +1217,17 @@ export default function ProductDetailPage() {
                   </button>
                   <button
                     type="button"
+                    onClick={toggleCompareProduct}
+                    className={`sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer ${
+                      inCompare ? "border-[#F97316] bg-orange-50 dark:bg-orange-950/40" : ""
+                    }`}
+                    title={inCompare ? "Remove from compare" : "Add to compare"}
+                    aria-label="Toggle product comparison"
+                  >
+                    <GitCompare className={`w-5 h-5 ${inCompare ? "text-[#F97316]" : "text-[#64748B]"}`} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={shareProduct}
                     className="sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer"
                     title="Share product"
@@ -1236,8 +1320,13 @@ export default function ProductDetailPage() {
                               value={selectedArea}
                               onChange={(e) => {
                                 setSelectedArea(e.target.value);
-                                localStorage.setItem("selectedDeliveryArea", e.target.value);
-                                localStorage.setItem("deliveryPincode", deliveryResult.pincode);
+                                saveLocationSelection({
+                                  pincode: deliveryResult.pincode,
+                                  area: e.target.value,
+                                  label: deliveryResult.district || e.target.value,
+                                  speed: deliveryResult.speed,
+                                  express: deliveryResult.express,
+                                });
                               }}
                               className="w-full bg-white dark:bg-gray-800 border border-orange-300 dark:border-gray-700 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
                             >
@@ -1256,8 +1345,13 @@ export default function ProductDetailPage() {
                                     type="button"
                                     onClick={() => {
                                       setSelectedArea(area);
-                                      localStorage.setItem("selectedDeliveryArea", area);
-                                      localStorage.setItem("deliveryPincode", deliveryResult.pincode);
+                                      saveLocationSelection({
+                                        pincode: deliveryResult.pincode,
+                                        area,
+                                        label: deliveryResult.district || area,
+                                        speed: deliveryResult.speed,
+                                        express: deliveryResult.express,
+                                      });
                                     }}
                                     className={`px-2 py-1 rounded-md text-[10px] font-semibold transition cursor-pointer flex items-center gap-1 ${
                                       selectedArea === area
@@ -1666,10 +1760,8 @@ export default function ProductDetailPage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 md:gap-4.5">
               {relatedProducts.map((relatedProduct) => {
-                const relatedDiscountedPrice = relatedProduct.discount
-                  ? relatedProduct.price - (relatedProduct.price * relatedProduct.discount) / 100
-                  : relatedProduct.price;
-                const hasRelatedDiscount = !!(relatedProduct.discount && relatedProduct.discount > 0);
+                const { finalPrice: relatedDiscountedPrice, isDiscounted: hasRelatedDiscount } =
+                  calculateProductPricing(relatedProduct.price, relatedProduct.discount);
 
                 return (
                   <ProductCard
@@ -1681,6 +1773,56 @@ export default function ProductDetailPage() {
                   />
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* Recently Viewed Products */}
+        {allCatalogPool.length > 0 && (
+          <RecentlyViewed products={allCatalogPool.filter((p) => p._id !== productId)} />
+        )}
+
+        {/* Interactive Gallery Lightbox & Zoom Modal */}
+        {showZoomModal && product && (
+          <div
+            className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
+            onClick={() => setShowZoomModal(false)}
+          >
+            <div className="flex items-center gap-2 mb-3 z-10" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setZoomScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))))}
+                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+              >
+                - Zoom Out
+              </button>
+              <span className="text-xs font-bold text-white px-2">{zoomScale}x</span>
+              <button
+                type="button"
+                onClick={() => setZoomScale((s) => Math.min(2.5, Number((s + 0.5).toFixed(1))))}
+                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+              >
+                + Zoom In
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowZoomModal(false)}
+                aria-label="Close zoom viewer"
+                className="ml-2 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div
+              className="relative max-w-3xl w-full max-h-[80vh] aspect-square overflow-auto bg-white dark:bg-slate-900 rounded-2xl p-4 flex items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={getImageUrl(product.productImgUrls?.[selectedImage] || "")}
+                alt={product.name}
+                style={{ transform: `scale(${zoomScale})`, transformOrigin: "center center" }}
+                className="max-w-full max-h-full object-contain transition-transform duration-200"
+              />
             </div>
           </div>
         )}

@@ -54,11 +54,16 @@ export default function ResetPasswordPage() {
         setLoading(false);
         return;
       }
-      // Reset password
+      // Reset password using verified resetToken / OTP proof
       const resetRes = await fetch(`${apiUrl}/user/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, newPassword }),
+        body: JSON.stringify({
+          email,
+          newPassword,
+          otp,
+          resetToken: verifyData.resetToken,
+        }),
       });
       const resetData = await resetRes.json();
       if (resetData.success) {

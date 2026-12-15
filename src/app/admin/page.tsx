@@ -14,7 +14,9 @@ import {
   CheckCircle,
   XCircle,
   ChevronRight,
-  Activity
+  Activity,
+  AlertTriangle,
+  BarChart3,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -25,6 +27,8 @@ interface DashboardStats {
   totalOrders: number;
   totalUsers: number;
   totalRevenue: number;
+  netSales?: number;
+  cancelledRevenue?: number;
   todayOrders: number;
   todayRevenue?: number;
   pendingOrders: number;
@@ -33,10 +37,26 @@ interface DashboardStats {
   outForDeliveryOrders: number;
   deliveredOrders: number;
   cancelledOrders: number;
+  rejectedOrders?: number;
+  lowStockCount?: number;
+  outOfStockCount?: number;
   productsGrowth: number;
   ordersGrowth: number;
   usersGrowth: number;
   revenueGrowth: number;
+}
+
+interface LowStockItem {
+  _id: string;
+  name: string;
+  stock: number;
+  price: number;
+}
+
+interface RevenuePoint {
+  _id: string;
+  total: number;
+  count: number;
 }
 
 interface RecentOrder {
@@ -69,11 +89,30 @@ export default function AdminDashboard() {
     revenueGrowth: 0,
   });
   const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
+  const [lowStockProducts, setLowStockProducts] = useState<LowStockItem[]>([]);
+  const [chartData, setChartData] = useState<RevenuePoint[]>([]);
+  const [chartDays, setChartDays] = useState<7 | 30 | 90>(30);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchDashboardData();
   }, []);
+
+  useEffect(() => {
+    const fetchChart = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/revenue-chart?days=${chartDays}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          setChartData(json.data);
+        }
+      } catch {}
+    };
+    void fetchChart();
+  }, [chartDays]);
 
   const fetchDashboardData = async () => {
     try {
@@ -89,6 +128,7 @@ export default function AdminDashboard() {
       if (result.success) {
         setStats(result.data.stats);
         setRecentOrders(result.data.recentOrders || []);
+        setLowStockProducts(result.data.lowStockProducts || []);
       } else {
         toast.error(result.message || "Failed to load dashboard");
       }
@@ -316,6 +356,118 @@ export default function AdminDashboard() {
           ))}
         </div>
       </div>
+
+      <div className="mb-8 bg-white/75 dark:bg-gray-800/75 backdrop-blur-xl rounded-2xl shadow-xl border border-white dark:border-gray-700 p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-orange-500" />
+              <span>Date-Wise Revenue &amp; Sales Chart</span>
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Net Sales: <strong className="text-emerald-600 dark:text-emerald-400">₹{(stats.netSales ?? stats.totalRevenue).toLocaleString("en-IN")}</strong> • Cancelled excluded: ₹{(stats.cancelledRevenue ?? 0).toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-1 text-xs font-bold">
+            {([7, 30, 90] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setChartDays(d)}
+                className={`px-3 py-1 rounded-lg cursor-pointer transition ${
+                  chartDays === d ? "bg-orange-500 text-white" : "text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                {d}D
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {chartData.length === 0 ? (
+          <p className="text-xs text-gray-500 dark:text-gray-400 py-8 text-center">
+            No verified orders recorded in the last {chartDays} days.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="h-44 flex items-end gap-1.5 sm:gap-2 overflow-x-auto pb-1">
+              {(() => {
+                const maxVal = Math.max(1, ...chartData.map((p) => Number(p.total || 0)));
+                return chartData.slice(-21).map((point) => {
+                  const pct = Math.max(8, Math.round((Number(point.total || 0) / maxVal) * 100));
+                  return (
+                    <div
+                      key={point._id}
+                      className="flex-1 min-w-[26px] flex flex-col items-center gap-1 group"
+                      title={`${point._id}: ₹${Number(point.total || 0).toLocaleString("en-IN")} (${point.count} orders)`}
+                    >
+                      <span className="text-[10px] font-bold text-gray-600 dark:text-gray-300 opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                        ₹{Math.round(point.total)}
+                      </span>
+                      <div className="w-full h-32 flex items-end">
+                        <div
+                          style={{ height: `${pct}%` }}
+                          className="w-full rounded-t-md bg-gradient-to-t from-orange-600 to-amber-400 group-hover:from-orange-500 group-hover:to-yellow-400 transition-all"
+                        />
+                      </div>
+                      <span className="text-[9px] text-gray-500 dark:text-gray-400 font-medium">
+                        {point._id.slice(5)}
+                      </span>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Low Stock Alerts Strip */}
+      {lowStockProducts.length > 0 && (
+        <div className="mb-8 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              <div>
+                <h3 className="text-sm font-extrabold text-amber-950 dark:text-amber-200">
+                  Low-Stock Inventory Alerts ({stats.lowStockCount ?? lowStockProducts.length})
+                </h3>
+                <p className="text-xs text-amber-700 dark:text-amber-300/80">
+                  Products at 10 or fewer units remaining in stock
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/inventory"
+              className="text-xs font-bold text-orange-600 dark:text-orange-400 hover:underline shrink-0"
+            >
+              Manage Stock →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {lowStockProducts.map((item) => (
+              <Link
+                key={item._id}
+                href={`/admin/products/edit/${item._id}`}
+                className="flex items-center justify-between bg-white dark:bg-gray-800 rounded-xl px-3.5 py-2.5 border border-amber-200/70 dark:border-gray-700 hover:border-orange-400 transition"
+              >
+                <span className="text-xs font-bold text-gray-900 dark:text-white truncate pr-2">
+                  {item.name}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${
+                    item.stock <= 0
+                      ? "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                      : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                  }`}
+                >
+                  {item.stock <= 0 ? "Out of stock" : `${item.stock} left`}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
         {/* Today's Overview (Clickable) */}

@@ -411,11 +411,18 @@ export default function CheckoutPage() {
     return () => window.removeEventListener("sportify:spin-won", onSpinWon);
   }, []);
 
+  // Auto-apply persisted checkout coupon or won Spin Wheel coupon
   useEffect(() => {
+    let persisted = "";
+    try {
+      persisted = sessionStorage.getItem("sportify_checkout_coupon") || "";
+    } catch {}
     const savedSpin = getSavedSpinCoupon();
-    if (!savedSpin?.code || subtotal <= 0 || appliedCoupon?.code === savedSpin.code) return;
-    if (savedSpin.minOrderValue > 0 && subtotal < savedSpin.minOrderValue) return;
-    void validateCouponCode(savedSpin.code, subtotal, true);
+    const targetCode = persisted || savedSpin?.code || "";
+    if (!targetCode || subtotal <= 0 || appliedCoupon?.code === targetCode) return;
+    if (!persisted && savedSpin && savedSpin.minOrderValue > 0 && subtotal < savedSpin.minOrderValue) return;
+    setCouponCode(targetCode);
+    void validateCouponCode(targetCode, subtotal, true);
   }, [subtotal]);
 
   const calculateTotals = (items: CartItem[]) => {
@@ -458,6 +465,9 @@ export default function CheckoutPage() {
           discountType: result.data.discountType,
           freeShipping: Boolean(result.data.freeShipping || result.data.discountType === "Free Shipping"),
         });
+        try {
+          sessionStorage.setItem("sportify_checkout_coupon", result.data.code);
+        } catch {}
         if (!silent) toast.success(`🎉 ${result.message || "Coupon applied!"}`);
       } else if (!silent) {
         toast.error(result.message || "Invalid or expired coupon code");
@@ -483,6 +493,9 @@ export default function CheckoutPage() {
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
+    try {
+      sessionStorage.removeItem("sportify_checkout_coupon");
+    } catch {}
     toast.success("Coupon removed");
   };
   const updateQuantity = async (productId: string, newQuantity: number) => {
@@ -491,18 +504,20 @@ export default function CheckoutPage() {
     setUpdatingQuantity(productId);
     try {
       const token = localStorage.getItem("token");
+      const cartId = localStorage.getItem("cartId");
       const response = await fetch(`${API_URL}/cart/updateQuantity/${productId}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ quantity: newQuantity }),
+        body: JSON.stringify({ quantity: newQuantity, ...(!token && cartId ? { cartId } : {}) }),
       });
 
       const result = await response.json();
       if (result.success) {
         fetchCart();
+        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Quantity updated");
       } else {
         toast.error(result.message || "Failed to update quantity");
@@ -518,14 +533,17 @@ export default function CheckoutPage() {
     setDeletingItem(productId);
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(`${API_URL}/cart/removeFromCart/${productId}`, {
+      const cartId = localStorage.getItem("cartId");
+      const query = !token && cartId ? `?cartId=${encodeURIComponent(cartId)}` : "";
+      const response = await fetch(`${API_URL}/cart/removeFromCart/${productId}${query}`, {
         method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
       const result = await response.json();
       if (result.success) {
         fetchCart();
+        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Item removed from cart");
       }
     } catch (error) {
@@ -740,12 +758,20 @@ export default function CheckoutPage() {
     }));
 
     const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
-    const finalOrderTotal = Math.max(0, subtotal - discountAmount);
+    const shippingForOrder = computeCheckoutShipping(
+      subtotal,
+      selectedAddress?.pincode,
+      Boolean(appliedCoupon?.freeShipping),
+      freeShippingThreshold
+    );
+    const finalOrderTotal = Math.max(0, subtotal - discountAmount + shippingForOrder + codFee);
 
     const orderData: any = {
       products: orderProducts,
       totalAmount: finalOrderTotal,
       subtotal: subtotal,
+      shippingCharge: shippingForOrder,
+      codFee,
       discountAmount: discountAmount,
       couponCode: appliedCoupon ? appliedCoupon.code : undefined,
       paymentMethod: "cod",

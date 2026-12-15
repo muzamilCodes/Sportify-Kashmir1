@@ -18,6 +18,7 @@ const ACCESSORY_ADDONS = [
 export default function BundlesPage() {
   const router = useRouter();
   const [bats, setBats] = useState<any[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
   const [selectedBatId, setSelectedBatId] = useState<string>("");
   const [selectedExtras, setSelectedExtras] = useState<string[]>(["grip", "ball", "toeguard"]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +31,7 @@ export default function BundlesPage() {
       .then((res) => {
         const raw = Array.isArray(res?.data) ? res.data : res?.data?.items || [];
         const available = raw.filter((p: any) => isProductInStock(p));
+        setCatalogProducts(available);
         const cricketFirst = available.filter((p: any) => {
           const cat = (typeof p.category === "object" ? p.category?.name : p.category) || "";
           return `${cat} ${p.name}`.toLowerCase().includes("cricket") || p.name.toLowerCase().includes("bat");
@@ -78,6 +80,20 @@ export default function BundlesPage() {
     }
     setAdding(true);
     try {
+      const selectedAddonKeywords: Array<{ id: string; re: RegExp }> = [
+        { id: "grip", re: /\bgrip\b/i },
+        { id: "ball", re: /\bball\b/i },
+        { id: "toeguard", re: /toe\s*guard|scuff/i },
+      ];
+      const matchingCatalogAddons = selectedAddonKeywords
+        .filter((k) => selectedExtras.includes(k.id))
+        .map((k) =>
+          catalogProducts.find(
+            (p) => p._id !== selectedBat._id && k.re.test(`${p.name || ""} ${p.subcategory || ""}`)
+          )
+        )
+        .filter(Boolean);
+
       const res = await fetch(`${API_URL}/cart/addtoCart/${selectedBat._id}`, {
         method: "POST",
         headers: {
@@ -91,8 +107,24 @@ export default function BundlesPage() {
       });
       const json = await res.json();
       if (!json?.success) throw new Error(json?.message || "Failed to add bundle");
+
+      for (const addon of matchingCatalogAddons) {
+        await fetch(`${API_URL}/cart/addtoCart/${addon._id}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ quantity: 1 }),
+        }).catch(() => {});
+      }
+
       window.dispatchEvent(new Event("cartUpdated"));
-      toast.success("Added bundle starter bat to cart!");
+      toast.success(
+        matchingCatalogAddons.length > 0
+          ? `Added bat + ${matchingCatalogAddons.length} matching kit item(s) to cart!`
+          : "Added starter bat to cart! Book complete accessory bundle via WhatsApp if needed."
+      );
       router.push("/cart");
     } catch (err: any) {
       toast.error(err.message || "Unable to add bundle");

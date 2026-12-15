@@ -24,7 +24,8 @@ export function CartCountProvider({ children }: { children: React.ReactNode }) {
 
   const refreshCartCount = useCallback(async () => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    const guestCartId = localStorage.getItem("cartId");
+    if (!token && !guestCartId) {
       prevCountRef.current = 0;
       setCartCount(0);
       setCartQuantities({});
@@ -32,10 +33,12 @@ export function CartCountProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const response = await fetch(`${API_URL}/cart/getCart`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (handleAuthResponse(response)) return;
+      const response = token
+        ? await fetch(`${API_URL}/cart/getCart`, {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        : await fetch(`${API_URL}/cart/getGuestCart/${guestCartId}`);
+      if (token && handleAuthResponse(response)) return;
       const result = await response.json();
       const products = result.success && result.data?.products ? result.data.products : [];
       const qtyMap: Record<string, number> = {};

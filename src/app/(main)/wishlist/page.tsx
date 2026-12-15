@@ -93,6 +93,7 @@ export default function WishlistPage() {
       const result = await response.json();
       if (result.success) {
         if (!token && result.data?._id) localStorage.setItem("cartId", result.data._id);
+        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Added to cart!");
       } else {
         toast.error(result.message || "Failed to add to cart");

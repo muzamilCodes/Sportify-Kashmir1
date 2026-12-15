@@ -27,15 +27,16 @@ interface HeroSlide {
 
 interface AmazonHeroCarouselProps {
   initialProducts?: any[];
+  initialBanners?: any[];
 }
 
-export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {}) {
+export default function AmazonHeroCarousel({ initialBanners = [] }: AmazonHeroCarouselProps = {}) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
-  const heroSlides: HeroSlide[] = [
+  const defaultSlides: HeroSlide[] = [
     {
       id: 1,
       tag: `Sangam Craft • Dispatched from ${STORE_CONFIG.dispatchOrigin}`,
@@ -70,6 +71,22 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
       bgClass: "bg-[#0F172A]",
     },
   ];
+
+  const dynamicSlides: HeroSlide[] = Array.isArray(initialBanners) && initialBanners.length > 0
+    ? initialBanners.slice(0, 3).map((b: any, i: number) => ({
+        id: i + 100,
+        tag: b.badge || "Featured Collection",
+        title: b.title || "Sportify Kashmir",
+        highlight: b.titleHighlight || "Official Gear",
+        subtitle: b.subtitle || STORE_CONFIG.shippingPromiseShort,
+        image: b.image || defaultSlides[i % defaultSlides.length].image,
+        link: b.link || "/products",
+        ctaText: b.buttonText || "Shop Now",
+        bgClass: "bg-[#0F172A]",
+      }))
+    : [];
+
+  const heroSlides = dynamicSlides.length > 0 ? dynamicSlides : defaultSlides;
 
   // Auto-cycle hero images continuously every 4.5s (pauses only while hovered or swiping)
   useEffect(() => {
@@ -140,7 +157,7 @@ export default function AmazonHeroCarousel(_props: AmazonHeroCarouselProps = {})
                 sizes="100vw"
                 unoptimized
                 priority={idx === 0}
-                loading="eager"
+                loading={idx === 0 ? "eager" : "lazy"}
                 className="object-cover object-[70%_center] md:object-center"
               />
 

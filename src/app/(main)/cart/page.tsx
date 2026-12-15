@@ -60,6 +60,7 @@ export default function CartPage() {
     discountType: string;
     freeShipping?: boolean;
   } | null>(null);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(999);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -87,6 +88,9 @@ export default function CartPage() {
           discountType: result.data.discountType,
           freeShipping: Boolean(result.data.freeShipping || result.data.discountType === "Free Shipping"),
         });
+        try {
+          sessionStorage.setItem("sportify_checkout_coupon", result.data.code);
+        } catch {}
         if (!silent) toast.success(result.message || "Coupon applied!");
         return true;
       } else {
@@ -104,9 +108,26 @@ export default function CartPage() {
   useEffect(() => {
     fetchCart();
 
-    const savedSpin = getSavedSpinCoupon();
-    if (savedSpin?.code) {
-      setCouponCode(savedSpin.code);
+    fetch(`${API_URL}/admin/public/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (s?.success && s?.data?.freeShippingThreshold !== undefined) {
+          setFreeShippingThreshold(Number(s.data.freeShippingThreshold || 999));
+        }
+      })
+      .catch(() => {});
+
+    try {
+      const persistedCode = sessionStorage.getItem("sportify_checkout_coupon");
+      const savedSpin = getSavedSpinCoupon();
+      if (persistedCode) {
+        setCouponCode(persistedCode);
+      } else if (savedSpin?.code) {
+        setCouponCode(savedSpin.code);
+      }
+    } catch {
+      const savedSpin = getSavedSpinCoupon();
+      if (savedSpin?.code) setCouponCode(savedSpin.code);
     }
 
     const onSpinWon = (e: Event) => {
@@ -213,13 +234,14 @@ export default function CartPage() {
     setUpdatingId(productId);
     try {
       const token = localStorage.getItem("token");
+      const cartId = localStorage.getItem("cartId");
       const response = await fetch(`${API_URL}/cart/updateQuantity/${productId}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ quantity: newQuantity }),
+        body: JSON.stringify({ quantity: newQuantity, ...(!token && cartId ? { cartId } : {}) }),
       });
 
       const result = await response.json();
@@ -241,9 +263,11 @@ export default function CartPage() {
     setDeletingId(productId);
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(`${API_URL}/cart/removeFromCart/${productId}`, {
+      const cartId = localStorage.getItem("cartId");
+      const query = !token && cartId ? `?cartId=${encodeURIComponent(cartId)}` : "";
+      const response = await fetch(`${API_URL}/cart/removeFromCart/${productId}${query}`, {
         method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
       const result = await response.json();
@@ -285,17 +309,25 @@ export default function CartPage() {
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
+    try {
+      sessionStorage.removeItem("sportify_checkout_coupon");
+    } catch {}
     toast.success("Coupon removed");
   };
 
   const subtotal = getSubtotal();
 
-  // Automatically validate & apply won spin coupon when cart has eligible items
+  // Automatically validate & apply persisted cart/spin coupon when cart has eligible items
   useEffect(() => {
+    let persisted = "";
+    try {
+      persisted = sessionStorage.getItem("sportify_checkout_coupon") || "";
+    } catch {}
     const savedSpin = getSavedSpinCoupon();
-    if (!savedSpin?.code || subtotal <= 0 || appliedCoupon?.code === savedSpin.code) return;
-    if (savedSpin.minOrderValue > 0 && subtotal < savedSpin.minOrderValue) return;
-    void validateAndApplyCode(savedSpin.code, subtotal, true);
+    const targetCode = persisted || savedSpin?.code || "";
+    if (!targetCode || subtotal <= 0 || appliedCoupon?.code === targetCode) return;
+    if (!persisted && savedSpin && savedSpin.minOrderValue > 0 && subtotal < savedSpin.minOrderValue) return;
+    void validateAndApplyCode(targetCode, subtotal, true);
   }, [subtotal]);
 
   const savedLoc = typeof window !== "undefined" ? getSavedLocation() : null;
@@ -303,7 +335,8 @@ export default function CartPage() {
   const shipping = computeCheckoutShipping(
     subtotal,
     savedLoc?.pincode,
-    Boolean(appliedCoupon?.freeShipping)
+    Boolean(appliedCoupon?.freeShipping),
+    freeShippingThreshold
   );
   const total = Math.max(0, subtotal - discountAmount + shipping);
 

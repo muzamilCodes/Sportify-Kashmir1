@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { ShoppingCart, Zap, Star, Heart, Loader2, Check, Minus, Plus, MessageCircle } from "lucide-react";
+import { ShoppingCart, Zap, Star, Heart, Loader2, Check, Minus, Plus, MessageCircle, GitCompare } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -78,13 +78,56 @@ function ProductCardComponent({
   const [isUpdatingQty, setIsUpdatingQty] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [localWishlist, setLocalWishlist] = useState<string[]>(wishlist);
+  const [inCompare, setInCompare] = useState(false);
   const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    setLocalWishlist(wishlist);
+  }, [wishlist]);
+
+  useEffect(() => {
+    const syncCompare = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem("compareProducts") || "[]") as string[];
+        setInCompare(list.includes(product._id));
+      } catch {
+        setInCompare(false);
+      }
+    };
+    syncCompare();
+    window.addEventListener("compareUpdated", syncCompare);
+    window.addEventListener("storage", syncCompare);
     return () => {
       if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+      window.removeEventListener("compareUpdated", syncCompare);
+      window.removeEventListener("storage", syncCompare);
     };
-  }, []);
+  }, [product._id]);
+
+  const onToggleCompare = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      const current = JSON.parse(localStorage.getItem("compareProducts") || "[]") as string[];
+      let updated: string[];
+      if (current.includes(product._id)) {
+        updated = current.filter((id) => id !== product._id);
+        toast.success("Removed from compare");
+      } else {
+        if (current.length >= 4) {
+          toast.error("You can compare up to 4 products at a time");
+          return;
+        }
+        updated = [...current, product._id];
+        toast.success("Added to compare");
+      }
+      localStorage.setItem("compareProducts", JSON.stringify(updated));
+      setInCompare(updated.includes(product._id));
+      window.dispatchEvent(new Event("compareUpdated"));
+    } catch {
+      toast.error("Could not update comparison list");
+    }
+  };
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -355,18 +398,33 @@ function ProductCardComponent({
             </span>
           )}
 
-          {/* Small Round Wishlist Heart Icon Top Right */}
-          <button
-            type="button"
-            onClick={onToggleWishlist}
-            aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
-            className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/90 shadow-xs border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#DC2626] transition cursor-pointer"
-          >
-            <Heart
-              size={15}
-              className={isWishlisted ? "fill-[#DC2626] text-[#DC2626]" : ""}
-            />
-          </button>
+          {/* Small Round Wishlist Heart & Compare Icons Top Right */}
+          <div className="absolute top-2 right-2 flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleWishlist}
+              aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/90 shadow-xs border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#DC2626] transition cursor-pointer"
+            >
+              <Heart
+                size={15}
+                className={isWishlisted ? "fill-[#DC2626] text-[#DC2626]" : ""}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleCompare}
+              aria-label={inCompare ? `Remove ${product.name} from comparison` : `Add ${product.name} to comparison`}
+              title={inCompare ? "Remove from compare" : "Compare product"}
+              className={`w-8 h-8 flex items-center justify-center rounded-full shadow-xs border transition cursor-pointer ${
+                inCompare
+                  ? "bg-[#F97316] border-[#F97316] text-white"
+                  : "bg-white/95 dark:bg-slate-900/90 border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#F97316]"
+              }`}
+            >
+              <GitCompare size={14} />
+            </button>
+          </div>
         </div>
 
         {/* Product Details */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, Users, DollarSign, Download, Loader2, Package, ShoppingBag } from "lucide-react";
+import { BarChart3, Users, IndianRupee, Download, Loader2, Package, ShoppingBag, TrendingUp } from "lucide-react";
 import toast from "react-hot-toast";
 
 interface CategoryReport {
@@ -19,6 +19,7 @@ interface TopProduct {
 
 interface ReportsData {
   totalSales: number;
+  netSales?: number;
   newCustomers: number;
   totalCustomers: number;
   conversionRate: number;
@@ -28,8 +29,11 @@ interface ReportsData {
 
 export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
+  const [rangeDays, setRangeDays] = useState<7 | 30 | 90 | 365>(30);
+  const [dailySeries, setDailySeries] = useState<Array<{ _id: string; total: number; count: number }>>([]);
   const [data, setData] = useState<ReportsData>({
     totalSales: 0,
+    netSales: 0,
     newCustomers: 0,
     totalCustomers: 0,
     conversionRate: 0,
@@ -38,21 +42,30 @@ export default function ReportsPage() {
   });
 
   useEffect(() => {
-    fetchReports();
-  }, []);
+    fetchReports(rangeDays);
+  }, [rangeDays]);
 
-  const fetchReports = async () => {
+  const fetchReports = async (days: number) => {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/reports`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const result = await res.json();
+      const [repRes, chartRes] = await Promise.all([
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/reports?days=${days}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/revenue-chart?days=${days}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+      const result = await repRes.json();
+      const chartJson = await chartRes.json().catch(() => null);
       if (result.success && result.data) {
         setData(result.data);
       } else {
         toast.error(result.message || "Failed to load reports");
+      }
+      if (chartJson?.success && Array.isArray(chartJson.data)) {
+        setDailySeries(chartJson.data);
       }
     } catch (error) {
       console.error("Reports fetch error:", error);
@@ -110,10 +123,24 @@ export default function ReportsPage() {
           <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Analytics & Reports</h1>
           <p className="text-gray-500 mt-1 font-medium">Real-time revenue performance, category breakdowns, and top products.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 text-xs font-bold">
+            {([7, 30, 90, 365] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setRangeDays(d)}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
+                  rangeDays === d ? "bg-orange-500 text-white" : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                {d === 365 ? "1Y" : `${d}D`}
+              </button>
+            ))}
+          </div>
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-2 bg-gray-900 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-gray-800 transition-colors shadow-lg shadow-gray-900/20"
+            className="flex items-center gap-2 bg-gray-900 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-gray-800 transition-colors shadow-lg shadow-gray-900/20 cursor-pointer"
           >
             <Download size={18} /> Export CSV Report
           </button>
@@ -121,17 +148,31 @@ export default function ReportsPage() {
       </div>
 
       {/* Top Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-32 h-32 bg-orange-100 rounded-bl-full -mr-8 -mt-8 transition-transform group-hover:scale-110"></div>
           <div className="relative z-10">
             <div className="w-12 h-12 bg-gradient-to-br from-orange-400 to-red-500 text-white rounded-xl flex items-center justify-center mb-4 shadow-lg shadow-orange-500/30">
-              <DollarSign size={24} />
+              <IndianRupee size={24} />
             </div>
-            <p className="text-gray-500 font-medium mb-1">Total Store Sales</p>
+            <p className="text-gray-500 font-medium mb-1">Total Store Sales ({rangeDays}D)</p>
             <h3 className="text-3xl font-bold text-gray-900">₹{data.totalSales.toLocaleString("en-IN")}</h3>
             <div className="mt-4 flex items-center gap-2 text-sm text-gray-500 font-medium">
-              Calculated from all paid orders
+              Excludes cancelled &amp; failed orders
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 rounded-bl-full -mr-8 -mt-8 transition-transform group-hover:scale-110"></div>
+          <div className="relative z-10">
+            <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-green-600 text-white rounded-xl flex items-center justify-center mb-4 shadow-lg shadow-emerald-500/30">
+              <TrendingUp size={24} />
+            </div>
+            <p className="text-gray-500 font-medium mb-1">Net Sales (Excl. Shipping/COD)</p>
+            <h3 className="text-3xl font-bold text-gray-900">₹{(data.netSales ?? data.totalSales).toLocaleString("en-IN")}</h3>
+            <div className="mt-4 flex items-center gap-2 text-sm text-gray-500 font-medium">
+              Verified product &amp; customization revenue
             </div>
           </div>
         </div>
@@ -163,6 +204,46 @@ export default function ReportsPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Date-Wise Revenue Chart */}
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 mb-8">
+        <div className="flex items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Date-Wise Sales Trend</h2>
+            <p className="text-xs text-gray-500">Daily revenue across valid orders in the selected window</p>
+          </div>
+          <span className="text-xs font-bold text-orange-600 bg-orange-50 px-3 py-1 rounded-full">
+            {dailySeries.length} active day(s)
+          </span>
+        </div>
+        {dailySeries.length === 0 ? (
+          <p className="text-sm text-gray-500 py-8 text-center">No sales recorded in the last {rangeDays} days.</p>
+        ) : (
+          <div className="h-44 flex items-end gap-1.5 overflow-x-auto pb-1">
+            {(() => {
+              const maxVal = Math.max(1, ...dailySeries.map((d) => Number(d.total || 0)));
+              return dailySeries.map((point) => {
+                const pct = Math.max(8, Math.round((Number(point.total || 0) / maxVal) * 100));
+                return (
+                  <div
+                    key={point._id}
+                    className="flex-1 min-w-[26px] flex flex-col items-center gap-1 group"
+                    title={`${point._id}: ₹${Number(point.total || 0).toLocaleString("en-IN")} (${point.count} orders)`}
+                  >
+                    <div className="w-full h-32 flex items-end">
+                      <div
+                        style={{ height: `${pct}%` }}
+                        className="w-full rounded-t-md bg-gradient-to-t from-orange-600 to-amber-400 transition-all"
+                      />
+                    </div>
+                    <span className="text-[10px] text-gray-500 font-medium">{point._id.slice(5)}</span>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        )}
       </div>
 
       {/* Grid: Sales by Category & Top Products */}

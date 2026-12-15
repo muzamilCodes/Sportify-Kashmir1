@@ -142,7 +142,7 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com" "https://pay.google.com"), geolocation=(self)',
+            value: 'camera=(self), microphone=(self), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com" "https://pay.google.com"), geolocation=(self)',
           },
           {
             key: 'Content-Security-Policy',
@@ -157,7 +157,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               "img-src 'self' data: blob: https: http: http://localhost:4000 http://127.0.0.1:4000 https://res.cloudinary.com https://sportify-kashmir1.onrender.com https://images.unsplash.com https://plus.unsplash.com https://cdn.razorpay.com https://*.razorpay.com",
-              "connect-src 'self' http://localhost:4000 http://127.0.0.1:4000 ws: wss: https://sportify-kashmir1.onrender.com https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://*.razorpay.com https://pay.google.com https://www.google.com https://nominatim.openstreetmap.org",
+              "connect-src 'self' http://localhost:4000 http://127.0.0.1:4000 ws: wss: https://sportify-kashmir1.onrender.com https://api.postalpincode.in https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://*.razorpay.com https://pay.google.com https://www.google.com https://nominatim.openstreetmap.org",
               "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com https://pay.google.com https://www.google.com https:",
               "form-action 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com https:",
               process.env.NODE_ENV === 'production' ? 'upgrade-insecure-requests' : '',

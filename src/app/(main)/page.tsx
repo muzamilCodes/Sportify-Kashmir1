@@ -4,6 +4,7 @@ import AmazonHeroCarousel from "@/components/AmazonHeroCarousel";
 import SportsCategoryExplorer from "@/components/SportsCategoryExplorer";
 import WorkshopStorySection from "@/components/WorkshopStorySection";
 import HomeReviewsSection, { type PublicReview } from "@/components/HomeReviewsSection";
+import HomeBlogSection from "@/components/HomeBlogSection";
 
 export const revalidate = 30;
 
@@ -28,7 +29,7 @@ export default async function HomePage() {
       : "http://localhost:4000")
   ).replace(/\/$/, "");
 
-  const [prodRes, catRes, reviewRes] = await Promise.all([
+  const [prodRes, catRes, reviewRes, brandRes, postRes, bannerRes] = await Promise.all([
     safeServerFetch<{ success: boolean; data?: HomeProduct[] | { items?: HomeProduct[] } }>(
       `${apiUrl}/product/getAll`
     ),
@@ -36,6 +37,9 @@ export default async function HomePage() {
     safeServerFetch<{ success: boolean; data?: PublicReview[] }>(
       `${apiUrl}/reviews/public/recent?limit=4`
     ),
+    safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/brand/all`),
+    safeServerFetch<{ success: boolean; posts?: any[]; data?: any[] }>(`${apiUrl}/posts/getAll`),
+    safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/banners/public`),
   ]);
 
   const rawProducts: HomeProduct[] = Array.isArray(prodRes?.data)
@@ -44,7 +48,7 @@ export default async function HomePage() {
     ? prodRes.data.items
     : [];
 
-  const initialProducts: HomeProduct[] = rawProducts.map((p) => ({
+  const initialProducts: HomeProduct[] = rawProducts.map((p: any) => ({
     _id: p._id,
     name: p.name,
     description: "",
@@ -59,6 +63,8 @@ export default async function HomePage() {
     isArchived: Boolean(p.isArchived),
     stock: p.stock ?? 0,
     category: p.category,
+    brand: p.brand,
+    batSpecs: p.batSpecs,
     onSale: p.onSale,
     createdAt: p.createdAt,
   }));
@@ -68,13 +74,28 @@ export default async function HomePage() {
     name: c.name,
   }));
 
+  const initialBrands = (Array.isArray(brandRes?.data) ? brandRes.data : []).map((b: any) => ({
+    _id: b._id,
+    name: b.name,
+    image: b.image || b.logo || "",
+    description: b.description || "",
+  }));
+
+  const initialPosts = Array.isArray(postRes?.posts)
+    ? postRes.posts
+    : Array.isArray(postRes?.data)
+    ? postRes.data
+    : [];
+
+  const initialBanners = Array.isArray(bannerRes?.data) ? bannerRes.data : [];
+
   const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
 
   return (
     <div className="space-y-6 md:space-y-8 pb-8">
       {/* 1. Full-Bleed Cycling Hero Carousel */}
       <Suspense fallback={<div className="h-[270px] sm:h-[330px] md:h-[390px] lg:h-[440px] bg-[#0F172A]" />}>
-        <AmazonHeroCarousel />
+        <AmazonHeroCarousel initialBanners={initialBanners} />
       </Suspense>
 
       <div className="container max-w-[1500px] mx-auto px-2.5 sm:px-4 md:px-6 space-y-6 md:space-y-8">
@@ -86,19 +107,23 @@ export default async function HomePage() {
           />
         </Suspense>
 
-        {/* 3. Featured Bats + 4. Deals (disjoint items) + 5. Why Choose Us */}
+        {/* 3. Best-Selling/Featured Gear + 4. Kashmir Willow Collection + 5. Featured Brands + 6. Deals + 7. Why Choose Us */}
         <Suspense fallback={<div className="min-h-[360px]" />}>
           <HomeClient
             initialProducts={initialProducts}
             initialCategories={initialCategories}
+            initialBrands={initialBrands}
           />
         </Suspense>
 
-        {/* 6. Workshop Story */}
+        {/* 8. Workshop Story */}
         <WorkshopStorySection />
 
-        {/* 7. Customer Reviews */}
+        {/* 9. Customer Reviews */}
         <HomeReviewsSection initialReviews={initialReviews} />
+
+        {/* 10. Sports Blogs & Buying Guides */}
+        <HomeBlogSection initialPosts={initialPosts} />
       </div>
     </div>
   );

@@ -28,6 +28,7 @@ import {
   Image as ImageIcon,
   Megaphone,
   Home,
+  Star,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -168,6 +169,7 @@ export default function AdminLayout({
     { href: "/admin/orders", label: "Orders", icon: <ShoppingBag size={18} /> },
     { href: "/admin/users", label: "Users", icon: <Users size={18} /> },
     { href: "/admin/coupons", label: "Coupons", icon: <Ticket size={18} /> },
+    { href: "/admin/reviews", label: "Reviews", icon: <Star size={18} /> },
     { href: "/admin/reports", label: "Reports", icon: <BarChart size={18} /> },
     { href: "/admin/refunds", label: "Refunds", icon: <RefreshCw size={18} /> },
     { href: "/admin/posts", label: "Blog Posts", icon: <FileText size={18} /> },
@@ -335,7 +337,9 @@ export default function AdminLayout({
                 </div>
                 <ExternalLink size={13} className="text-orange-400 group-hover:text-white opacity-70 group-hover:opacity-100 transition-opacity" />
               </Link>
-              {navItems.map((item) => (
+              {navItems.map((item) => {
+                const isActive = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
+                return (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -343,7 +347,7 @@ export default function AdminLayout({
                     flex items-center justify-between px-3 py-2.5 rounded-xl
                     transition-all duration-200 group text-xs font-semibold
                     ${
-                      pathname === item.href
+                      isActive
                         ? "bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md shadow-orange-500/20"
                         : "text-gray-300 hover:bg-gray-800/80 hover:text-white"
                     }
@@ -355,7 +359,7 @@ export default function AdminLayout({
                   }}
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className={pathname === item.href ? "text-white" : "text-gray-400 group-hover:text-white"}>
+                    <span className={isActive ? "text-white" : "text-gray-400 group-hover:text-white"}>
                       {item.icon}
                     </span>
                     <span>{item.label}</span>
@@ -366,7 +370,7 @@ export default function AdminLayout({
                     </span>
                   )}
                 </Link>
-              ))}
+              );})}
             </nav>
           </div>
 
