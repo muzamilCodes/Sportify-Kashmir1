@@ -72,12 +72,15 @@ export default function SpinWheelModal() {
 
     const loadSpinState = async () => {
       try {
+        const statusController = new AbortController();
+        const statusTimeout = setTimeout(() => statusController.abort(), 5000);
         const [cfgRes, statusRes] = await Promise.all([
-          fetch(`${API_URL}/coupon/spin-config`).catch(() => null),
+          fetch(`${API_URL}/coupon/spin-config`, { signal: statusController.signal }).catch(() => null),
           fetch(
             `${API_URL}/coupon/spin-status${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`,
             {
               credentials: "include",
+              signal: statusController.signal,
               headers: {
                 ...(deviceId ? { "X-Device-Id": deviceId } : {}),
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -85,6 +88,7 @@ export default function SpinWheelModal() {
             }
           ).catch(() => null),
         ]);
+        clearTimeout(statusTimeout);
 
         if (cancelled) return;
 
@@ -153,8 +157,8 @@ export default function SpinWheelModal() {
       return;
     }
 
-    const alreadyAutoShown = localStorage.getItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE);
-    if (alreadyAutoShown) {
+    const alreadyAutoShownAt = Number(localStorage.getItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE) || 0);
+    if (alreadyAutoShownAt > 0) {
       markSpinCycleDone();
       return;
     }
@@ -212,9 +216,12 @@ export default function SpinWheelModal() {
 
     let serverData: any = null;
     try {
+      const spinController = new AbortController();
+      const spinTimeout = setTimeout(() => spinController.abort(), 8000);
       const res = await fetch(`${API_URL}/coupon/spin-generate`, {
         method: "POST",
         credentials: "include",
+        signal: spinController.signal,
         headers: {
           "Content-Type": "application/json",
           ...(deviceId ? { "X-Device-Id": deviceId } : {}),
@@ -222,6 +229,7 @@ export default function SpinWheelModal() {
         },
         body: JSON.stringify({ deviceId }),
       });
+      clearTimeout(spinTimeout);
 
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success || !json?.data) {
@@ -258,7 +266,7 @@ export default function SpinWheelModal() {
       }
     } catch {
       setIsSpinning(false);
-      toast.error("Network issue connecting to spin server. Please try again.");
+      toast.error("Spin server is unreachable right now. Make sure the backend server is running.");
       return;
     }
 

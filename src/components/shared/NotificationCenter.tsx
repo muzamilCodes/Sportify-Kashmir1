@@ -92,6 +92,7 @@ export default function NotificationCenter() {
   const fetchNotifications = async () => {
     try {
       if (typeof window === "undefined") return;
+      if (typeof document !== "undefined" && document.hidden) return;
       const token = localStorage.getItem("token");
       if (!token) {
         setNotifications([]);
@@ -104,7 +105,7 @@ export default function NotificationCenter() {
       checkAdminStatus();
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
 
       // 1. Fetch User notifications
       const userRes = await fetch(`${API_URL}/notifications?limit=30`, {
@@ -114,7 +115,12 @@ export default function NotificationCenter() {
 
       clearTimeout(timeoutId);
 
-      if (userRes && !handleAuthResponse(userRes) && userRes.ok) {
+      if (!userRes) {
+        // Backend unreachable/timed out; avoid firing duplicate hanging requests
+        return;
+      }
+
+      if (!handleAuthResponse(userRes) && userRes.ok) {
         const data = await userRes.json();
         if (data.success) {
           setNotifications(data.data || []);
@@ -127,7 +133,7 @@ export default function NotificationCenter() {
       const userObj = userStr ? JSON.parse(userStr) : null;
       if (userObj?.isAdmin) {
         const adminController = new AbortController();
-        const adminTimeoutId = setTimeout(() => adminController.abort(), 5000);
+        const adminTimeoutId = setTimeout(() => adminController.abort(), 4000);
 
         const adminRes = await fetch(`${API_URL}/notifications/admin?limit=30`, {
           headers: { Authorization: `Bearer ${token}` },

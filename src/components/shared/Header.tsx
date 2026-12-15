@@ -74,10 +74,13 @@ const HeaderPincodeModal = dynamic(
 
 const getProfileImageUrl = (profilePic: string | undefined) => {
   if (!profilePic) return null;
-  if (profilePic.startsWith("http")) return profilePic;
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-  if (profilePic.startsWith("/uploads/")) return `${API_URL}${profilePic}`;
-  return `${API_URL}/uploads/${profilePic}`;
+  const clean = profilePic.trim().replace(/\\/g, "/");
+  if (!clean) return null;
+  if (clean.startsWith("http") || clean.startsWith("data:") || clean.startsWith("blob:")) return clean;
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+  if (clean.startsWith("/uploads/")) return `${API_URL}${clean}`;
+  if (clean.startsWith("uploads/")) return `${API_URL}/${clean}`;
+  return `${API_URL}/uploads/${clean.replace(/^\/+/, "")}`;
 };
 
 const SEARCH_CATEGORIES = [

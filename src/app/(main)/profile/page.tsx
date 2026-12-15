@@ -223,10 +223,17 @@ function ProfileContent() {
   // Resolve profile picture URL
   const getImageUrl = (url: string | undefined) => {
     if (!url) return null;
-    if (url.startsWith("http") || url.startsWith("data:") || url.startsWith("blob:")) return url;
-    if (url.startsWith("/uploads/")) return `${API_URL}${url}`;
-    return `${API_URL}/uploads/${url}`;
+    const clean = url.trim().replace(/\\/g, "/");
+    if (!clean) return null;
+    if (clean.startsWith("http") || clean.startsWith("data:") || clean.startsWith("blob:")) return clean;
+    if (clean.startsWith("/uploads/")) return `${API_URL}${clean}`;
+    if (clean.startsWith("uploads/")) return `${API_URL}/${clean}`;
+    return `${API_URL}/uploads/${clean.replace(/^\/+/, "")}`;
   };
+
+  useEffect(() => {
+    setImageError(false);
+  }, [user?.profilePic, previewUrl]);
 
   useEffect(() => {
     const checkPrime = () => {
@@ -559,9 +566,13 @@ function ProfileContent() {
         return;
       }
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
       const response = await fetch(`${API_URL}/user/verify`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
       if (handleAuthResponse(response) || !response.ok) return;
 
       const result = await response.json();
@@ -616,13 +627,17 @@ function ProfileContent() {
       if (user?.mobile) formData.append("mobile", user.mobile);
       formData.append("profilePic", file);
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
         },
         body: formData,
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
 
       const result = await response.json();
       if (result.success) {
@@ -633,15 +648,17 @@ function ProfileContent() {
         setUser(updatedUser);
         localStorage.setItem("user", JSON.stringify(updatedUser));
         window.dispatchEvent(new Event("authUpdated"));
+        window.dispatchEvent(new Event("userUpdated"));
         setImageError(false);
         setPreviewUrl(null);
         toast.success("Profile photo updated!", { id: toastId });
-        fetchUserProfile();
       } else {
+        setPreviewUrl(null);
         toast.error(result.message || "Failed to upload photo", { id: toastId });
       }
     } catch {
-      toast.error("Network error while uploading photo", { id: toastId });
+      setPreviewUrl(null);
+      toast.error("Server unreachable — please make sure the backend server is running on port 4000.", { id: toastId });
     } finally {
       setUploadingPhoto(false);
     }
@@ -651,6 +668,7 @@ function ProfileContent() {
     const file = e.target.files?.[0];
     if (file) {
       const localUrl = URL.createObjectURL(file);
+      setImageError(false);
       setPreviewUrl(localUrl);
       setSelectedProfilePic(file);
       handleDirectPhotoUpload(file);
@@ -664,6 +682,7 @@ function ProfileContent() {
         toast.error("Image size must be less than 5MB");
         return;
       }
+      setImageError(false);
       setSelectedProfilePic(file);
       setPreviewUrl(URL.createObjectURL(file));
     }
@@ -708,13 +727,17 @@ function ProfileContent() {
         formData.append("profilePic", selectedProfilePic);
       }
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
         },
         body: formData,
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
 
       const result = await response.json();
       if (result.success) {
@@ -728,17 +751,17 @@ function ProfileContent() {
         setUser(updatedUser);
         localStorage.setItem("user", JSON.stringify(updatedUser));
         window.dispatchEvent(new Event("authUpdated"));
+        window.dispatchEvent(new Event("userUpdated"));
         toast.success("Profile updated successfully!");
         setIsEditModalOpen(false);
         setSelectedProfilePic(null);
         setPreviewUrl(null);
         setImageError(false);
-        fetchUserProfile();
       } else {
         toast.error(result.message || "Failed to update profile");
       }
     } catch {
-      toast.error("Failed to update profile");
+      toast.error("Failed to update profile — server unreachable");
     } finally {
       setUpdatingProfile(false);
     }

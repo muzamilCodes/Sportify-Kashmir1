@@ -48,15 +48,23 @@ export default function AdminLayout({
   const [isMobile, setIsMobile] = useState(false);
   const [userName, setUserName] = useState("");
   const [userProfilePic, setUserProfilePic] = useState<string | null>(null);
+  const [picError, setPicError] = useState(false);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
   const resolvePic = (pic?: string) => {
     if (!pic) return null;
-    if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
-    if (pic.startsWith("/uploads/")) return `${API_URL}${pic}`;
-    return `${API_URL}/uploads/${pic}`;
+    const clean = pic.trim().replace(/\\/g, "/");
+    if (!clean) return null;
+    if (clean.startsWith("http") || clean.startsWith("data:") || clean.startsWith("blob:")) return clean;
+    if (clean.startsWith("/uploads/")) return `${API_URL}${clean}`;
+    if (clean.startsWith("uploads/")) return `${API_URL}/${clean}`;
+    return `${API_URL}/uploads/${clean.replace(/^\/+/, "")}`;
   };
+
+  useEffect(() => {
+    setPicError(false);
+  }, [userProfilePic]);
 
   const loadLocalUser = () => {
     const userStr = localStorage.getItem("user");
@@ -108,6 +116,7 @@ export default function AdminLayout({
     };
 
     window.addEventListener("authUpdated", handleAuthUpdated);
+    window.addEventListener("userUpdated", handleAuthUpdated);
 
     // Initial check for mobile
     const checkMobile = () => {
@@ -220,11 +229,12 @@ export default function AdminLayout({
               href="/admin/profile"
               className="flex items-center gap-1.5 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition"
             >
-              {userProfilePic ? (
+              {userProfilePic && !picError ? (
                 <img
                   src={userProfilePic}
                   alt="Admin"
                   className="w-7 h-7 rounded-full object-cover border-2 border-orange-500"
+                  onError={() => setPicError(true)}
                 />
               ) : (
                 <div className="w-7 h-7 rounded-full bg-orange-500 flex items-center justify-center text-white text-[11px] font-bold">
@@ -369,11 +379,12 @@ export default function AdminLayout({
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="relative shrink-0">
-                  {userProfilePic ? (
+                  {userProfilePic && !picError ? (
                     <img
                       src={userProfilePic}
                       alt="Admin"
                       className="w-9 h-9 rounded-full object-cover border-2 border-orange-500"
+                      onError={() => setPicError(true)}
                     />
                   ) : (
                     <div className="w-9 h-9 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">
@@ -461,11 +472,12 @@ export default function AdminLayout({
                 href="/admin/profile"
                 className="flex items-center gap-2.5 p-1.5 pr-3.5 bg-gray-50 dark:bg-gray-750 hover:bg-orange-50 dark:hover:bg-gray-700 rounded-full border border-gray-200 dark:border-gray-600 transition group"
               >
-                {userProfilePic ? (
+                {userProfilePic && !picError ? (
                   <img
                     src={userProfilePic}
                     alt="Admin"
                     className="w-7 h-7 rounded-full object-cover border border-orange-500"
+                    onError={() => setPicError(true)}
                   />
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">

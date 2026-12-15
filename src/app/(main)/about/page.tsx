@@ -247,12 +247,12 @@ export default function AboutPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="about-page min-h-screen bg-white dark:bg-slate-950">
       {/* Hero Section */}
       <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-orange-50 via-white to-red-50"></div>
-        <div className="absolute top-20 left-10 w-72 h-72 bg-orange-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-pulse"></div>
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-red-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-pulse delay-1000"></div>
+        <div className="absolute inset-0 bg-gradient-to-br from-orange-50 via-white to-red-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950"></div>
+        <div className="absolute top-20 left-10 w-72 h-72 bg-orange-200 dark:bg-orange-600/20 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-30 animate-pulse"></div>
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-red-200 dark:bg-red-600/15 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-30 animate-pulse delay-1000"></div>
         
         <div className="absolute top-1/4 left-[10%] w-4 h-4 bg-orange-500 rounded-full animate-float"></div>
         <div className="absolute top-2/3 right-[15%] w-6 h-6 bg-red-500 rounded-full animate-float delay-1000"></div>
@@ -260,18 +260,18 @@ export default function AboutPage() {
 
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-5xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 bg-white/80 backdrop-blur rounded-full px-4 py-2 mb-6 shadow-lg animate-fade-in-up">
+            <div className="inline-flex items-center gap-2 bg-white/85 dark:bg-slate-800/90 border border-orange-100 dark:border-slate-700 backdrop-blur rounded-full px-4 py-2 mb-6 shadow-lg animate-fade-in-up">
               <Sparkles className="w-4 h-4 text-orange-500" />
-              <span className="text-sm font-medium bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent">Welcome to Sportify Kashmir</span>
+              <span className="text-sm font-medium bg-gradient-to-r from-orange-600 to-red-600 dark:from-orange-400 dark:to-amber-300 bg-clip-text text-transparent">Welcome to Sportify Kashmir</span>
             </div>
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold mb-6 animate-fade-in-up animation-delay-200">
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-gray-900 dark:text-white mb-6 animate-fade-in-up animation-delay-200">
               We're on a mission to{" "}
               <span className="bg-gradient-to-r from-orange-600 via-red-500 to-pink-500 bg-clip-text text-transparent">
                 transform sports
               </span>
               <br />in Kashmir
             </h1>
-            <p className="text-xl text-gray-600 mb-10 max-w-2xl mx-auto animate-fade-in-up animation-delay-400">
+            <p className="text-xl text-gray-600 dark:text-slate-300 mb-10 max-w-2xl mx-auto animate-fade-in-up animation-delay-400">
               Bringing world-class sports equipment and a community of passionate athletes together. 
               Quality, authenticity, and speed - that's our promise to you.
             </p>
@@ -280,25 +280,25 @@ export default function AboutPage() {
                 Explore Products
                 <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
               </Link>
-              <Link href="/contact" className="inline-flex items-center gap-2 px-8 py-4 border-2 border-gray-300 text-gray-700 rounded-full font-semibold hover:border-orange-500 hover:text-orange-500 transition-all duration-300">
+              <Link href="/contact" className="inline-flex items-center gap-2 px-8 py-4 border-2 border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-full font-semibold hover:border-orange-500 hover:text-orange-500 dark:hover:text-orange-400 transition-all duration-300">
                 Get in Touch
               </Link>
             </div>
             
             <div className="flex flex-wrap justify-center gap-8 mt-16 animate-fade-in-up animation-delay-800">
-              <div className="flex items-center gap-2 text-gray-500">
+              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
                 <Shield className="w-5 h-5 text-green-500" />
                 <span className="text-sm">100% Authentic</span>
               </div>
-              <div className="flex items-center gap-2 text-gray-500">
+              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
                 <Truck className="w-5 h-5 text-blue-500" />
                 <span className="text-sm">Free Shipping</span>
               </div>
-              <div className="flex items-center gap-2 text-gray-500">
+              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
                 <Clock className="w-5 h-5 text-orange-500" />
                 <span className="text-sm">Fast Delivery</span>
               </div>
-              <div className="flex items-center gap-2 text-gray-500">
+              <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
                 <RefreshCw className="w-5 h-5 text-purple-500" />
                 <span className="text-sm">7-Day Return / Easy Returns</span>
               </div>
@@ -307,14 +307,14 @@ export default function AboutPage() {
         </div>
 
         <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
-          <div className="w-6 h-10 border-2 border-gray-400 rounded-full flex justify-center">
-            <div className="w-1 h-2 bg-gray-400 rounded-full mt-2 animate-scroll"></div>
+          <div className="w-6 h-10 border-2 border-gray-400 dark:border-slate-500 rounded-full flex justify-center">
+            <div className="w-1 h-2 bg-gray-400 dark:bg-slate-400 rounded-full mt-2 animate-scroll"></div>
           </div>
         </div>
       </section>
 
       {/* Sticky Navigation */}
-      <div className="sticky top-20 z-40 bg-white/95 backdrop-blur-md shadow-sm border-b">
+      <div className="sticky top-20 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm border-b border-gray-200 dark:border-slate-800">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-center gap-1 md:gap-2 py-3 overflow-x-auto">
             {navItems.map((item) => (
@@ -324,7 +324,7 @@ export default function AboutPage() {
                 className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
                   activeSection === item.id
                     ? "bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md"
-                    : "text-gray-600 hover:text-orange-500 hover:bg-orange-50"
+                    : "text-gray-600 dark:text-slate-200 hover:text-orange-500 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-slate-800"
                 }`}
               >
                 {item.icon}
@@ -356,16 +356,16 @@ export default function AboutPage() {
               </div>
             </div>
             <div>
-              <div className="inline-flex items-center gap-2 bg-orange-100 text-orange-700 rounded-full px-4 py-1.5 mb-6">
+              <div className="inline-flex items-center gap-2 bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 rounded-full px-4 py-1.5 mb-6">
                 <BookOpen className="w-4 h-4" />
                 <span className="text-sm font-medium">Our Journey</span>
               </div>
-              <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">
+              <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">
                 From a Dream to
                 <span className="bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent"> Kashmir's Premier</span>
                 Sports Store
               </h2>
-              <div className="space-y-4 text-gray-600">
+              <div className="space-y-4 text-gray-600 dark:text-slate-300">
                 <p className="leading-relaxed">
                   Founded in 2020, Sportify Kashmir began as a small local store in Handwara, Qalamabad.
                   We recognized the growing need for quality sports equipment in our beautiful region 
@@ -383,16 +383,16 @@ export default function AboutPage() {
               </div>
               
               <div className="mt-8">
-                <h3 className="font-semibold text-gray-900 mb-4">Our Journey Timeline</h3>
+                <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Our Journey Timeline</h3>
                 <div className="flex flex-wrap gap-4">
                   {milestones.map((m, idx) => (
                     <div key={idx} className="flex-1 min-w-[100px] text-center">
-                      <div className="w-12 h-12 bg-gradient-to-br from-orange-100 to-red-100 rounded-full flex items-center justify-center mx-auto mb-2 text-orange-600">
+                      <div className="w-12 h-12 bg-gradient-to-br from-orange-100 to-red-100 dark:from-slate-800 dark:to-slate-800 border border-orange-200/60 dark:border-slate-700 rounded-full flex items-center justify-center mx-auto mb-2 text-orange-600 dark:text-orange-400">
                         {m.icon}
                       </div>
-                      <div className="text-sm font-bold text-orange-600">{m.year}</div>
-                      <div className="text-xs font-medium text-gray-900">{m.title}</div>
-                      <div className="text-xs text-gray-500 mt-1 hidden md:block">{m.description}</div>
+                      <div className="text-sm font-bold text-orange-600 dark:text-orange-400">{m.year}</div>
+                      <div className="text-xs font-medium text-gray-900 dark:text-white">{m.title}</div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 mt-1 hidden md:block">{m.description}</div>
                     </div>
                   ))}
                 </div>
@@ -484,47 +484,47 @@ export default function AboutPage() {
       </section>
 
       {/* Mission Section */}
-      <section id="mission" className="py-24 bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+      <section id="mission" className="py-24 bg-gradient-to-br from-blue-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 rounded-full px-4 py-1.5 mb-4">
+            <div className="inline-flex items-center gap-2 bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 rounded-full px-4 py-1.5 mb-4">
               <Target className="w-4 h-4" />
               <span className="text-sm font-medium">Our Direction</span>
             </div>
-            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">Mission & Vision</h2>
-            <p className="text-xl text-gray-600">Guiding our journey forward</p>
+            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">Mission & Vision</h2>
+            <p className="text-xl text-gray-600 dark:text-slate-300">Guiding our journey forward</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-            <div className="group relative bg-white rounded-2xl p-8 shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden">
+            <div className="group relative bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 rounded-2xl p-8 shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-emerald-500 opacity-0 group-hover:opacity-5 transition duration-500"></div>
-              <div className="w-20 h-20 bg-green-100 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition">
-                <Target className="w-10 h-10 text-green-600" />
+              <div className="w-20 h-20 bg-green-100 dark:bg-green-950/60 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition">
+                <Target className="w-10 h-10 text-green-600 dark:text-green-400" />
               </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Our Mission</h3>
-              <p className="text-gray-600 leading-relaxed">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Our Mission</h3>
+              <p className="text-gray-600 dark:text-slate-300 leading-relaxed">
                 To provide Kashmir with the highest quality sports equipment and apparel,
                 making professional-grade gear accessible to athletes at every level. We strive
                 to support local sports communities and promote active, healthy lifestyles
                 throughout our region.
               </p>
-              <div className="mt-6 flex items-center gap-2 text-green-600">
+              <div className="mt-6 flex items-center gap-2 text-green-600 dark:text-green-400">
                 <span className="text-sm font-medium">Read more</span>
                 <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition" />
               </div>
             </div>
-            <div className="group relative bg-white rounded-2xl p-8 shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden">
+            <div className="group relative bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 rounded-2xl p-8 shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-br from-purple-500 to-pink-500 opacity-0 group-hover:opacity-5 transition duration-500"></div>
-              <div className="w-20 h-20 bg-purple-100 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition">
-                <Eye className="w-10 h-10 text-purple-600" />
+              <div className="w-20 h-20 bg-purple-100 dark:bg-purple-950/60 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition">
+                <Eye className="w-10 h-10 text-purple-600 dark:text-purple-400" />
               </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Our Vision</h3>
-              <p className="text-gray-600 leading-relaxed">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Our Vision</h3>
+              <p className="text-gray-600 dark:text-slate-300 leading-relaxed">
                 To become Kashmir's leading sports destination, recognized for our commitment
                 to quality, customer service, and community development. We envision a future
                 where every Kashmiri has access to the tools they need to pursue their athletic
                 passions.
               </p>
-              <div className="mt-6 flex items-center gap-2 text-purple-600">
+              <div className="mt-6 flex items-center gap-2 text-purple-600 dark:text-purple-400">
                 <span className="text-sm font-medium">Read more</span>
                 <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition" />
               </div>
@@ -537,26 +537,26 @@ export default function AboutPage() {
       <section id="values" className="py-24">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-2 bg-pink-100 text-pink-700 rounded-full px-4 py-1.5 mb-4">
+            <div className="inline-flex items-center gap-2 bg-pink-100 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 rounded-full px-4 py-1.5 mb-4">
               <Heart className="w-4 h-4" />
               <span className="text-sm font-medium">Our Principles</span>
             </div>
-            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">What We Stand For</h2>
-            <p className="text-xl text-gray-600">The values that drive everything we do</p>
+            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">What We Stand For</h2>
+            <p className="text-xl text-gray-600 dark:text-slate-300">The values that drive everything we do</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {values.map((value, index) => (
               <div
                 key={index}
-                className="group bg-white rounded-xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-gray-100"
+                className="group bg-white dark:bg-slate-900 rounded-xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-gray-100 dark:border-slate-800"
                 onMouseEnter={() => setHoveredCard(index)}
                 onMouseLeave={() => setHoveredCard(null)}
               >
                 <div className={`w-14 h-14 bg-gradient-to-br ${value.color} rounded-xl flex items-center justify-center mb-4 text-white group-hover:scale-110 transition duration-300`}>
                   {value.icon}
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">{value.title}</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">{value.description}</p>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">{value.title}</h3>
+                <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed">{value.description}</p>
               </div>
             ))}
           </div>
@@ -564,35 +564,35 @@ export default function AboutPage() {
       </section>
 
       {/* Why Choose Us Section */}
-      <section id="whyus" className="py-24 bg-gradient-to-b from-gray-50 to-white">
+      <section id="whyus" className="py-24 bg-gradient-to-b from-gray-50 to-white dark:from-slate-900 dark:to-slate-950">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-2 bg-orange-100 text-orange-700 rounded-full px-4 py-1.5 mb-4">
+            <div className="inline-flex items-center gap-2 bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 rounded-full px-4 py-1.5 mb-4">
               <ThumbsUp className="w-4 h-4" />
               <span className="text-sm font-medium">Why Choose Us</span>
             </div>
-            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">
               What Makes Us
               <span className="bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent"> Different</span>
             </h2>
-            <p className="text-xl text-gray-600">Experience the Sportify Kashmir advantage</p>
+            <p className="text-xl text-gray-600 dark:text-slate-300">Experience the Sportify Kashmir advantage</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {whyChooseUs.map((item, index) => (
               <div
                 key={index}
-                className="group bg-white rounded-2xl p-6 shadow-md hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 border border-gray-100"
+                className="group bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-md hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 border border-gray-100 dark:border-slate-700"
               >
                 <div className={`w-16 h-16 bg-gradient-to-br ${item.color} rounded-xl flex items-center justify-center mb-5 text-white group-hover:scale-110 transition duration-300 shadow-lg`}>
                   {item.icon}
                 </div>
                 <div className="flex justify-between items-start mb-3">
-                  <h3 className="text-xl font-bold text-gray-900">{item.title}</h3>
-                  <span className="text-xs font-semibold text-orange-500 bg-orange-50 px-2 py-1 rounded-full">{item.stat}</span>
+                  <h3 className="text-xl font-bold text-gray-900 dark:text-white">{item.title}</h3>
+                  <span className="text-xs font-semibold text-orange-600 dark:text-orange-300 bg-orange-50 dark:bg-orange-950/60 px-2 py-1 rounded-full">{item.stat}</span>
                 </div>
-                <p className="text-gray-600 text-sm leading-relaxed">{item.description}</p>
-                <div className="mt-4 pt-3 border-t border-gray-100">
-                  <div className="flex items-center gap-1 text-orange-500 text-xs font-medium">
+                <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed">{item.description}</p>
+                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-700">
+                  <div className="flex items-center gap-1 text-orange-500 dark:text-orange-400 text-xs font-medium">
                     <CheckCircle className="w-3 h-3" />
                     <span>Guaranteed</span>
                   </div>
@@ -601,25 +601,25 @@ export default function AboutPage() {
             ))}
           </div>
           
-          <div className="mt-12 bg-gradient-to-r from-orange-50 to-red-50 rounded-2xl p-8 text-center">
+          <div className="mt-12 bg-gradient-to-r from-orange-50 to-red-50 dark:from-slate-800 dark:to-slate-900 border border-orange-200/70 dark:border-slate-700 rounded-2xl p-8 text-center">
             <div className="flex flex-wrap justify-center gap-8 items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
                   <CheckCircle className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-gray-700 font-medium">100% Money Back Guarantee</span>
+                <span className="text-gray-700 dark:text-slate-100 font-medium">100% Money Back Guarantee</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
                   <Truck className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-gray-700 font-medium">Free Replacement on Damages</span>
+                <span className="text-gray-700 dark:text-slate-100 font-medium">Free Replacement on Damages</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center">
                   <RefreshCw className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-gray-700 font-medium">7-Day Return / Easy Returns</span>
+                <span className="text-gray-700 dark:text-slate-100 font-medium">7-Day Return / Easy Returns</span>
               </div>
             </div>
           </div>
@@ -654,20 +654,20 @@ export default function AboutPage() {
       </section>
 
       {/* Testimonials Section */}
-      <section className="py-24 bg-gray-50">
+      <section className="py-24 bg-gray-50 dark:bg-slate-900">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-2 bg-yellow-100 text-yellow-700 rounded-full px-4 py-1.5 mb-4">
+            <div className="inline-flex items-center gap-2 bg-yellow-100 dark:bg-yellow-950/60 text-yellow-700 dark:text-yellow-300 rounded-full px-4 py-1.5 mb-4">
               <Star className="w-4 h-4" />
               <span className="text-sm font-medium">Testimonials</span>
             </div>
-            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">What Our Customers Say</h2>
-            <p className="text-xl text-gray-600">Real stories from our satisfied community</p>
+            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">What Our Customers Say</h2>
+            <p className="text-xl text-gray-600 dark:text-slate-300">Real stories from our satisfied community</p>
           </div>
           
           <div className="max-w-4xl mx-auto">
-            <div className="relative bg-white rounded-2xl shadow-xl p-8 md:p-10">
-              <Quote className="absolute top-6 right-6 w-12 h-12 text-orange-100" />
+            <div className="relative bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 rounded-2xl shadow-xl p-8 md:p-10">
+              <Quote className="absolute top-6 right-6 w-12 h-12 text-orange-100 dark:text-slate-700" />
               <div className="flex items-center gap-4 mb-6">
                 {testimonials[currentTestimonial].image ? (
                   <img src={testimonials[currentTestimonial].image} alt="" className="w-14 h-14 rounded-full object-cover" />
@@ -677,8 +677,8 @@ export default function AboutPage() {
                   </div>
                 )}
                 <div>
-                  <h4 className="font-bold text-gray-900 text-lg">{testimonials[currentTestimonial].name}</h4>
-                  <p className="text-sm text-gray-500">{testimonials[currentTestimonial].role} • {testimonials[currentTestimonial].location}</p>
+                  <h4 className="font-bold text-gray-900 dark:text-white text-lg">{testimonials[currentTestimonial].name}</h4>
+                  <p className="text-sm text-gray-500 dark:text-slate-400">{testimonials[currentTestimonial].role} • {testimonials[currentTestimonial].location}</p>
                   <div className="flex gap-1 mt-1">
                     {[...Array(testimonials[currentTestimonial].rating)].map((_, i) => (
                       <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
@@ -686,7 +686,7 @@ export default function AboutPage() {
                   </div>
                 </div>
               </div>
-              <p className="text-gray-700 text-lg leading-relaxed italic">
+              <p className="text-gray-700 dark:text-slate-200 text-lg leading-relaxed italic">
                 "{testimonials[currentTestimonial].content}"
               </p>
               
@@ -696,7 +696,7 @@ export default function AboutPage() {
                     key={idx}
                     onClick={() => setCurrentTestimonial(idx)}
                     className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                      currentTestimonial === idx ? "w-6 bg-orange-500" : "bg-gray-300"
+                      currentTestimonial === idx ? "w-6 bg-orange-500" : "bg-gray-300 dark:bg-slate-600"
                     }`}
                   />
                 ))}
@@ -758,6 +758,19 @@ export default function AboutPage() {
         .delay-1000 { animation-delay: 1s; }
         .delay-1500 { animation-delay: 1.5s; }
         .delay-2000 { animation-delay: 2s; }
+      `}</style>
+      <style jsx global>{`
+        .dark .about-page .text-gray-900 { color: #f8fafc !important; }
+        .dark .about-page .text-gray-700 { color: #e2e8f0 !important; }
+        .dark .about-page .text-gray-600 { color: #cbd5e1 !important; }
+        .dark .about-page .text-gray-500 { color: #94a3b8 !important; }
+        .dark .about-page .bg-white { background-color: #0f172a !important; }
+        .dark .about-page .bg-gray-50 { background-color: #0f172a !important; }
+        .dark .about-page .border-gray-100,
+        .dark .about-page .border-gray-200,
+        .dark .about-page .border-gray-300 { border-color: #334155 !important; }
+        .dark .about-page .bg-orange-50,
+        .dark .about-page .bg-red-50 { background-color: rgb(67 20 7 / 0.5) !important; }
       `}</style>
     </div>
   );

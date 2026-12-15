@@ -59,10 +59,17 @@ export default function AdminProfilePage() {
 
   const resolveImg = (url?: string) => {
     if (!url) return null;
-    if (url.startsWith("http") || url.startsWith("data:")) return url;
-    if (url.startsWith("/uploads/")) return `${API_URL}${url}`;
-    return `${API_URL}/uploads/${url}`;
+    const clean = url.trim().replace(/\\/g, "/");
+    if (!clean) return null;
+    if (clean.startsWith("http") || clean.startsWith("data:") || clean.startsWith("blob:")) return clean;
+    if (clean.startsWith("/uploads/")) return `${API_URL}${clean}`;
+    if (clean.startsWith("uploads/")) return `${API_URL}/${clean}`;
+    return `${API_URL}/uploads/${clean.replace(/^\/+/, "")}`;
   };
+
+  useEffect(() => {
+    setImageError(false);
+  }, [admin?.profilePic, previewUrl]);
 
   useEffect(() => {
     fetchAdminProfile();
@@ -116,6 +123,7 @@ export default function AdminProfilePage() {
       return;
     }
 
+    setImageError(false);
     setSelectedPic(file);
     setPreviewUrl(URL.createObjectURL(file));
 
@@ -135,11 +143,15 @@ export default function AdminProfilePage() {
       }
       formData.append("profilePic", file);
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
 
       const result = await response.json();
       if (result.success) {
@@ -150,13 +162,18 @@ export default function AdminProfilePage() {
         setAdmin(updated);
         localStorage.setItem("user", JSON.stringify(updated));
         window.dispatchEvent(new Event("authUpdated"));
+        window.dispatchEvent(new Event("userUpdated"));
+        setPreviewUrl(null);
+        setSelectedPic(null);
         setImageError(false);
         toast.success("Admin photo updated successfully!", { id: toastId });
       } else {
+        setPreviewUrl(null);
         toast.error(result.message || "Failed to upload photo", { id: toastId });
       }
     } catch {
-      toast.error("Network error while uploading photo", { id: toastId });
+      setPreviewUrl(null);
+      toast.error("Server unreachable — please make sure the backend server is running on port 4000.", { id: toastId });
     } finally {
       setUploadingPhoto(false);
     }
@@ -198,11 +215,15 @@ export default function AdminProfilePage() {
         formData.append("profilePic", selectedPic);
       }
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
 
       const result = await response.json();
       if (result.success) {
@@ -216,14 +237,17 @@ export default function AdminProfilePage() {
         setAdmin(updated);
         localStorage.setItem("user", JSON.stringify(updated));
         window.dispatchEvent(new Event("authUpdated"));
+        window.dispatchEvent(new Event("userUpdated"));
         toast.success("Admin profile updated successfully!", { id: toastId });
         setForm((prev) => ({ ...prev, newPassword: "", confirmPassword: "" }));
         setSelectedPic(null);
+        setPreviewUrl(null);
+        setImageError(false);
       } else {
         toast.error(result.message || "Failed to update profile", { id: toastId });
       }
     } catch {
-      toast.error("Network error while saving profile", { id: toastId });
+      toast.error("Server unreachable — network error while saving profile", { id: toastId });
     } finally {
       setSaving(false);
     }
