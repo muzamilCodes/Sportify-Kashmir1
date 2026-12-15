@@ -42,6 +42,15 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+const ABOUT_STATS = [
+  { value: 15000, label: "Happy Customers", icon: <Smile className="w-8 h-8" />, suffix: "+", color: "from-green-500 to-emerald-600" },
+  { value: 800, label: "Products", icon: <Package className="w-8 h-8" />, suffix: "+", color: "from-blue-500 to-indigo-600" },
+  { value: 70, label: "Brands", icon: <Crown className="w-8 h-8" />, suffix: "+", color: "from-purple-500 to-pink-600" },
+  { value: 6, label: "Years", icon: <Diamond className="w-8 h-8" />, suffix: "+", color: "from-orange-500 to-red-600" },
+  { value: 99, label: "Satisfaction", icon: <ThumbsUp className="w-8 h-8" />, suffix: "%", color: "from-teal-500 to-cyan-600" },
+  { value: 24, label: "Support", icon: <Clock className="w-8 h-8" />, suffix: "/7", color: "from-rose-500 to-pink-600" },
+];
+
 export default function AboutPage() {
   const [activeSection, setActiveSection] = useState("hero");
   const [countersStarted, setCountersStarted] = useState(false);
@@ -49,16 +58,7 @@ export default function AboutPage() {
   const statsRef = useRef<HTMLElement>(null);
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
 
-  const stats = [
-    { value: 15000, label: "Happy Customers", icon: <Smile className="w-8 h-8" />, suffix: "+", color: "from-green-500 to-emerald-600" },
-    { value: 800, label: "Products", icon: <Package className="w-8 h-8" />, suffix: "+", color: "from-blue-500 to-indigo-600" },
-    { value: 70, label: "Brands", icon: <Crown className="w-8 h-8" />, suffix: "+", color: "from-purple-500 to-pink-600" },
-    { value: 6, label: "Years", icon: <Diamond className="w-8 h-8" />, suffix: "+", color: "from-orange-500 to-red-600" },
-    { value: 99, label: "Satisfaction", icon: <ThumbsUp className="w-8 h-8" />, suffix: "%", color: "from-teal-500 to-cyan-600" },
-    { value: 24, label: "Support", icon: <Clock className="w-8 h-8" />, suffix: "/7", color: "from-rose-500 to-pink-600" },
-  ];
-
-  const [countedValues, setCountedValues] = useState(stats.map(() => 0));
+  const [countedValues, setCountedValues] = useState(ABOUT_STATS.map(() => 0));
 
   const testimonials = [
     {
@@ -120,7 +120,7 @@ export default function AboutPage() {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !countersStarted) {
             setCountersStarted(true);
-            stats.forEach((stat, index) => {
+            ABOUT_STATS.forEach((stat, index) => {
               let start = 0;
               const end = stat.value;
               const duration = 2000;
@@ -160,7 +160,7 @@ export default function AboutPage() {
         observer.unobserve(statsRef.current);
       }
     };
-  }, [stats, countersStarted]);
+  }, [countersStarted]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -638,7 +638,7 @@ export default function AboutPage() {
             <p className="text-xl text-orange-100">Creating a sporting revolution across Kashmir</p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
-            {stats.map((stat, index) => (
+            {ABOUT_STATS.map((stat, index) => (
               <div key={index} className="text-center group">
                 <div className={`w-16 h-16 bg-gradient-to-br ${stat.color} rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition duration-300 shadow-lg`}>
                   {stat.icon}

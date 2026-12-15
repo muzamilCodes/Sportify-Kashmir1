@@ -64,6 +64,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
 import toast from "react-hot-toast";
 import { cachedJson } from "@/lib/clientCache";
+import { startWalletTopup } from "@/lib/walletTopup";
 import ProductImage from "@/components/ProductImage";
 import { useLanguage, LANGUAGES } from "@/context/LanguageContext";
 import dynamic from "next/dynamic";
@@ -107,12 +108,7 @@ function ProfileContent() {
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [addAmount, setAddAmount] = useState<string>("");
   const [isAddingMoney, setIsAddingMoney] = useState<boolean>(false);
-  // Sportify Pay Withdrawal & Filter State
-  const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [withdrawTargetType, setWithdrawTargetType] = useState<"bank" | "upi">("bank");
-  const [withdrawTargetId, setWithdrawTargetId] = useState("");
-  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  // Wallet activity filter
   const [txFilter, setTxFilter] = useState<"all" | "credit" | "debit">("all");
 
   const [walletTransactions, setWalletTransactions] = useState<Array<{
@@ -841,118 +837,43 @@ function ProfileContent() {
     toast.success("Sportify VPA copied to clipboard! 📋");
   };
 
-  const handleWithdrawMoney = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const num = parseFloat(withdrawAmount);
-    if (!num || isNaN(num) || num <= 0) {
-      toast.error("Please enter a valid amount to withdraw");
-      return;
-    }
-    if (num > walletBalance) {
-      toast.error(`Insufficient wallet balance! Available: ₹${walletBalance.toLocaleString("en-IN")}`);
-      return;
-    }
-
-    let targetDetail = "";
-    if (withdrawTargetType === "bank") {
-      const selectedBank = savedBankAccounts.find((b) => b._id === withdrawTargetId) || savedBankAccounts[0];
-      if (!selectedBank) {
-        toast.error("Please add a Bank Account first to withdraw money");
-        setPaymentSubTab("bank");
-        setShowAddBankForm(true);
-        return;
-      }
-      targetDetail = `${selectedBank.bankName} (${selectedBank.accountNumber.slice(-4)})`;
-    } else {
-      const selectedUpi = savedUpi.find((u) => u._id === withdrawTargetId) || savedUpi[0];
-      if (!selectedUpi) {
-        toast.error("Please link a UPI ID first to withdraw money");
-        setPaymentSubTab("upi");
-        setShowAddUpiForm(true);
-        return;
-      }
-      targetDetail = selectedUpi.vpa;
-    }
-
-    try {
-      setIsWithdrawing(true);
-      const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/user/wallet/withdraw`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          amount: num,
-          targetType: withdrawTargetType,
-          targetDetail,
-        }),
-      });
-
-      const result = await res.json();
-      if (result.success && result.data) {
-        setWalletBalance(result.data.walletBalance);
-        localStorage.setItem("sportify_wallet_balance", result.data.walletBalance.toString());
-        if (Array.isArray(result.data.walletTransactions)) {
-          setWalletTransactions(result.data.walletTransactions);
-          localStorage.setItem("sportify_wallet_transactions", JSON.stringify(result.data.walletTransactions));
-        }
-        setWithdrawAmount("");
-        setIsWithdrawOpen(false);
-        toast.success(`₹${num.toLocaleString("en-IN")} transferred successfully! 💸`);
-      } else {
-        toast.error(result.message || "Failed to process withdrawal");
-      }
-    } catch {
-      toast.error("Network error processing withdrawal");
-    } finally {
-      setIsWithdrawing(false);
-    }
-  };
-
   const handleAddWalletMoney = async (amountToAdd?: number) => {
     const amount = amountToAdd || parseFloat(addAmount);
-    if (!amount || isNaN(amount) || amount <= 0) {
-      toast.error("Please enter a valid amount to recharge");
+    if (!amount || isNaN(amount) || amount < 1 || amount > 50000) {
+      toast.error("Enter a recharge amount between ₹1 and ₹50,000");
       return;
     }
 
     try {
       setIsAddingMoney(true);
       const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/user/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ amount }),
-      });
-
-      const result = await res.json();
-      if (result.success && result.data) {
-        setWalletBalance(result.data.walletBalance);
-        localStorage.setItem("sportify_wallet_balance", result.data.walletBalance.toString());
-        if (Array.isArray(result.data.walletTransactions)) {
-          setWalletTransactions(result.data.walletTransactions);
-          localStorage.setItem("sportify_wallet_transactions", JSON.stringify(result.data.walletTransactions));
-        }
-        setAddAmount("");
-        toast.success(`₹${amount.toLocaleString('en-IN')} added to Sportify Pay successfully! 🎉`);
-        try {
-          confetti({
-            particleCount: 50,
-            spread: 60,
-            origin: { y: 0.7 },
-            colors: ["#10b981", "#f59e0b", "#3b82f6"],
-          });
-        } catch {}
-      } else {
-        toast.error(result.message || "Failed to recharge wallet");
+      if (!token) {
+        toast.error("Please sign in to add wallet money");
+        router.push("/login");
+        return;
       }
-    } catch {
-      toast.error("Network error recharging wallet");
+      const result = await startWalletTopup({
+        apiUrl: API_URL,
+        token,
+        amount,
+        customer: { name: user?.username, email: user?.email, contact: user?.mobile },
+        onSuccess: (data, message) => {
+          setWalletBalance(data.walletBalance);
+          localStorage.setItem("sportify_wallet_balance", data.walletBalance.toString());
+          if (Array.isArray(data.walletTransactions)) {
+            setWalletTransactions(data.walletTransactions as typeof walletTransactions);
+            localStorage.setItem("sportify_wallet_transactions", JSON.stringify(data.walletTransactions));
+          }
+          setAddAmount("");
+          toast.success(message || `₹${amount.toLocaleString("en-IN")} added to Sportify Pay!`);
+          try {
+            confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 }, colors: ["#10b981", "#f59e0b", "#3b82f6"] });
+          } catch {}
+        },
+      });
+      if (result.cancelled) toast("Payment cancelled", { icon: "ℹ️" });
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Wallet payment could not be completed");
     } finally {
       setIsAddingMoney(false);
     }
@@ -3019,9 +2940,12 @@ function ProfileContent() {
                         <span>⚡ Recharge Sportify Pay</span>
                       </h4>
                       <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
-                        Instant Top-up
+                        Razorpay-secured
                       </span>
                     </div>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                      Your selected UPI, card, or netbanking account is charged in Razorpay first. Balance is added only after payment verification.
+                    </p>
 
                     {/* Quick Add Chips */}
                     <div className="flex gap-2 flex-wrap">
@@ -3061,142 +2985,9 @@ function ProfileContent() {
                     </div>
                   </div>
 
-                  {/* 2.5 Withdraw / Transfer to Bank Option */}
-                  <div className="p-4 bg-blue-50/60 dark:bg-gray-800 rounded-2xl border border-blue-200 dark:border-blue-900/40 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs sm:text-sm font-extrabold text-blue-950 dark:text-blue-200 flex items-center gap-1.5">
-                        <Landmark size={15} className="text-blue-500" />
-                        <span>Withdraw / Payout to Bank</span>
-                      </h4>
-                      <button
-                        type="button"
-                        onClick={() => setIsWithdrawOpen(!isWithdrawOpen)}
-                        className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        {isWithdrawOpen ? "Close Payout" : "Withdraw Funds →"}
-                      </button>
-                    </div>
-
-                    {isWithdrawOpen && (
-                      <div className="space-y-3 pt-2 border-t border-blue-100 dark:border-gray-700 animate-in fade-in duration-150">
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setWithdrawTargetType("bank")}
-                            className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                              withdrawTargetType === "bank"
-                                ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                : "bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600"
-                            }`}
-                          >
-                            <Landmark size={13} />
-                            <span>Bank Account ({savedBankAccounts.length})</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setWithdrawTargetType("upi")}
-                            className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                              withdrawTargetType === "upi"
-                                ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                : "bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600"
-                            }`}
-                          >
-                            <QrCode size={13} />
-                            <span>UPI ID ({savedUpi.length})</span>
-                          </button>
-                        </div>
-
-                        {withdrawTargetType === "bank" ? (
-                          savedBankAccounts.length === 0 ? (
-                            <div className="p-3 bg-white dark:bg-gray-700 rounded-xl text-center text-xs text-gray-600 dark:text-gray-300 space-y-1">
-                              <p>No saved bank account found.</p>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPaymentSubTab("bank");
-                                  setShowAddBankForm(true);
-                                }}
-                                className="text-blue-600 dark:text-blue-400 font-bold underline"
-                              >
-                                + Link Bank Account
-                              </button>
-                            </div>
-                          ) : (
-                            <div>
-                              <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
-                                Select Destination Bank
-                              </label>
-                              <select
-                                value={withdrawTargetId}
-                                onChange={(e) => setWithdrawTargetId(e.target.value)}
-                                className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl outline-none text-xs font-semibold text-gray-900 dark:text-white"
-                              >
-                                {savedBankAccounts.map((b) => (
-                                  <option key={b._id} value={b._id}>
-                                    {b.bankName} - {b.accountNumber} ({b.accountHolder})
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )
-                        ) : (
-                          savedUpi.length === 0 ? (
-                            <div className="p-3 bg-white dark:bg-gray-700 rounded-xl text-center text-xs text-gray-600 dark:text-gray-300 space-y-1">
-                              <p>No saved UPI ID found.</p>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPaymentSubTab("upi");
-                                  setShowAddUpiForm(true);
-                                }}
-                                className="text-blue-600 dark:text-blue-400 font-bold underline"
-                              >
-                                + Link UPI ID
-                              </button>
-                            </div>
-                          ) : (
-                            <div>
-                              <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
-                                Select Destination UPI
-                              </label>
-                              <select
-                                value={withdrawTargetId}
-                                onChange={(e) => setWithdrawTargetId(e.target.value)}
-                                className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl outline-none text-xs font-semibold text-gray-900 dark:text-white"
-                              >
-                                {savedUpi.map((u) => (
-                                  <option key={u._id} value={u._id}>
-                                    {u.vpa} ({u.provider})
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )
-                        )}
-
-                        <div className="flex items-center gap-2">
-                          <div className="relative flex-1">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-300 font-bold text-sm">₹</span>
-                            <input
-                              type="number"
-                              placeholder="Amount to withdraw"
-                              value={withdrawAmount}
-                              onChange={(e) => setWithdrawAmount(e.target.value)}
-                              className="w-full pl-8 pr-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl outline-none text-xs font-bold text-gray-900 dark:text-white placeholder-gray-400"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleWithdrawMoney()}
-                            disabled={isWithdrawing}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer active:scale-95 disabled:opacity-50 flex items-center gap-1.5"
-                          >
-                            {isWithdrawing ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-                            <span>{isWithdrawing ? "Transferring..." : "Transfer Now"}</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                  <div className="p-4 bg-blue-50/60 dark:bg-gray-800 rounded-2xl border border-blue-200 dark:border-blue-900/40">
+                    <p className="text-xs font-bold text-blue-950 dark:text-blue-200">Wallet balance is for Sportify product purchases.</p>
+                    <p className="text-[11px] text-blue-700 dark:text-blue-300 mt-1">Bank and UPI withdrawals are not offered, so no balance is debited for an unprocessed payout.</p>
                   </div>
 
                   {/* 3. Linked Account Information Box */}

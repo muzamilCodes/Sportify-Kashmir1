@@ -4,6 +4,7 @@ import { ArrowRight, CreditCard, History, Loader2, Plus, RefreshCw, ShieldCheck,
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { startWalletTopup } from "@/lib/walletTopup";
 
 export default function EFundsPage() {
   const [loading, setLoading] = useState(true);
@@ -67,25 +68,27 @@ export default function EFundsPage() {
 
     try {
       setRecharging(true);
-      const res = await fetch(`${API_URL}/user/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const result = await startWalletTopup({
+        apiUrl: API_URL,
+        token,
+        amount: num,
+        onSuccess: (data, message) => {
+          setWalletBalance(Number(data.walletBalance));
+          setTransactions(Array.isArray(data.walletTransactions) ? data.walletTransactions : []);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("sportify_wallet_balance", String(data.walletBalance));
+            localStorage.setItem("sportify_wallet_transactions", JSON.stringify(data.walletTransactions));
+          }
+          toast.success(message || `Added ₹${num.toLocaleString("en-IN")} to wallet!`);
         },
-        body: JSON.stringify({ amount: num, paymentMethod: "Instant Sportify Pay Top-Up" }),
       });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        setWalletBalance(Number(json.data?.walletBalance ?? walletBalance + num));
-        setTransactions(Array.isArray(json.data?.walletTransactions) ? json.data.walletTransactions : transactions);
+      if (!result.cancelled) {
         setRechargeAmount("");
-        toast.success(json.message || `Added ₹${num.toLocaleString("en-IN")} to wallet!`);
       } else {
-        toast.error(json.message || "Could not recharge wallet");
+        toast("Payment cancelled", { icon: "ℹ️" });
       }
-    } catch {
-      toast.error("Network error recharging wallet");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Wallet payment could not be completed");
     } finally {
       setRecharging(false);
     }
@@ -180,7 +183,7 @@ export default function EFundsPage() {
                 <Plus className="w-5 h-5 text-orange-500" /> Quick Wallet Top-Up
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                Add instant balance for Express Checkout
+                Pay securely through Razorpay; balance appears only after payment verification.
               </p>
               <div className="mt-4">
                 <label htmlFor="efunds-recharge" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">

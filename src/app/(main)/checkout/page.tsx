@@ -90,7 +90,7 @@ export default function CheckoutPage() {
   const [isRazorpayLoaded, setIsRazorpayLoaded] = useState(false);
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cod" | "razorpay">("razorpay");
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "razorpay" | "wallet">("razorpay");
   const [codFee, setCodFee] = useState<number>(0);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState<number>(999);
   const [deliveryDate, setDeliveryDate] = useState("");
@@ -1224,6 +1224,10 @@ const processRazorpayPayment = async () => {
 const handlePayment = () => {
   if (paymentMethod === "cod") {
     placeOrderCOD();
+  } else if (paymentMethod === "wallet") {
+    setSelectedSavedType("wallet");
+    setSelectedSavedId("wallet");
+    void processSavedMethodCheckout();
   } else if (tempSavedCheckoutEnabled) {
     void processSavedMethodCheckout();
   } else {
@@ -1937,6 +1941,44 @@ return (
                   </div>
                 )}
               </div>
+
+              <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "wallet" ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
+                <input
+                  type="radio"
+                  name="payment"
+                  value="wallet"
+                  checked={paymentMethod === "wallet"}
+                  onChange={() => {
+                    setPaymentMethod("wallet");
+                    setSelectedSavedType("wallet");
+                    setSelectedSavedId("wallet");
+                  }}
+                  className="w-4 h-4 text-emerald-600"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-5 h-5 text-emerald-600" />
+                      <span className="font-medium text-gray-900 dark:text-white">Sportify Pay Wallet</span>
+                    </div>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${walletBalance >= grandTotal ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"}`}>
+                      ₹{walletBalance.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    {walletBalance >= grandTotal
+                      ? `Pay ₹${grandTotal.toFixed(2)} from your verified wallet balance`
+                      : `Need ₹${Math.max(0, grandTotal - walletBalance).toFixed(2)} more — top up before placing this order`}
+                  </p>
+                </div>
+                <Link
+                  href="/profile?tab=wallet"
+                  onClick={(event) => event.stopPropagation()}
+                  className="shrink-0 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+                >
+                  Top up
+                </Link>
+              </label>
 
               <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "cod" ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
                 <input
