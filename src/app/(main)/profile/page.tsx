@@ -64,6 +64,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
 import toast from "react-hot-toast";
 import { cachedJson } from "@/lib/clientCache";
+import { handleAuthResponse } from "@/lib/authGuard";
 import { startWalletTopup } from "@/lib/walletTopup";
 import ProductImage from "@/components/ProductImage";
 import { useLanguage, LANGUAGES } from "@/context/LanguageContext";
@@ -222,7 +223,7 @@ function ProfileContent() {
   // Resolve profile picture URL
   const getImageUrl = (url: string | undefined) => {
     if (!url) return null;
-    if (url.startsWith("http")) return url;
+    if (url.startsWith("http") || url.startsWith("data:") || url.startsWith("blob:")) return url;
     if (url.startsWith("/uploads/")) return `${API_URL}${url}`;
     return `${API_URL}/uploads/${url}`;
   };
@@ -274,12 +275,39 @@ function ProfileContent() {
     }
   }, [tabParam]);
 
+  const hydrateFormsFromUser = (profileUser: UserProfile) => {
+    setEditForm({
+      username: profileUser.username || "",
+      email: profileUser.email || "",
+      mobile: profileUser.mobile || "",
+      city: "",
+      pincode: "",
+      newPassword: "",
+      confirmPassword: "",
+      currentPassword: "",
+      sportsInterests: profileUser.sportsInterests || [],
+    });
+    setSecurityForm({
+      username: profileUser.username || "",
+      email: profileUser.email || "",
+      mobile: profileUser.mobile || "",
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    if (profileUser.sportsInterests) {
+      setSelectedSports(profileUser.sportsInterests);
+    }
+  };
+
   useEffect(() => {
     setMounted(true);
     try {
       const savedUser = localStorage.getItem("user");
       if (savedUser) {
-        setUser(JSON.parse(savedUser));
+        const parsedUser = JSON.parse(savedUser) as UserProfile;
+        setUser(parsedUser);
+        hydrateFormsFromUser(parsedUser);
         setLoading(false);
       }
       const savedBal = localStorage.getItem("sportify_wallet_balance");
@@ -312,6 +340,7 @@ function ProfileContent() {
       const res = await fetch(`${API_URL}/user/payment-methods`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (handleAuthResponse(res) || !res.ok) return;
       const result = await res.json();
       if (result.success && result.data) {
         setSavedCards(result.data.savedCards || []);
@@ -326,8 +355,8 @@ function ProfileContent() {
           localStorage.setItem("sportify_wallet_transactions", JSON.stringify(result.data.walletTransactions));
         }
       }
-    } catch (err) {
-      console.error("Failed to load payment methods:", err);
+    } catch {
+      // Backend may be offline/restarting; keep cached wallet & account state cleanly without triggering dev overlays
     } finally {
       setLoadingPaymentMethods(false);
     }
@@ -533,37 +562,17 @@ function ProfileContent() {
       const response = await fetch(`${API_URL}/user/verify`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (handleAuthResponse(response) || !response.ok) return;
 
       const result = await response.json();
       const profileUser = result.payload || result.user || result.data;
       if (profileUser) {
         setUser(profileUser);
         localStorage.setItem("user", JSON.stringify(profileUser));
-        setEditForm({
-          username: profileUser.username || "",
-          email: profileUser.email || "",
-          mobile: profileUser.mobile || "",
-          city: "",
-          pincode: "",
-          newPassword: "",
-          confirmPassword: "",
-          currentPassword: "",
-          sportsInterests: profileUser.sportsInterests || [],
-        });
-        setSecurityForm({
-          username: profileUser.username || "",
-          email: profileUser.email || "",
-          mobile: profileUser.mobile || "",
-          currentPassword: "",
-          newPassword: "",
-          confirmPassword: "",
-        });
-        if (profileUser.sportsInterests) {
-          setSelectedSports(profileUser.sportsInterests);
-        }
+        hydrateFormsFromUser(profileUser);
       }
-    } catch (error) {
-      console.error("Error fetching profile:", error);
+    } catch {
+      // Backend unreachable; cached profile remains visible without blocking the page
     } finally {
       setLoading(false);
     }
