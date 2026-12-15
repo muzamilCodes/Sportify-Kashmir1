@@ -103,6 +103,11 @@ const userSchema = new mongoose.Schema(
         date: { type: String },
         status: { type: String, default: "Completed" },
         paymentMethod: { type: String, default: "UPI / NetBanking" },
+        // Gateway references make a top-up auditable and prevent the same
+        // successful payment from being credited more than once.
+        razorpayOrderId: { type: String },
+        razorpayPaymentId: { type: String },
+        razorpaySignature: { type: String },
         createdAt: { type: Date, default: Date.now },
       },
     ],

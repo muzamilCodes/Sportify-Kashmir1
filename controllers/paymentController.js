@@ -61,6 +61,21 @@ function extractRazorpayErrorMessage(error, fallback) {
   );
 }
 
+function getWalletTopupAmount(rawAmount) {
+  const amount = Number(rawAmount);
+  if (!Number.isFinite(amount) || amount < 1 || amount > 50000) return null;
+  return Math.round(amount * 100) / 100;
+}
+
+function walletLedgerDate() {
+  return new Date().toLocaleDateString("en-IN", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 // Startup check log (safe: never prints secrets)
 if (isValidRazorpayConfig()) {
   console.log("✅ Razorpay initialized");
@@ -81,19 +96,166 @@ exports.getPaymentConfig = async (_req, res) => {
   });
 };
 
+// Wallet balance may only be credited after Razorpay confirms a captured payment.
+// The client never receives an endpoint that can directly add an arbitrary balance.
+exports.createWalletTopupOrder = async (req, res) => {
+  try {
+    const amount = getWalletTopupAmount(req.body?.amount);
+    if (!amount) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a wallet top-up amount between ₹1 and ₹50,000.",
+      });
+    }
+
+    const razorpay = getRazorpayClient();
+    if (!razorpay) {
+      return res.status(503).json({
+        success: false,
+        message: "Wallet payments are not configured yet. Please contact support.",
+      });
+    }
+
+    const user = await User.findById(req.userId).select("username email mobile").lean();
+    if (!user) return res.status(404).json({ success: false, message: "User account not found" });
+
+    const amountInPaise = Math.round(amount * 100);
+    const order = await razorpay.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: `wal_${String(req.userId).slice(-6)}_${Date.now()}`,
+      payment_capture: 1,
+      notes: {
+        purpose: "sportify_wallet_topup",
+        userId: String(req.userId),
+        amount: String(amount),
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: String(process.env.RAZORPAY_KEY_ID).trim(),
+        customer: { name: user.username, email: user.email, contact: user.mobile },
+      },
+    });
+  } catch (error) {
+    console.error("Wallet top-up order error:", error?.error || error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: extractRazorpayErrorMessage(error, "Could not start wallet payment"),
+    });
+  }
+};
+
+exports.verifyWalletTopup = async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ success: false, message: "Missing wallet payment verification details" });
+    }
+
+    const razorpay = getRazorpayClient();
+    if (!razorpay) {
+      return res.status(503).json({ success: false, message: "Wallet payments are not configured yet." });
+    }
+
+    const hmac = crypto.createHmac("sha256", String(process.env.RAZORPAY_KEY_SECRET).trim());
+    hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
+    const expectedSignature = hmac.digest("hex");
+    const receivedSignature = Buffer.from(String(razorpay_signature), "utf8");
+    const expectedSignatureBuffer = Buffer.from(expectedSignature, "utf8");
+    if (
+      receivedSignature.length !== expectedSignatureBuffer.length ||
+      !crypto.timingSafeEqual(receivedSignature, expectedSignatureBuffer)
+    ) {
+      return res.status(400).json({ success: false, message: "Invalid wallet payment signature" });
+    }
+
+    const [gatewayOrder, gatewayPayment] = await Promise.all([
+      razorpay.orders.fetch(razorpay_order_id),
+      razorpay.payments.fetch(razorpay_payment_id),
+    ]);
+    const amount = getWalletTopupAmount(Number(gatewayOrder.amount) / 100);
+    if (
+      !amount ||
+      gatewayOrder.currency !== "INR" ||
+      gatewayPayment.status !== "captured" ||
+      Number(gatewayPayment.amount) !== Number(gatewayOrder.amount) ||
+      String(gatewayOrder.notes?.purpose || "") !== "sportify_wallet_topup" ||
+      String(gatewayOrder.notes?.userId || "") !== String(req.userId)
+    ) {
+      return res.status(400).json({ success: false, message: "This payment cannot be used to add wallet balance" });
+    }
+
+    const existingCredit = await User.findOne({
+      _id: req.userId,
+      "walletTransactions.razorpayPaymentId": razorpay_payment_id,
+    }).select("walletBalance walletTransactions");
+    if (existingCredit) {
+      return res.status(200).json({
+        success: true,
+        message: "Wallet top-up was already credited",
+        data: { walletBalance: existingCredit.walletBalance || 0, walletTransactions: existingCredit.walletTransactions || [] },
+      });
+    }
+
+    const credit = {
+      title: "Sportify Pay Wallet Top-up",
+      type: "credit",
+      amount,
+      date: walletLedgerDate(),
+      status: "Completed",
+      paymentMethod: `Razorpay ${String(gatewayPayment.method || "online").toUpperCase()}`,
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+      createdAt: new Date(),
+    };
+    const user = await User.findOneAndUpdate(
+      { _id: req.userId, "walletTransactions.razorpayPaymentId": { $ne: razorpay_payment_id } },
+      { $inc: { walletBalance: amount }, $push: { walletTransactions: { $each: [credit], $position: 0 } } },
+      { new: true }
+    ).select("walletBalance walletTransactions");
+
+    if (!user) {
+      const alreadyCredited = await User.findOne({
+        _id: req.userId,
+        "walletTransactions.razorpayPaymentId": razorpay_payment_id,
+      }).select("walletBalance walletTransactions");
+      if (alreadyCredited) {
+        return res.status(200).json({
+          success: true,
+          message: "Wallet top-up was already credited",
+          data: { walletBalance: alreadyCredited.walletBalance || 0, walletTransactions: alreadyCredited.walletTransactions || [] },
+        });
+      }
+      return res.status(404).json({ success: false, message: "User account not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `₹${amount.toLocaleString("en-IN")} added to Sportify Pay`,
+      data: { walletBalance: user.walletBalance || 0, walletTransactions: user.walletTransactions || [] },
+    });
+  } catch (error) {
+    console.error("Wallet top-up verification error:", error?.error || error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: extractRazorpayErrorMessage(error, "Wallet payment verification failed"),
+    });
+  }
+};
+
 exports.checkoutWithSavedMethod = async (req, res) => {
   let walletDebited = false;
   let debitedAmount = 0;
   let debitedTxId = null;
 
   try {
-    if (!isTempSavedCheckoutEnabled()) {
-      return res.status(403).json({
-        success: false,
-        message: "Temporary saved-account checkout is disabled while live Razorpay payments are active.",
-      });
-    }
-
     const userId = req.userId;
     const {
       shippingAddressId,
@@ -106,6 +268,16 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid payment instrument type. Choose ATM Card, UPI, Bank Account, or Wallet.",
+      });
+    }
+
+    // Cards/UPI/banks entered as "saved" instruments are a local temporary
+    // checkout only. The internal wallet remains available in both modes,
+    // because its balance was funded through a verified Razorpay top-up.
+    if (!isTempSavedCheckoutEnabled() && instrumentType !== "wallet") {
+      return res.status(403).json({
+        success: false,
+        message: "Saved-account checkout is disabled while live Razorpay payments are active. Choose Online Payment instead.",
       });
     }
 

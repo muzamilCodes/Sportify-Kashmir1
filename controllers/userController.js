@@ -824,44 +824,10 @@ exports.getPaymentMethods = async (req, res) => {
 };
 
 exports.rechargeWallet = async (req, res) => {
-  try {
-    const { amount, paymentMethod } = req.body;
-    const numAmount = parseFloat(amount);
-    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
-      return res.status(400).json({ success: false, message: "Please enter a valid amount" });
-    }
-
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
-
-    const newTx = {
-      title: "Sportify Pay Wallet Recharge (UPI/Card)",
-      type: "credit",
-      amount: numAmount,
-      date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
-      status: "Completed",
-      paymentMethod: paymentMethod || "UPI / Card Instant Recharge",
-      createdAt: new Date(),
-    };
-
-    user.walletBalance = (user.walletBalance || 0) + numAmount;
-    if (!Array.isArray(user.walletTransactions)) {
-      user.walletTransactions = [];
-    }
-    user.walletTransactions.unshift(newTx);
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: `₹${numAmount.toLocaleString('en-IN')} added to wallet successfully`,
-      data: {
-        walletBalance: user.walletBalance,
-        walletTransactions: user.walletTransactions,
-      },
-    });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
+  return res.status(410).json({
+    success: false,
+    message: "Direct wallet credits are disabled. Start a verified Razorpay top-up instead.",
+  });
 };
 
 exports.addSavedCard = async (req, res) => {
@@ -1022,55 +988,10 @@ exports.deleteSavedBankAccount = async (req, res) => {
 
 
 exports.withdrawWallet = async (req, res) => {
-  try {
-    const { amount, targetType, targetDetail } = req.body;
-    const numAmount = parseFloat(amount);
-    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
-      return res.status(400).json({ success: false, message: "Please enter a valid withdrawal amount" });
-    }
-
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
-
-    const currentBalance = user.walletBalance || 0;
-    if (currentBalance < numAmount) {
-      return res.status(400).json({
-        success: false,
-        message: "Insufficient wallet balance. Available: ₹" + currentBalance.toLocaleString("en-IN"),
-      });
-    }
-
-    const targetDesc = targetDetail ? " (" + targetDetail + ")" : "";
-    const methodDesc = targetType === "upi" ? "UPI Instant Payout" + targetDesc : "Bank Transfer IMPS" + targetDesc;
-
-    const newTx = {
-      title: "Sportify Pay Withdrawal" + targetDesc,
-      type: "debit",
-      amount: numAmount,
-      date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
-      status: "Completed",
-      paymentMethod: methodDesc,
-      createdAt: new Date(),
-    };
-
-    user.walletBalance = currentBalance - numAmount;
-    if (!Array.isArray(user.walletTransactions)) {
-      user.walletTransactions = [];
-    }
-    user.walletTransactions.unshift(newTx);
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "₹" + numAmount.toLocaleString("en-IN") + " withdrawn successfully to " + (targetType === "upi" ? "UPI ID" : "Bank Account"),
-      data: {
-        walletBalance: user.walletBalance,
-        walletTransactions: user.walletTransactions,
-      },
-    });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
+  return res.status(410).json({
+    success: false,
+    message: "Wallet withdrawals are unavailable. Sportify Pay balance can be used for product purchases.",
+  });
 };
 
 // ===================== ABANDONED CART & WISHLIST PRICE-DROP ALERTS =====================
