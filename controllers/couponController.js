@@ -6,6 +6,26 @@ const { calculateCouponDiscount } = require("../utilities/couponHelper");
 
 const DEVICE_COOKIE_NAME = "sk_spin_device";
 
+function getSpinCooldownMs() {
+  if (SPIN_WHEEL_CONFIG.enforceSingleSpinLifetime) return 0;
+  const days = Number(SPIN_WHEEL_CONFIG.cooldownDays ?? 0);
+  return days > 0 ? days * 24 * 60 * 60 * 1000 : 0;
+}
+
+function isSpinInCooldown(record) {
+  if (!record) return false;
+  const cooldownMs = getSpinCooldownMs();
+  if (cooldownMs <= 0) return true; // Lifetime single spin per account/device
+  if (!record.createdAt) return true;
+  return new Date(record.createdAt).getTime() + cooldownMs > Date.now();
+}
+
+function getNextSpinAt(record) {
+  const cooldownMs = getSpinCooldownMs();
+  if (cooldownMs <= 0 || !record?.createdAt) return null;
+  return new Date(new Date(record.createdAt).getTime() + cooldownMs);
+}
+
 function extractClientIp(req) {
   const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
   return fwd || req.ip || req.connection?.remoteAddress || "";
@@ -259,6 +279,9 @@ exports.getSpinConfig = async (_req, res) => {
       enabled: SPIN_WHEEL_CONFIG.enabled,
       autoOpenDelayMs: SPIN_WHEEL_CONFIG.autoOpenDelayMs,
       installPromptDelayMs: SPIN_WHEEL_CONFIG.installPromptDelayMs,
+      singleSpinLifetime: Boolean(SPIN_WHEEL_CONFIG.enforceSingleSpinLifetime),
+      cooldownDays: Number(SPIN_WHEEL_CONFIG.cooldownDays ?? 0),
+      winningProbabilityPercent: Number(SPIN_WHEEL_CONFIG.winningProbabilityPercent ?? 20),
       slices: SPIN_WHEEL_CONFIG.slices.map((s) => ({
         id: s.id,
         label: s.label,
@@ -294,10 +317,10 @@ exports.getSpinStatus = async (req, res) => {
       });
     }
 
-    if (!existing) {
+    if (!existing || !isSpinInCooldown(existing)) {
       return res.status(200).json({
         success: true,
-        data: { hasSpun: false, deviceId, record: null },
+        data: { hasSpun: false, deviceId, record: null, nextSpinAt: null },
       });
     }
 
@@ -311,6 +334,7 @@ exports.getSpinStatus = async (req, res) => {
       data: {
         hasSpun: true,
         deviceId,
+        nextSpinAt: getNextSpinAt(existing),
         record: {
           sliceId: existing.sliceId,
           sliceIndex: existing.sliceIndex,
@@ -342,11 +366,11 @@ exports.generateSpinCoupon = async (req, res) => {
     const fingerprintHash = buildFingerprintHash(req);
 
     const existing = await findExistingSpin({ userId, deviceId, fingerprintHash });
-    if (existing) {
+    if (existing && isSpinInCooldown(existing)) {
       return res.status(200).json({
         success: true,
         alreadySpun: true,
-        message: "You have already used your spin!",
+        message: "Each user or device can spin the wheel only once.",
         data: {
           sliceId: existing.sliceId,
           sliceIndex: existing.sliceIndex,
@@ -358,6 +382,7 @@ exports.generateSpinCoupon = async (req, res) => {
           code: existing.couponCode || "",
           expiresAt: existing.expiresAt,
           deviceId,
+          nextSpinAt: getNextSpinAt(existing),
         },
       });
     }

@@ -8,6 +8,10 @@ const SPIN_WHEEL_CONFIG = {
   autoOpenDelayMs: 20000,
   // Install App popup must wait at least 45s (and until Spin Wheel has finished/closed)
   installPromptDelayMs: 45000,
+  // Strict 1 spin per user/device total (no weekly reset); only 20% of attempts win.
+  enforceSingleSpinLifetime: true,
+  cooldownDays: 0,
+  winningProbabilityPercent: 20,
   // Maximum coupon discount cap for percentage rewards
   defaultMaxDiscountAmount: 1500,
   // Slices (even 60-degree sectors; probability is controlled by `weight`)
@@ -20,7 +24,7 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 500,
       minOrderValue: 499,
       validityHours: 48,
-      weight: 20,
+      weight: 5,
       bg: "#F97316",
       color: "#FFFFFF",
       icon: "🏏",
@@ -34,7 +38,7 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 99,
       minOrderValue: 499,
       validityHours: 48,
-      weight: 20,
+      weight: 4,
       bg: "#0F172A",
       color: "#F8FAFC",
       icon: "🚚",
@@ -48,7 +52,7 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 1000,
       minOrderValue: 999,
       validityHours: 48,
-      weight: 15,
+      weight: 3,
       bg: "#16A34A",
       color: "#FFFFFF",
       icon: "🔥",
@@ -62,7 +66,7 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 0,
       minOrderValue: 0,
       validityHours: 0,
-      weight: 15,
+      weight: 80,
       bg: "#475569",
       color: "#FFFFFF",
       icon: "🎯",
@@ -76,7 +80,7 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 100,
       minOrderValue: 999,
       validityHours: 48,
-      weight: 15,
+      weight: 3,
       bg: "#DC2626",
       color: "#FFFFFF",
       icon: "🏆",
@@ -90,7 +94,7 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 500,
       minOrderValue: 499,
       validityHours: 48,
-      weight: 15,
+      weight: 5,
       bg: "#EA580C",
       color: "#FFFFFF",
       icon: "⚡",
@@ -100,22 +104,43 @@ const SPIN_WHEEL_CONFIG = {
 };
 
 function pickWeightedSlice(slices = SPIN_WHEEL_CONFIG.slices) {
-  const valid = slices.filter((s) => Number(s.weight) > 0);
-  const totalWeight = valid.reduce((sum, s) => sum + Number(s.weight), 0);
+  const indexed = slices.map((slice, sliceIndex) => ({ slice, sliceIndex }));
+  const losingPool = indexed.filter((entry) => entry.slice.discountType === "None");
+  const winningPool = indexed.filter(
+    (entry) => entry.slice.discountType !== "None" && Number(entry.slice.weight) > 0
+  );
+
+  const winPercent = Math.max(
+    0,
+    Math.min(100, Number(SPIN_WHEEL_CONFIG.winningProbabilityPercent ?? 20))
+  );
+
+  // Enforce explicit overall win rate (e.g. 20% win / 80% Try Again) regardless of slice weights
+  if (winningPool.length > 0 && losingPool.length > 0) {
+    const roll = Math.random() * 100;
+    if (roll >= winPercent) {
+      return losingPool[Math.floor(Math.random() * losingPool.length)];
+    }
+  }
+
+  const pool = winningPool.length > 0 ? winningPool : indexed;
+  const totalWeight = pool.reduce(
+    (sum, entry) => sum + Math.max(0, Number(entry.slice.weight || 0)),
+    0
+  );
   if (totalWeight <= 0) {
-    const idx = Math.floor(Math.random() * slices.length);
-    return { slice: slices[idx], sliceIndex: idx };
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   let roll = Math.random() * totalWeight;
-  for (let i = 0; i < slices.length; i += 1) {
-    const w = Math.max(0, Number(slices[i].weight || 0));
+  for (const entry of pool) {
+    const w = Math.max(0, Number(entry.slice.weight || 0));
     if (roll < w) {
-      return { slice: slices[i], sliceIndex: i };
+      return entry;
     }
     roll -= w;
   }
-  return { slice: slices[0], sliceIndex: 0 };
+  return pool[0];
 }
 
 module.exports = {

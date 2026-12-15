@@ -25,10 +25,18 @@ try {
 }
 
 const fileFilter = (req, file, cb) => {
-  const allowedExtensions = new Set([".jpeg", ".jpg", ".png", ".webp"]);
-  const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-  const extname = allowedExtensions.has(path.extname(file.originalname).toLowerCase());
-  const mimetype = allowedMimeTypes.has(file.mimetype);
+  const allowedExtensions = new Set([".jpeg", ".jpg", ".png", ".webp", ".jfif", ".gif", ".avif"]);
+  const allowedMimeTypes = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/pjpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/avif",
+  ]);
+  const extname = !file.originalname || !path.extname(file.originalname) || allowedExtensions.has(path.extname(file.originalname).toLowerCase());
+  const mimetype = allowedMimeTypes.has(String(file.mimetype || "").toLowerCase());
 
   if (mimetype && extname) {
     return cb(null, true);

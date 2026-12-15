@@ -1,9 +1,86 @@
+const fs = require("fs");
+const path = require("path");
 const { User } = require("../models/userModel");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const cloudinary = require("../utilities/cloudinary");
 const sendEmail = require("../utilities/emailService");
 const { sendAdminNewUserNotification, sendUserWelcomeNotification } = require("../utilities/notificationService");
 require("dotenv").config();
+
+function getUploadedProfileFile(req) {
+  if (req.file) return req.file;
+  if (Array.isArray(req.files)) {
+    return req.files.find((file) => ["profilePic", "profilePicture"].includes(file.fieldname)) || req.files[0];
+  }
+  if (req.files && typeof req.files === "object") {
+    const files = Object.values(req.files).flat();
+    return files.find((file) => ["profilePic", "profilePicture"].includes(file.fieldname)) || files[0];
+  }
+  return null;
+}
+
+async function uploadProfileImage(file) {
+  if (!file) return undefined;
+
+  // Prefer Cloudinary CDN so profile photos persist across deploys and work from any origin
+  if (process.env.CLOUD_NAME && process.env.CLOUD_API_KEY && process.env.CLOUD_API_SECRET) {
+    try {
+      if (file.path) {
+        const uploadPromise = cloudinary.uploader.upload(file.path, {
+          folder: "sportify/profiles",
+          resource_type: "image",
+        });
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Cloudinary upload timeout (8s)")), 8000)
+        );
+        const uploadRes = await Promise.race([uploadPromise, timeoutPromise]);
+        if (uploadRes && uploadRes.secure_url) {
+          return uploadRes.secure_url;
+        }
+      } else if (file.buffer) {
+        const uploadRes = await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("Cloudinary stream timeout (8s)")), 8000);
+          const stream = cloudinary.uploader.upload_stream(
+            { folder: "sportify/profiles", resource_type: "image" },
+            (error, result) => {
+              clearTimeout(timeout);
+              if (error) return reject(error);
+              resolve(result);
+            }
+          );
+          stream.end(file.buffer);
+        });
+        if (uploadRes && uploadRes.secure_url) {
+          return uploadRes.secure_url;
+        }
+      }
+    } catch (err) {
+      console.warn("⚠️ Cloudinary profile upload fallback to local/base64:", err?.message || err);
+    }
+  }
+
+  if (file.filename) {
+    return `/uploads/${file.filename}`;
+  }
+
+  if (file.buffer) {
+    try {
+      const uploadDir = path.join(__dirname, "../uploads");
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      const ext = path.extname(file.originalname || ".jpg") || ".jpg";
+      const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+      fs.writeFileSync(path.join(uploadDir, filename), file.buffer);
+      return `/uploads/${filename}`;
+    } catch {
+      return `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
+    }
+  }
+
+  return undefined;
+}
 
 // ===================== REGISTER =====================
 exports.register = async (req, res) => {
@@ -53,12 +130,8 @@ exports.register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const uploadedFile = req.file || (Array.isArray(req.files) ? req.files[0] : (req.files?.profilePicture?.[0] || req.files?.profilePic?.[0]));
-    const profilePic = uploadedFile
-      ? (uploadedFile.filename
-          ? `/uploads/${uploadedFile.filename}`
-          : `data:${uploadedFile.mimetype};base64,${uploadedFile.buffer.toString("base64")}`)
-      : undefined;
+    const uploadedFile = getUploadedProfileFile(req);
+    const profilePic = uploadedFile ? await uploadProfileImage(uploadedFile) : undefined;
 
     const targetUser = await User.create({
       username: String(username).trim(),
@@ -207,10 +280,9 @@ exports.updateProfile = async (req, res) => {
       mobile: mobile || undefined,
     };
 
-    if (req.file) {
-      updateData.profilePic = req.file.filename
-        ? `/uploads/${req.file.filename}`
-        : `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+    const uploadedProfile = getUploadedProfileFile(req);
+    if (uploadedProfile) {
+      updateData.profilePic = await uploadProfileImage(uploadedProfile);
     }
 
     // Secure Password Update within Login & Security
@@ -241,7 +313,9 @@ exports.updateProfile = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Profile updated",
+      payload: updatedUser,
       user: updatedUser,
+      profilePic: updatedUser?.profilePic,
     });
 
   } catch (error) {
@@ -520,24 +594,33 @@ exports.changeUsername = async (req, res) => {
     const userId = req.userId;
     const { username, email, mobile } = req.body;
     if (!userId) return res.status(401).json({ success: false, message: "Not authenticated" });
-    if (!username || !email) return res.status(400).json({ success: false, message: "Username and email required" });
-    
-    const cleanEmail = email.toLowerCase().trim();
-    const cleanUsername = username.trim();
+
+    const existingUser = await User.findById(userId);
+    if (!existingUser) return res.status(404).json({ success: false, message: "User not found" });
+
+    const cleanUsername = String(username || existingUser.username || "").trim();
+    const cleanEmail = String(email || existingUser.email || "").toLowerCase().trim();
+    if (!cleanUsername || !cleanEmail) {
+      return res.status(400).json({ success: false, message: "Username and email required" });
+    }
 
     const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: userId } });
     if (existingEmail) return res.status(400).json({ success: false, message: "Email already in use" });
 
-    const updateData = { 
-      username: cleanUsername, 
-      email: cleanEmail, 
-      mobile: mobile ? String(mobile).replace(/\D/g, "").slice(-10) : "" 
+    const updateData = {
+      username: cleanUsername,
+      email: cleanEmail,
     };
+    if (mobile !== undefined && String(mobile).trim()) {
+      const normalizedMobile = String(mobile).replace(/\D/g, "").slice(-10);
+      if (normalizedMobile.length === 10) {
+        updateData.mobile = normalizedMobile;
+      }
+    }
 
-    if (req.file) {
-      updateData.profilePic = req.file.filename
-        ? `/uploads/${req.file.filename}`
-        : `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+    const uploadedProfile = getUploadedProfileFile(req);
+    if (uploadedProfile) {
+      updateData.profilePic = await uploadProfileImage(uploadedProfile);
     }
 
     const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select("-password");
