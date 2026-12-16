@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
+  X,
   User,
   ShoppingCart,
   ChevronDown,
@@ -385,16 +386,17 @@ export default function Header() {
           PRIMARY HEADER BAR (Clean 2-colour Navy & Orange)
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="bg-[var(--color-nav)] text-white px-3 sm:px-6 lg:px-8 py-2.5 lg:py-3">
-        {/* Compact Mobile Row 1: Menu | Logo | Cart | Account */}
+        {/* Compact Mobile Row 1: Responsive Menu Toggle | Logo | Theme | Cart | Account */}
         <div className="flex lg:hidden items-center justify-between gap-2 pb-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => setIsSideDrawerOpen(true)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition cursor-pointer shrink-0 rounded-xl"
-              aria-label="Open navigation menu"
+              onClick={() => setIsSideDrawerOpen((prev) => !prev)}
+              aria-expanded={isSideDrawerOpen}
+              className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-white hover:text-[#F97316] active:scale-95 transition cursor-pointer shrink-0"
+              aria-label={isSideDrawerOpen ? "Close navigation menu" : "Open navigation menu"}
             >
-              <Menu size={22} />
+              {isSideDrawerOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
 
             <Link href="/" className="flex items-center gap-2 min-w-0 shrink-0">
@@ -408,20 +410,21 @@ export default function Header() {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <ThemeToggle className="min-w-[40px] min-h-[40px]" />
             <Link
               href="/cart"
               aria-label="Shopping cart"
-              className="relative min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
+              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
             >
               <ShoppingCart size={20} />
-              <span className={`absolute top-1.5 right-1 bg-[#F97316] text-[#0F172A] text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none ${cartBump ? "animate-cart-bounce" : ""}`}>
+              <span className={`absolute top-1 right-0.5 bg-[#F97316] text-[#0F172A] text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none ${cartBump ? "animate-cart-bounce" : ""}`}>
                 {cartCount}
               </span>
             </Link>
             <Link
               href={isLoggedIn ? "/profile" : "/login"}
               aria-label={isLoggedIn ? "My account" : "Sign in"}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
             >
               <User size={20} />
             </Link>
@@ -1019,13 +1022,14 @@ export default function Header() {
       <nav aria-label="Primary Store Categories" className="hidden lg:block bg-[#162032] text-white px-6 lg:px-8 py-2 text-[13px] font-medium border-t border-slate-800/80 overflow-x-auto scrollbar-none">
         <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-6">
           <div className="flex items-center gap-5 whitespace-nowrap">
-            {/* ☰ Menu Drawer */}
+            {/* ☰ Clean Menu Drawer Toggle */}
             <button
               type="button"
-              onClick={() => setIsSideDrawerOpen(true)}
-              className="flex items-center gap-1.5 text-white hover:text-[#F97316] font-semibold transition cursor-pointer"
+              onClick={() => setIsSideDrawerOpen((prev) => !prev)}
+              aria-expanded={isSideDrawerOpen}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-white hover:text-[#F97316] font-semibold transition cursor-pointer"
             >
-              <Menu size={16} />
+              {isSideDrawerOpen ? <X size={15} /> : <Menu size={15} />}
               <span>{t("nav.all", "Menu")}</span>
             </button>
 
@@ -1096,6 +1100,7 @@ export default function Header() {
           populatedCatText={populatedCatText}
           onOpenPlusModal={() => setIsPrimeModalOpen(true)}
           onOpenPincodeModal={() => setIsPincodeModalOpen(true)}
+          onOpenAssistant={() => setIsRufusOpen(true)}
           onLogout={handleLogout}
         />
       )}

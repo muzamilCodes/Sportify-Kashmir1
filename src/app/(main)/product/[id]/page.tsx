@@ -1185,56 +1185,60 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Action Buttons (Cricket Green Add to Cart, Orange Buy Now, Outlined Secondary) */}
+              {/* Action Buttons (Equal Height & Balanced Pair) */}
               <div className="space-y-3 mb-6">
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <button
-                    type="button"
-                    onClick={handleAddToCart}
-                    disabled={!product.isAvailable || product.stock === 0}
-                    className="sk-btn-cart flex-1 px-4 py-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <ShoppingCart className="w-5 h-5" />
-                    Add to Cart
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBuyNow}
-                    disabled={!product.isAvailable || product.stock === 0}
-                    className="sk-btn-primary flex-1 px-4 py-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Zap className="w-5 h-5" />
-                    Buy Now
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleWishlist}
-                    className="sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer"
-                    title="Wishlist"
-                    aria-label="Toggle wishlist"
-                  >
-                    <Heart className={`w-5 h-5 ${wishlist.includes(product._id) ? "fill-[#DC2626] text-[#DC2626]" : "text-[#64748B]"}`} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleCompareProduct}
-                    className={`sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer ${
-                      inCompare ? "border-[#F97316] bg-orange-50 dark:bg-orange-950/40" : ""
-                    }`}
-                    title={inCompare ? "Remove from compare" : "Add to compare"}
-                    aria-label="Toggle product comparison"
-                  >
-                    <GitCompare className={`w-5 h-5 ${inCompare ? "text-[#F97316]" : "text-[#64748B]"}`} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={shareProduct}
-                    className="sk-btn-secondary min-w-[44px] px-3 flex items-center justify-center cursor-pointer"
-                    title="Share product"
-                    aria-label="Share product"
-                  >
-                    <Share2 className="w-5 h-5 text-[#64748B]" />
-                  </button>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 flex-1">
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      disabled={!product.isAvailable || product.stock === 0}
+                      className="sk-btn-cart w-full h-12 px-4 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <ShoppingCart className="w-4 h-4 shrink-0" />
+                      <span>Add to Cart</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBuyNow}
+                      disabled={!product.isAvailable || product.stock === 0}
+                      className="sk-btn-primary w-full h-12 px-4 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <Zap className="w-4 h-4 shrink-0" />
+                      <span>Buy Now</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleWishlist}
+                      className="sk-btn-secondary h-12 min-w-[48px] flex-1 sm:flex-none px-3 flex items-center justify-center cursor-pointer"
+                      title="Wishlist"
+                      aria-label="Toggle wishlist"
+                    >
+                      <Heart className={`w-5 h-5 ${wishlist.includes(product._id) ? "fill-[#DC2626] text-[#DC2626]" : "text-[#64748B]"}`} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleCompareProduct}
+                      className={`sk-btn-secondary h-12 min-w-[48px] flex-1 sm:flex-none px-3 flex items-center justify-center cursor-pointer ${
+                        inCompare ? "border-[#F97316] bg-orange-50 dark:bg-orange-950/40" : ""
+                      }`}
+                      title={inCompare ? "Remove from compare" : "Add to compare"}
+                      aria-label="Toggle product comparison"
+                    >
+                      <GitCompare className={`w-5 h-5 ${inCompare ? "text-[#F97316]" : "text-[#64748B]"}`} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={shareProduct}
+                      className="sk-btn-secondary h-12 min-w-[48px] flex-1 sm:flex-none px-3 flex items-center justify-center cursor-pointer"
+                      title="Share product"
+                      aria-label="Share product"
+                    >
+                      <Share2 className="w-5 h-5 text-[#64748B]" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Order on WhatsApp Button */}

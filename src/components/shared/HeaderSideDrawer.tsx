@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { X, User, ChevronRight, Goal, Dumbbell, Shirt, Activity, Globe, MapPin, Sun, Moon } from "lucide-react";
+import { X, User, ChevronRight, Goal, Dumbbell, Shirt, Activity, Globe, MapPin, Sun, Moon, Sparkles } from "lucide-react";
 import { STORE_CONFIG } from "@/lib/storeConfig";
 import { LANGUAGES, useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -32,6 +32,7 @@ interface HeaderSideDrawerProps {
   populatedCatText: string;
   onOpenPlusModal: () => void;
   onOpenPincodeModal: () => void;
+  onOpenAssistant?: () => void;
   onLogout: () => void;
 }
 
@@ -43,6 +44,7 @@ export default function HeaderSideDrawer({
   populatedCatText,
   onOpenPlusModal,
   onOpenPincodeModal,
+  onOpenAssistant,
   onLogout,
 }: HeaderSideDrawerProps) {
   const { language, setLanguage } = useLanguage();
@@ -63,10 +65,10 @@ export default function HeaderSideDrawer({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Navigation Menu">
+    <div className="fixed inset-0 z-[60] flex" role="dialog" aria-modal="true" aria-label="Navigation Menu">
       <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={onClose} />
 
-      <div className="relative w-[85vw] sm:w-[380px] max-w-md bg-white dark:bg-[#0F172A] text-gray-900 dark:text-white h-full shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200">
+      <div className="relative w-[88vw] max-w-[360px] sm:w-[380px] bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white h-[100dvh] shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200 overflow-x-hidden">
         <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between sticky top-0 z-20 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white">
@@ -93,9 +95,26 @@ export default function HeaderSideDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-2 divide-y divide-gray-200 dark:divide-slate-800 text-sm">
-          {/* Mobile Quick Settings (Delivery Pincode, Language, Dark/Light Theme) */}
-          <div className="p-4 space-y-3 bg-slate-50 dark:bg-slate-900/60">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden py-2 divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+          {/* Mobile Quick Actions (Assistant, Delivery Pincode, Segmented Theme, Language) */}
+          <div className="p-4 space-y-3 bg-[#FAFAFA] dark:bg-[#0B1120]">
+            {onOpenAssistant && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAssistant();
+                }}
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0F172A] dark:bg-[#F97316] text-white dark:text-[#0F172A] text-xs font-bold flex items-center justify-between cursor-pointer hover:opacity-95 transition"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles size={15} className="text-[#F97316] dark:text-[#0F172A]" />
+                  <span>Ask Sportify Assistant</span>
+                </span>
+                <ChevronRight size={15} />
+              </button>
+            )}
+
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -103,31 +122,32 @@ export default function HeaderSideDrawer({
                   onClose();
                   onOpenPincodeModal();
                 }}
-                className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold flex items-center gap-2 text-[#0F172A] dark:text-white cursor-pointer"
+                className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold flex items-center gap-2 text-[#0F172A] dark:text-white cursor-pointer"
               >
-                <MapPin size={15} className="text-[#F97316]" />
-                <span>Check Delivery Pincode</span>
+                <MapPin size={15} className="text-[#F97316] shrink-0" />
+                <span className="truncate">Delivery Pincode</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => setTheme(currentTheme === "dark" ? "light" : "dark")}
                 aria-label={`Switch to ${currentTheme === "dark" ? "light" : "dark"} mode`}
-                className="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
+                className="min-w-[96px] min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-white cursor-pointer"
               >
-                {currentTheme === "dark" ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-[#0F172A]" />}
+                {currentTheme === "dark" ? <Sun size={15} className="text-[#F97316]" /> : <Moon size={15} className="text-[#0F172A]" />}
                 <span>{currentTheme === "dark" ? "Light" : "Dark"}</span>
               </button>
             </div>
 
             <div className="flex items-center gap-1.5 flex-wrap">
               <Globe size={14} className="text-[#F97316] shrink-0" />
-              <span className="text-xs font-bold text-[#64748B] dark:text-slate-300 mr-1">Language:</span>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">Language:</span>
               {LANGUAGES.map((lang) => (
                 <button
                   key={lang.code}
                   type="button"
                   onClick={() => setLanguage(lang.code)}
-                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                  className={`min-h-[38px] px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
                     language === lang.code
                       ? "bg-[#F97316] text-[#0F172A]"
                       : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
