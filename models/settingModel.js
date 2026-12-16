@@ -53,7 +53,7 @@ const settingSchema = new mongoose.Schema(
     },
     announcementText: {
       type: String,
-      default: "⚡ Free Express Delivery on Kashmir orders above ₹999 | 100% Genuine Handcrafted Willow",
+      default: "",
     },
   },
   { timestamps: true }

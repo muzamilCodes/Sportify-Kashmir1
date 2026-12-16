@@ -588,6 +588,9 @@ exports.getStoreSettings = async (req, res) => {
     let setting = await Setting.findOne();
     if (!setting) {
       setting = await Setting.create({});
+    } else if (/free express delivery on kashmir orders above/i.test(setting.announcementText || "")) {
+      setting.announcementText = "";
+      await setting.save();
     }
     return res.status(200).json({
       success: true,

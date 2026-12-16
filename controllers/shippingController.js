@@ -55,7 +55,7 @@ exports.checkPincode = async (req, res) => {
         codAvailable: true,
       },
       message: isFreeShipping
-        ? `🎉 Eligible for FREE Express Delivery to ${cleanPin}!`
+        ? `Eligible for FREE Delivery to ${cleanPin}`
         : `Delivery available to ${cleanPin} in ${estimatedDays}`,
     });
   } catch (error) {
