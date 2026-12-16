@@ -89,7 +89,7 @@ export default function ClientProviders({
   }, []);
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
       <LanguageProvider>
         <CartCountProvider>
           {children}

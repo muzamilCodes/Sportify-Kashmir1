@@ -134,17 +134,17 @@ export default function BundlesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0F172A] py-8 sm:py-12 px-4">
+    <div className="min-h-screen bg-white dark:bg-[#0F172A] py-8 sm:py-12 px-4">
       <div className="max-w-5xl mx-auto space-y-8">
-        <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-10">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#16A34A]/25 text-emerald-300 text-xs font-bold mb-3">
+        <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-6 sm:p-10 border border-slate-200 dark:border-slate-800">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-[#16A34A]/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-transparent text-xs font-bold mb-3">
             <Package size={14} />
             10% Combo Savings on Complete Match Kit
           </span>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold">
             Match Kit Bundles (Bat + Grip + Ball + Toe Guard)
           </h1>
-          <p className="text-sm text-slate-300 mt-2 max-w-2xl">
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 max-w-2xl">
             Combine your Kashmir Willow cricket bat with chevron grip, match ball, and protective toe guard to unlock 10% combo savings.
           </p>
         </div>

@@ -456,16 +456,16 @@ export default function HomeClient({
         {/* 6. Special Offers & Combo Deals */}
         {(saleProducts.length > 0 || willowProducts.length > 0) && (
           <section aria-labelledby="deals-heading" className="cv-auto space-y-8">
-            <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-slate-800">
+            <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-slate-200 dark:border-slate-800">
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F97316] flex items-center gap-1.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#EA580C] dark:text-[#F97316] flex items-center gap-1.5">
                   <Package size={13} />
                   <span>Combo Kit Builder</span>
                 </p>
-                <h3 className="text-lg sm:text-xl font-bold">
+                <h3 className="text-lg sm:text-xl font-bold text-[#0F172A] dark:text-white">
                   Save 10% on Complete Match Kit Bundles
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-300">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                   Pair any Kashmir Willow bat with grip, leather ball, and toe guard.
                 </p>
               </div>

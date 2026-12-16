@@ -16,14 +16,14 @@
   --color-willow-cream: #F4F4F5;
   --color-sale-red: #F97316;
 
-  /* Surfaces */
-  --color-bg-primary: #FAFAFA;
+  /* Surfaces — Crisp White Decathlon-style Storefront */
+  --color-bg-primary: #FFFFFF;
   --color-bg-secondary: #FFFFFF;
-  --color-bg-tertiary: #F4F4F5;
+  --color-bg-tertiary: #F5F4F5;
   --color-bg-elevated: #FFFFFF;
   --color-bg-overlay: rgba(15, 23, 42, 0.55);
-  --color-nav: #0F172A;
-  --color-nav-secondary: #162032;
+  --color-nav: #FFFFFF;
+  --color-nav-secondary: #FFFFFF;
   --font-display: var(--font-poppins), "Poppins", system-ui, sans-serif;
   --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
 

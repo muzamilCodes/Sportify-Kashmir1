@@ -437,16 +437,16 @@ function ProductsContent() {
 
   return (
     <div className="sk-page-shell">
-      {/* ─── Clean Minimal Store Header Banner ─── */}
-      <div className="bg-[#0F172A] text-white py-10 md:py-14 border-b border-slate-800">
+      {/* ─── Clean White Decathlon-Style Header Banner ─── */}
+      <div className="bg-[#F5F4F5] dark:bg-[#0F172A] text-[#0F172A] dark:text-white py-8 md:py-10 border-b border-slate-200 dark:border-slate-800">
         <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F97316] mb-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#EA580C] dark:text-[#F97316] mb-1.5">
             Official Sports Equipment
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white">
+          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#0F172A] dark:text-white">
             Shop All Products
           </h1>
-          <p className="text-sm text-slate-300 max-w-lg mx-auto mt-2">
+          <p className="text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto mt-1.5">
             Kashmir willow cricket bats, field gear, and match accessories.
           </p>
         </div>

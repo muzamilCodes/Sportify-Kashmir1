@@ -100,14 +100,14 @@ export default function CategoriesClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0F172A]">
-      <div className="relative overflow-hidden bg-[#0F172A] text-white border-b border-slate-800">
-        <div className="container mx-auto px-4 py-12 relative">
+    <div className="min-h-screen bg-white dark:bg-[#0F172A]">
+      <div className="relative overflow-hidden bg-[#F5F4F5] dark:bg-[#0F172A] text-[#0F172A] dark:text-white border-b border-slate-200 dark:border-slate-800">
+        <div className="container mx-auto px-4 py-10 relative">
           <div className="text-center max-w-3xl mx-auto">
-            <h1 className="font-display text-3xl md:text-4xl font-black mb-3">
+            <h1 className="font-display text-3xl md:text-4xl font-black mb-2">
               Shop by Sport Category
             </h1>
-            <p className="text-sm sm:text-base text-slate-300 mb-4">
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mb-2">
               Authentic Handwara &amp; Sangam crafted sports gear • {STORE_CONFIG.shippingPromiseShort}
             </p>
           </div>

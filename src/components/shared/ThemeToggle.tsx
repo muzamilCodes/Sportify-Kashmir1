@@ -28,7 +28,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
     <button
       type="button"
       onClick={toggleTheme}
-      className={`relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl hover:bg-white/10 transition-colors cursor-pointer ${className}`}
+      className={`relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer ${className}`}
       aria-label={`Switch to ${currentTheme === "light" ? "dark" : "light"} mode`}
       title={`Switch to ${currentTheme === "light" ? "dark" : "light"} mode`}
     >
@@ -45,7 +45,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
         {/* Moon icon — visible in light mode */}
         <Moon
           size={19}
-          className={`absolute inset-0 text-slate-200 transition-all duration-300 ${
+          className={`absolute inset-0 text-[#0F172A] dark:text-slate-200 transition-all duration-300 ${
             currentTheme === "light"
               ? "opacity-100 rotate-0 scale-100"
               : "opacity-0 -rotate-90 scale-0"

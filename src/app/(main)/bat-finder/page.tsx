@@ -82,17 +82,17 @@ export default function BatFinderPage() {
   const fallbackBats = matchedBats.length > 0 ? matchedBats : cricketProducts.slice(0, 4);
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0F172A] py-8 sm:py-12 px-4">
+    <div className="min-h-screen bg-white dark:bg-[#0F172A] py-8 sm:py-12 px-4">
       <div className="max-w-4xl mx-auto space-y-8">
-        <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-10 border border-slate-800">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/20 text-[#F5E9D3] text-xs font-bold mb-3">
+        <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-6 sm:p-10 border border-slate-200 dark:border-slate-800">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#F97316]/20 border border-slate-200 dark:border-transparent text-[#EA580C] dark:text-[#F5E9D3] text-xs font-bold mb-3">
             <Compass size={14} className="text-[#F97316]" />
             <span>Sangam &amp; Handwara Bat Sizing Guide</span>
           </div>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight">
             Find Your Perfect Cricket Bat
           </h1>
-          <p className="text-sm sm:text-base text-slate-300 mt-2 max-w-2xl">
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2 max-w-2xl">
             Answer 4 quick questions to get exact blade size, handle type, weight range, and matching Kashmir willow bats in stock.
           </p>
         </div>

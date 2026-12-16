@@ -371,7 +371,7 @@ export default function NotificationCenter() {
           setIsOpen(!isOpen);
           if (!isOpen) fetchNotifications();
         }}
-        className="relative p-2 rounded-xl text-gray-200 hover:text-white hover:bg-white/10 transition-all cursor-pointer flex items-center justify-center focus:outline-none"
+        className="relative p-2 rounded-xl text-[#0F172A] dark:text-gray-200 hover:text-[#F97316] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer flex items-center justify-center focus:outline-none"
         title="Notifications & Updates"
         aria-label="Open Notifications Center"
       >

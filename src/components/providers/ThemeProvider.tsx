@@ -13,7 +13,7 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: "system",
+  theme: "light",
   setTheme: () => {},
   systemTheme: "light",
   resolvedTheme: "light",
@@ -31,8 +31,8 @@ export interface ThemeProviderProps {
 export function ThemeProvider({
   children,
   attribute = "class",
-  defaultTheme = "system",
-  enableSystem = true,
+  defaultTheme = "light",
+  enableSystem = false,
   storageKey = "theme",
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<string>(defaultTheme);

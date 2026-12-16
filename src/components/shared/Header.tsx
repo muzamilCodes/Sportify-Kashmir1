@@ -374,20 +374,20 @@ export default function Header() {
   }
 
   return (
-    <header suppressHydrationWarning className="sticky top-0 z-50 border-b border-slate-800/80 shadow-sm">
+    <header suppressHydrationWarning className="sticky top-0 z-50 bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800/80 shadow-xs">
       {/* ── Top Announcement Bar (Desktop only, dynamic from /admin/settings; hides legacy Free Express Delivery banner) ── */}
       {storeSettings?.announcementText &&
         !/free express delivery on kashmir orders above/i.test(storeSettings.announcementText) && (
-        <div className="hidden lg:flex bg-[#162032] text-slate-200 text-xs font-medium py-1.5 px-4 text-center tracking-wide items-center justify-center gap-2 border-b border-slate-800">
+        <div className="hidden lg:flex bg-[#F5F4F5] dark:bg-[#162032] text-[#0F172A] dark:text-slate-200 text-xs font-medium py-1.5 px-4 text-center tracking-wide items-center justify-center gap-2 border-b border-slate-200 dark:border-slate-800">
           <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" aria-hidden="true" />
           <span>{storeSettings.announcementText}</span>
         </div>
       )}
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          PRIMARY HEADER BAR (Clean 2-colour Navy & Orange)
+          PRIMARY HEADER BAR (Clean White Decathlon-style + Sportify Orange)
       ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="bg-[var(--color-nav)] text-white px-3 sm:px-6 lg:px-8 py-2.5 lg:py-3">
+      <div className="bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white px-3 sm:px-6 lg:px-8 py-2.5 lg:py-3">
         {/* Compact Mobile Row 1: Responsive Menu Toggle | Logo | Theme | Cart | Account */}
         <div className="flex lg:hidden items-center justify-between gap-2 pb-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -395,7 +395,7 @@ export default function Header() {
               type="button"
               onClick={() => setIsSideDrawerOpen((prev) => !prev)}
               aria-expanded={isSideDrawerOpen}
-              className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-white hover:text-[#F97316] active:scale-95 transition cursor-pointer shrink-0"
+              className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/15 text-[#0F172A] dark:text-white hover:text-[#F97316] active:scale-95 transition cursor-pointer shrink-0"
               aria-label={isSideDrawerOpen ? "Close navigation menu" : "Open navigation menu"}
             >
               {isSideDrawerOpen ? <X size={20} /> : <Menu size={20} />}
@@ -403,9 +403,9 @@ export default function Header() {
 
             <Link href="/" className="flex items-center gap-2 min-w-0 shrink-0">
               <div className="w-7 h-7 bg-[#F97316] rounded-lg flex items-center justify-center shrink-0">
-                <Trophy size={15} className="text-[#0F172A]" />
+                <Trophy size={15} className="text-white" />
               </div>
-              <span className="font-display text-sm font-bold tracking-tight text-white truncate">
+              <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] dark:text-white truncate">
                 Sportify<span className="text-[#F97316]">Kashmir</span>
               </span>
             </Link>
@@ -416,17 +416,17 @@ export default function Header() {
             <Link
               href="/cart"
               aria-label="Shopping cart"
-              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
+              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center text-[#0F172A] dark:text-white hover:text-[#F97316] transition rounded-xl"
             >
               <ShoppingCart size={20} />
-              <span className={`absolute top-1 right-0.5 bg-[#F97316] text-[#0F172A] text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none ${cartBump ? "animate-cart-bounce" : ""}`}>
+              <span className={`absolute top-1 right-0.5 bg-[#F97316] text-white text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none ${cartBump ? "animate-cart-bounce" : ""}`}>
                 {cartCount}
               </span>
             </Link>
             <Link
               href={isLoggedIn ? "/profile" : "/login"}
               aria-label={isLoggedIn ? "My account" : "Sign in"}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#0F172A] dark:text-white hover:text-[#F97316] transition rounded-xl"
             >
               {isLoggedIn && user?.profilePic ? (
                 <div className="w-6 h-6 rounded-full overflow-hidden border border-[#F97316] flex items-center justify-center">
@@ -465,9 +465,9 @@ export default function Header() {
               ) : (
                 <>
                   <div className="w-8 h-8 bg-[#F97316] rounded-xl flex items-center justify-center transition-transform group-hover:scale-105">
-                    <Trophy size={16} className="text-[#0F172A]" />
+                    <Trophy size={16} className="text-white" />
                   </div>
-                  <span className="font-display text-lg font-bold tracking-tight text-white">
+                  <span className="font-display text-lg font-bold tracking-tight text-[#0F172A] dark:text-white">
                     Sportify<span className="text-[#F97316]">Kashmir</span>
                   </span>
                 </>
@@ -478,31 +478,31 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsPincodeModalOpen(true)}
-              className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition text-left cursor-pointer shrink-0"
+              className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/5 hover:bg-slate-200/70 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition text-left cursor-pointer shrink-0"
               aria-label="Choose delivery pincode"
             >
               <MapPin size={15} className="text-[#F97316] shrink-0" />
               <div className="flex flex-col leading-tight">
-                <span className="text-[10px] text-slate-400 font-medium truncate max-w-[120px]">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[120px]">
                   {t("nav.deliverTo", "Deliver to")} {isLoggedIn && user ? (user.username || "You") : STORE_CONFIG.dispatchOrigin.split(",")[0]}
                 </span>
-                <span className="text-xs font-semibold text-white whitespace-nowrap">
+                <span className="text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap">
                   {deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}
                 </span>
               </div>
             </button>
           </div>
 
-          {/* ── Desktop Search Bar (Clean Decathlon/Nike pill) ── */}
+          {/* ── Desktop Search Bar (Clean Decathlon pill) ── */}
           <div className="hidden lg:block flex-1 min-w-0 max-w-xl relative" ref={searchContainerRef}>
-            <form onSubmit={handleSearch} className="flex h-10 rounded-xl overflow-hidden bg-white shadow-xs">
+            <form onSubmit={handleSearch} className="flex h-10 rounded-full overflow-hidden bg-[#F5F4F5] dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
               {/* Category Select Pill */}
-              <div className="relative flex items-center bg-slate-100 text-slate-800 border-r border-slate-200 hover:bg-slate-200/70 transition cursor-pointer">
+              <div className="relative flex items-center bg-slate-200/60 dark:bg-slate-800 text-[#0F172A] dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition cursor-pointer">
                 <select
                   aria-label="Search category"
                   value={selectedSearchCat}
                   onChange={(e) => setSelectedSearchCat(e.target.value)}
-                  className="h-full px-3 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none pr-6 text-slate-800"
+                  className="h-full px-3.5 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none pr-6 text-[#0F172A] dark:text-slate-200"
                 >
                   {visibleSearchCategories.map((c) => (
                     <option key={c.id} value={c.id} className="text-slate-900 bg-white">
@@ -525,15 +525,15 @@ export default function Header() {
                   if (searchQuery.trim().length >= 2) setShowSuggestions(true);
                 }}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 min-w-0 px-3.5 text-sm text-[#0F172A] bg-white placeholder-slate-400 outline-none"
+                className="flex-1 min-w-0 px-3.5 text-sm text-[#0F172A] dark:text-white bg-transparent placeholder-slate-500 outline-none"
               />
 
               {/* Subtle Utility Search Actions */}
-              <div className="flex items-center gap-0.5 px-1.5 bg-white text-slate-400 shrink-0">
+              <div className="flex items-center gap-0.5 px-1.5 bg-transparent text-slate-500 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsVisualModalOpen(true)}
-                  className="p-1.5 hover:text-[#F97316] text-slate-400 transition rounded-lg cursor-pointer"
+                  className="p-1.5 hover:text-[#F97316] text-slate-500 dark:text-slate-400 transition rounded-lg cursor-pointer"
                   title="Visual Search / AI Lens"
                 >
                   <Camera size={16} />
@@ -541,7 +541,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={() => setIsVoiceModalOpen(true)}
-                  className="p-1.5 hover:text-[#F97316] text-slate-400 transition rounded-lg cursor-pointer"
+                  className="p-1.5 hover:text-[#F97316] text-slate-500 dark:text-slate-400 transition rounded-lg cursor-pointer"
                   title="Voice Search"
                 >
                   <Mic size={16} />
@@ -549,7 +549,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={() => setIsQrModalOpen(true)}
-                  className="p-1.5 hover:text-[#F97316] text-slate-400 transition rounded-lg cursor-pointer"
+                  className="p-1.5 hover:text-[#F97316] text-slate-500 dark:text-slate-400 transition rounded-lg cursor-pointer"
                   title="QR Scanner"
                 >
                   <QrCode size={16} />
@@ -560,7 +560,7 @@ export default function Header() {
               <button
                 type="submit"
                 aria-label="Submit search"
-                className="w-11 bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] flex items-center justify-center transition cursor-pointer shrink-0"
+                className="w-11 bg-[#F97316] hover:bg-[#EA580C] text-white flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 {isSearching ? <Loader2 size={17} className="animate-spin" /> : <Search size={18} />}
               </button>
@@ -624,12 +624,12 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs hover:outline-1 hover:outline-white text-xs font-bold text-white cursor-pointer group"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-bold text-[#0F172A] dark:text-white cursor-pointer group"
                 title="Change language"
               >
                 <span className="text-base leading-none">{currentLangOption.flag}</span>
                 <span className="tracking-wide uppercase text-[11px] font-black">{currentLangOption.code}</span>
-                <ChevronDown size={10} className={`text-gray-400 group-hover:text-white transition-transform ${isLangMenuOpen ? "rotate-180" : ""}`} />
+                <ChevronDown size={10} className={`text-slate-500 dark:text-gray-400 group-hover:text-[#F97316] transition-transform ${isLangMenuOpen ? "rotate-180" : ""}`} />
               </button>
 
               {/* Language Selection Modal Dropdown */}
@@ -681,7 +681,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white text-left cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1 sm:py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-left cursor-pointer"
                 aria-label="My Account"
               >
                 {isLoggedIn && user?.profilePic ? (
@@ -691,19 +691,19 @@ export default function Header() {
                       alt={user.username || "Profile"}
                       apiUrl={API_URL}
                       className="w-full h-full object-cover"
-                      fallback={<User size={15} className="text-slate-300" />}
+                      fallback={<User size={15} className="text-slate-600 dark:text-slate-300" />}
                     />
                   </div>
                 ) : (
-                  <User size={18} className="text-gray-300 shrink-0 lg:hidden" />
+                  <User size={18} className="text-slate-700 dark:text-gray-300 shrink-0 lg:hidden" />
                 )}
                 <div className="flex flex-col leading-tight">
-                  <span className="text-[10px] sm:text-[11px] text-gray-300 font-normal truncate max-w-[85px] sm:max-w-[110px]">
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-gray-300 font-normal truncate max-w-[85px] sm:max-w-[110px]">
                     {isLoggedIn && user ? `Hello, ${user.username || user.email?.split("@")[0]}` : t("nav.helloSignIn", "Hello, Sign in")}
                   </span>
-                  <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-0.5 whitespace-nowrap">
+                  <span className="text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-white flex items-center gap-0.5 whitespace-nowrap">
                     <span>{t("nav.myAccount", "My Account")}</span>
-                    <ChevronDown size={10} className={`text-gray-400 transition-transform ${isUserMenuOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown size={10} className={`text-slate-500 dark:text-gray-400 transition-transform ${isUserMenuOpen ? "rotate-180" : ""}`} />
                   </span>
                 </div>
               </button>
@@ -921,26 +921,26 @@ export default function Header() {
             {/* ── Returns & Orders Button (Desktop Only) ── */}
             <Link
               href="/orders"
-              className="hidden lg:flex flex-col leading-tight px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white text-left shrink-0"
+              className="hidden lg:flex flex-col leading-tight px-2 py-1 sm:py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-left shrink-0"
               aria-label="Returns and orders"
             >
-              <span className="text-[10px] sm:text-[11px] text-gray-300 font-normal">{t("nav.returnsOrders", "Returns")}</span>
-              <span className="text-[11px] sm:text-xs font-bold text-white whitespace-nowrap">&amp; Orders</span>
+              <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-gray-300 font-normal">{t("nav.returnsOrders", "Returns")}</span>
+              <span className="text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-white whitespace-nowrap">&amp; Orders</span>
             </Link>
 
             {/* ── Cart Button (Desktop Only, mobile has Cart in bottom nav) ── */}
             <Link
               href="/cart"
-              className="hidden lg:flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white shrink-0 relative"
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 shrink-0 relative"
               aria-label="Shopping cart"
             >
               <div className="relative">
-                <ShoppingCart size={24} className="text-white" />
-                <span className={`absolute -top-1.5 left-2.5 bg-[#F97316] text-[#0F172A] text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs ${cartBump ? "animate-cart-bounce" : ""}`}>
+                <ShoppingCart size={23} className="text-[#0F172A] dark:text-white" />
+                <span className={`absolute -top-1.5 left-2.5 bg-[#F97316] text-white text-[10px] sm:text-xs font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center leading-none shadow-xs ${cartBump ? "animate-cart-bounce" : ""}`}>
                   {cartCount}
                 </span>
               </div>
-              <span className="hidden sm:inline text-xs font-bold text-white mt-1">{t("nav.cart", "Cart")}</span>
+              <span className="hidden sm:inline text-xs font-bold text-[#0F172A] dark:text-white mt-0.5">{t("nav.cart", "Cart")}</span>
             </Link>
 
             {/* Theme Toggle */}
@@ -952,7 +952,7 @@ export default function Header() {
 
         {/* ── Mobile Row 2: Full-Width Search Bar (16px font to prevent zoom) ── */}
         <div className="lg:hidden px-0.5">
-          <form onSubmit={handleSearch} className="flex items-center h-11 bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 focus-within:ring-2 focus-within:ring-[#F97316] transition">
+          <form onSubmit={handleSearch} className="flex items-center h-11 bg-[#F5F4F5] dark:bg-slate-900 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 focus-within:ring-2 focus-within:ring-[#F97316] transition">
             <div className="pl-3 pr-1 text-slate-500 flex items-center shrink-0">
               <Search size={18} />
             </div>
@@ -990,53 +990,53 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Mobile Horizontal Category & Quick Chip Row (Minimal 2-colour pills) */}
-      <div className="lg:hidden bg-[#162032] text-white px-3 py-2 border-t border-slate-800/80 overflow-x-auto scrollbar-none">
+      {/* Mobile Horizontal Category & Quick Chip Row */}
+      <div className="lg:hidden bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-3 py-2 border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={() => setIsPincodeModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-slate-200 shrink-0 cursor-pointer hover:bg-white/15 transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 text-xs font-medium text-[#0F172A] dark:text-slate-200 shrink-0 cursor-pointer hover:bg-slate-200 transition"
           >
             <MapPin size={12} className="text-[#F97316]" />
             <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
           </button>
           {hasPopulatedCategory("cricket") && (
-            <Link href="/products?search=cricket" className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#F97316] hover:text-[#0F172A] text-xs font-medium text-slate-200 transition shrink-0">
+            <Link href="/products?search=cricket" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
               Cricket Willow
             </Link>
           )}
           {hasPopulatedCategory("football") && (
-            <Link href="/products?search=football" className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#F97316] hover:text-[#0F172A] text-xs font-medium text-slate-200 transition shrink-0">
+            <Link href="/products?search=football" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
               Football
             </Link>
           )}
           {hasPopulatedCategory("badminton") && (
-            <Link href="/products?search=badminton" className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#F97316] hover:text-[#0F172A] text-xs font-medium text-slate-200 transition shrink-0">
+            <Link href="/products?search=badminton" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
               Badminton
             </Link>
           )}
           {hasPopulatedCategory("gym") && (
-            <Link href="/products?search=gym" className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#F97316] hover:text-[#0F172A] text-xs font-medium text-slate-200 transition shrink-0">
+            <Link href="/products?search=gym" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
               Gym
             </Link>
           )}
-          <Link href="/bat-finder" className="px-3 py-1 rounded-full border border-[#F97316]/50 text-[#F97316] text-xs font-semibold shrink-0">
+          <Link href="/bat-finder" className="px-3 py-1 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
             Bat Finder
           </Link>
-          <Link href="/bundles" className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#F97316] hover:text-[#0F172A] text-xs font-medium text-slate-200 transition shrink-0">
+          <Link href="/bundles" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
             Bundles
           </Link>
-          <Link href="/sale" className="px-3 py-1 rounded-full bg-[#F97316] text-[#0F172A] text-xs font-bold shrink-0">
+          <Link href="/sale" className="px-3 py-1 rounded-full bg-[#F97316] text-white text-xs font-bold shrink-0">
             Deals
           </Link>
         </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          CLEAN DESKTOP SUB-NAVIGATION (Minimal Decathlon/Nike Horizontal Strip)
+          CLEAN DESKTOP SUB-NAVIGATION (Minimal Decathlon Horizontal Strip)
       ═══════════════════════════════════════════════════════════════════════ */}
-      <nav aria-label="Primary Store Categories" className="hidden lg:block bg-[#162032] text-white px-6 lg:px-8 py-2 text-[13px] font-medium border-t border-slate-800/80 overflow-x-auto scrollbar-none">
+      <nav aria-label="Primary Store Categories" className="hidden lg:block bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-6 lg:px-8 py-2 text-[13px] font-medium border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
         <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-6">
           <div className="flex items-center gap-5 whitespace-nowrap">
             {/* ☰ Clean Menu Drawer Toggle */}
@@ -1044,48 +1044,48 @@ export default function Header() {
               type="button"
               onClick={() => setIsSideDrawerOpen((prev) => !prev)}
               aria-expanded={isSideDrawerOpen}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-white hover:text-[#F97316] font-semibold transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 text-[#0F172A] dark:text-white hover:text-[#F97316] font-semibold transition cursor-pointer"
             >
               {isSideDrawerOpen ? <X size={15} /> : <Menu size={15} />}
               <span>{t("nav.all", "Menu")}</span>
             </button>
 
-            <span className="h-3.5 w-px bg-slate-700" aria-hidden="true" />
+            <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
 
             {/* Populated Categories */}
             {hasPopulatedCategory("cricket") && (
-              <Link href="/products?search=cricket" className="text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/products?search=cricket" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
                 {t("nav.cricket", "Cricket Willow")}
               </Link>
             )}
             {hasPopulatedCategory("football") && (
-              <Link href="/products?search=football" className="text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/products?search=football" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
                 {t("nav.football", "Football")}
               </Link>
             )}
             {hasPopulatedCategory("badminton") && (
-              <Link href="/products?search=badminton" className="text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/products?search=badminton" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
                 {t("nav.badminton", "Badminton")}
               </Link>
             )}
             {hasPopulatedCategory("gym") && (
-              <Link href="/products?search=gym" className="text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/products?search=gym" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
                 {t("nav.gym", "Gym & Fitness")}
               </Link>
             )}
-            <Link href="/bat-finder" className="text-slate-200 hover:text-[#F97316] transition">
+            <Link href="/bat-finder" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
               Bat Finder
             </Link>
-            <Link href="/bundles" className="text-slate-200 hover:text-[#F97316] transition">
+            <Link href="/bundles" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
               Bundles
             </Link>
-            <Link href="/sale" className="text-[#F97316] hover:text-orange-400 font-semibold transition">
+            <Link href="/sale" className="text-[#EA580C] dark:text-[#F97316] hover:text-orange-600 font-bold transition">
               Deals
             </Link>
-            <Link href="/wholesale" className="text-slate-200 hover:text-[#F97316] transition">
+            <Link href="/wholesale" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
               {t("nav.wholesale", "Wholesale")}
             </Link>
-            <Link href="/blog" className="text-slate-200 hover:text-[#F97316] transition">
+            <Link href="/blog" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
               Guides
             </Link>
           </div>
@@ -1095,12 +1095,12 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsRufusOpen(true)}
-              className="flex items-center gap-1.5 text-slate-200 hover:text-[#F97316] transition cursor-pointer font-medium"
+              className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition cursor-pointer font-medium"
             >
               <Sparkles size={14} className="text-[#F97316]" />
               <span>Ask Assistant</span>
             </button>
-            <span className="hidden xl:inline text-xs text-slate-400 border-l border-slate-700 pl-4">
+            <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-4">
               {STORE_CONFIG.shippingPromiseShort}
             </span>
           </div>
