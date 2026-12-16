@@ -105,6 +105,10 @@ interface RelatedProduct {
   productImgUrls: string[];
   stock: number;
   isAvailable: boolean;
+  isArchived?: boolean;
+  category?: { _id: string; name: string } | string | null;
+  subcategory?: string;
+  tags?: string[];
 }
 
 interface Review { _id: string; rating: number; title?: string; comment: string; images?: string[]; isVerifiedPurchase?: boolean; createdAt: string; user?: { username?: string } }
@@ -116,7 +120,9 @@ export default function ProductDetailPage() {
 
   const [product, setProduct] = useState<Product | null>(() => {
     if (typeof window !== "undefined" && productId) {
-      const cached = getCachedJson<any>(`${API_URL}/product/get/${productId}`);
+      const cached =
+        getCachedJson<any>(`${API_URL}/product/get/${productId}`) ||
+        getCachedJson<any>(`preview:${API_URL}/product/get/${productId}`);
       if (cached?.success && cached.data) {
         return {
           ...cached.data,
@@ -129,7 +135,9 @@ export default function ProductDetailPage() {
   const [relatedProducts, setRelatedProducts] = useState<RelatedProduct[]>([]);
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== "undefined" && productId) {
-      const cached = getCachedJson<any>(`${API_URL}/product/get/${productId}`);
+      const cached =
+        getCachedJson<any>(`${API_URL}/product/get/${productId}`) ||
+        getCachedJson<any>(`preview:${API_URL}/product/get/${productId}`);
       if (cached?.success && cached.data) return false;
     }
     return true;
@@ -216,6 +224,8 @@ export default function ProductDetailPage() {
   const relatedRequestedRef = useRef(false);
 
   useEffect(() => {
+    relatedRequestedRef.current = false;
+    setSelectedImage(0);
     if (productId) {
       fetchProduct();
       fetchReviews();
@@ -522,19 +532,43 @@ export default function ProductDetailPage() {
     return `${API_URL}/uploads/${url}`;
   };
 
-  const getCategoryName = (category: Product['category']): string => {
-    if (!category) return '';
-    if (typeof category === 'object' && category !== null) {
-      return category.name || '';
+  const getCategoryId = (category: Product["category"] | null | undefined): string => {
+    if (!category) return "";
+    if (typeof category === "object" && category !== null) {
+      return String(category._id || "");
     }
-    if (typeof category === 'string') return category;
-    return '';
+    return /^[0-9a-fA-F]{24}$/.test(String(category)) ? String(category) : "";
+  };
+
+  const getCategoryName = (category: Product["category"] | null | undefined): string => {
+    if (!category) return "";
+    if (typeof category === "object" && category !== null) {
+      return category.name || "";
+    }
+    if (typeof category === "string") return category;
+    return "";
+  };
+
+  const inferSportFamily = (item: any): string => {
+    const cat = getCategoryName(item?.category).toLowerCase();
+    const sub = String(item?.subcategory || "").toLowerCase();
+    const name = String(item?.name || "").toLowerCase();
+    const tags = Array.isArray(item?.tags) ? item.tags.join(" ").toLowerCase() : "";
+    const text = `${cat} ${sub} ${name} ${tags}`;
+    if ((!cat || cat === "cricket") && /\b(cricket|willow|stump|wickets?|leather ball|tennis ball|bat)\b/.test(text)) {
+      return "cricket";
+    }
+    if (cat) return cat;
+    if (sub) return sub;
+    return "";
   };
 
   const fetchProduct = async () => {
     try {
       if (!product) {
-        const cached = getCachedJson<any>(`${API_URL}/product/get/${productId}`);
+        const cached =
+          getCachedJson<any>(`${API_URL}/product/get/${productId}`) ||
+          getCachedJson<any>(`preview:${API_URL}/product/get/${productId}`);
         if (!cached?.data) setLoading(true);
       }
       const result = await cachedJson<any>(`${API_URL}/product/get/${productId}`, 120_000);
@@ -559,12 +593,34 @@ export default function ProductDetailPage() {
     }
   };
 
-  const fetchRelatedProducts = async () => {
+  const fetchRelatedProducts = async (categoryId?: string) => {
     try {
-      const result = await cachedJson<any>(`${API_URL}/product/getAll?limit=30&available=true&inStock=true&includeTotal=false`, 120_000);
-      const products = Array.isArray(result?.data) ? result.data : result?.data?.items || [];
-      if (result?.success && products.length) {
-        setAllCatalogPool(products);
+      const requests: Promise<any>[] = [
+        cachedJson<any>(`${API_URL}/product/getAll?limit=50&available=true&inStock=true&includeTotal=false`, 120_000),
+      ];
+      if (categoryId) {
+        requests.unshift(
+          cachedJson<any>(
+            `${API_URL}/product/getAll?category=${encodeURIComponent(categoryId)}&limit=12&available=true&inStock=true&includeTotal=false`,
+            120_000
+          )
+        );
+      }
+      const responses = await Promise.all(requests);
+      const mergedMap = new Map<string, any>();
+      for (const result of responses) {
+        const products = Array.isArray(result?.data) ? result.data : result?.data?.items || [];
+        if (result?.success && Array.isArray(products)) {
+          for (const item of products) {
+            if (item?._id && !mergedMap.has(String(item._id))) {
+              mergedMap.set(String(item._id), item);
+            }
+          }
+        }
+      }
+      const merged = Array.from(mergedMap.values());
+      if (merged.length) {
+        setAllCatalogPool(merged);
       }
     } catch (error) {
       console.error("Error fetching related products:", error);
@@ -572,14 +628,43 @@ export default function ProductDetailPage() {
   };
 
   useEffect(() => {
-    if (!allCatalogPool.length) return;
-    const currentCat = product ? getCategoryName(product.category).toLowerCase() : "";
-    const candidates = allCatalogPool.filter((p: any) => p._id !== productId && p.isAvailable && !p.isArchived);
-    const sameCat = currentCat
-      ? candidates.filter((p: any) => getCategoryName(p.category).toLowerCase() === currentCat)
-      : [];
-    const others = candidates.filter((p: any) => !sameCat.some((s: any) => s._id === p._id));
-    setRelatedProducts([...sameCat, ...others].slice(0, 5));
+    const catId = product ? getCategoryId(product.category) : "";
+    if (catId) {
+      fetchRelatedProducts(catId);
+    }
+  }, [product?.category, productId]);
+
+  useEffect(() => {
+    if (!allCatalogPool.length || !product) {
+      setRelatedProducts([]);
+      return;
+    }
+    const currentCatId = getCategoryId(product.category);
+    const currentCat = getCategoryName(product.category).toLowerCase().trim();
+    const currentSub = String((product as any).subcategory || "").toLowerCase().trim();
+    const currentFamily = inferSportFamily(product);
+
+    const candidates = allCatalogPool.filter(
+      (p: any) => p._id !== productId && p.isAvailable !== false && !p.isArchived
+    );
+
+    const strictRelated = candidates.filter((p: any) => {
+      const pCatId = getCategoryId(p.category);
+      const pCat = getCategoryName(p.category).toLowerCase().trim();
+      const pSub = String(p.subcategory || "").toLowerCase().trim();
+
+      if (currentCatId && pCatId && currentCatId === pCatId) return true;
+      if (currentCat && pCat && currentCat === pCat) return true;
+      if (currentSub && pSub && currentSub === pSub) return true;
+
+      // Connect legacy cricket products missing a populated category doc to Cricket items only
+      if (currentFamily && (!pCat || currentFamily === "cricket") && inferSportFamily(p) === currentFamily) {
+        return true;
+      }
+      return false;
+    });
+
+    setRelatedProducts(strictRelated.slice(0, 5));
   }, [allCatalogPool, product, productId]);
 
   const handleAddToCart = async () => {
@@ -1788,11 +1873,15 @@ export default function ProductDetailPage() {
         </div>
 
         <div ref={relatedSectionRef} aria-hidden="true" className="h-px" />
-        {/* Related Products: Section Heading 24–28px */}
+        {/* Related Products (strictly same category / related sport only) */}
         {relatedProducts.length > 0 && (
           <div>
             <div className="flex justify-between items-center mb-5">
-              <h2 className="text-[22px] sm:text-[25px] md:text-[28px] font-bold text-gray-900 dark:text-white">You May Also Like</h2>
+              <h2 className="text-[22px] sm:text-[25px] md:text-[28px] font-bold text-gray-900 dark:text-white">
+                {getCategoryName(product.category)
+                  ? `Related ${getCategoryName(product.category)} Products`
+                  : "Related Products"}
+              </h2>
               <Link href="/products" className="text-orange-600 hover:text-orange-700 dark:text-orange-400 text-[13px] sm:text-[14px] font-semibold flex items-center gap-1">
                 View All <ChevronRight className="w-4 h-4" />
               </Link>

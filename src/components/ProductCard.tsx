@@ -398,7 +398,7 @@ function ProductCardComponent({
     router.prefetch("/cart");
     if (product?._id) {
       setCachedJson(
-        `${API_URL}/product/get/${product._id}`,
+        `preview:${API_URL}/product/get/${product._id}`,
         { success: true, data: product },
         120_000
       );

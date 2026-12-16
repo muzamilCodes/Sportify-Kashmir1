@@ -141,7 +141,7 @@ export default function AmazonRecommendationCards({ initialProducts }: { initial
 
   const primeProductCache = (item: RecommendationItem) => {
     if (item.product?._id) {
-      setCachedJson(`${API_URL}/product/get/${item.product._id}`, {
+      setCachedJson(`preview:${API_URL}/product/get/${item.product._id}`, {
         success: true,
         data: item.product,
       }, 120_000);

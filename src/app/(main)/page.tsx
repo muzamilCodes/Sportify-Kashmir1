@@ -56,7 +56,7 @@ export default async function HomePage() {
     discount: p.discount,
     rating: p.rating ?? 0,
     reviewCount: p.reviewCount ?? 0,
-    productImgUrls: Array.isArray(p.productImgUrls) ? p.productImgUrls.slice(0, 1) : [],
+    productImgUrls: Array.isArray(p.productImgUrls) ? p.productImgUrls : [],
     colors: [],
     sizes: [],
     isAvailable: p.isAvailable !== false,
