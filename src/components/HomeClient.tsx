@@ -174,7 +174,7 @@ export default function HomeClient({
           : result.data?.items || [];
         rawList.forEach((p) => {
           if (p?._id) {
-            setCachedJson(`${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
+            setCachedJson(`preview:${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
           }
         });
         const derived = deriveSections(rawList);
@@ -201,7 +201,7 @@ export default function HomeClient({
       cacheTimer = setTimeout(() => {
         initialProducts.forEach((p) => {
           if (p?._id) {
-            setCachedJson(`${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
+            setCachedJson(`preview:${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
           }
         });
         setCachedJson(`${API_URL}/product/getAll`, { success: true, data: initialProducts }, 60_000);

@@ -30,6 +30,7 @@ interface HeaderSideDrawerProps {
   isLoggedIn: boolean;
   user: any;
   populatedCatText: string;
+  storeCategories?: Array<{ _id: string; name: string; subcategories?: string[] }>;
   onOpenPlusModal: () => void;
   onOpenPincodeModal: () => void;
   onOpenAssistant?: () => void;
@@ -42,6 +43,7 @@ export default function HeaderSideDrawer({
   isLoggedIn,
   user,
   populatedCatText,
+  storeCategories = [],
   onOpenPlusModal,
   onOpenPincodeModal,
   onOpenAssistant,
@@ -207,14 +209,43 @@ export default function HeaderSideDrawer({
 
           <div className="py-2">
             <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-              Shop by Sport
+              Shop by Sport &amp; All Categories
             </div>
-            {visibleDetailedCategories.map((cat) => (
-              <Link key={cat.id} href={cat.href} onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 font-medium transition">
-                <span className="flex items-center gap-2.5">{cat.icon}<span>{cat.name}</span></span>
-                <ChevronRight size={16} className="text-gray-400 shrink-0" />
-              </Link>
-            ))}
+            {storeCategories.length > 0 ? (
+              storeCategories.map((cat) => (
+                <div key={cat._id} className="px-5 py-2 border-b border-slate-100 dark:border-slate-800/60 last:border-b-0">
+                  <Link
+                    href={`/products?category=${encodeURIComponent(cat.name)}`}
+                    onClick={onClose}
+                    className="flex items-center justify-between py-1 text-gray-900 dark:text-white hover:text-[#F97316] font-bold transition"
+                  >
+                    <span>{cat.name}</span>
+                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
+                  </Link>
+                  {Array.isArray(cat.subcategories) && cat.subcategories.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {cat.subcategories.map((sub) => (
+                        <Link
+                          key={sub}
+                          href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
+                          onClick={onClose}
+                          className="text-[11px] px-2.5 py-1 rounded-full bg-[#F5F4F5] dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#F97316] hover:text-white transition"
+                        >
+                          {sub}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              visibleDetailedCategories.map((cat) => (
+                <Link key={cat.id} href={cat.href} onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 font-medium transition">
+                  <span className="flex items-center gap-2.5">{cat.icon}<span>{cat.name}</span></span>
+                  <ChevronRight size={16} className="text-gray-400 shrink-0" />
+                </Link>
+              ))
+            )}
           </div>
 
           <div className="py-2">

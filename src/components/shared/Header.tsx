@@ -117,6 +117,10 @@ export default function Header() {
   const [imageError, setImageError] = useState(false);
   const [quickBuyProducts, setQuickBuyProducts] = useState<any[]>([]);
   const [populatedCatText, setPopulatedCatText] = useState<string>("");
+  const [storeCategories, setStoreCategories] = useState<
+    Array<{ _id: string; name: string; subcategories?: string[] }>
+  >([]);
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [addingCartId, setAddingCartId] = useState<string | null>(null);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isVisualModalOpen, setIsVisualModalOpen] = useState(false);
@@ -135,6 +139,7 @@ export default function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+  const megaMenuRef = useRef<HTMLDivElement>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -189,9 +194,19 @@ export default function Header() {
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setShowSuggestions(false);
       }
+      if (megaMenuRef.current && !megaMenuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMenuOpen(false);
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
   }, []);
 
   // Lock body scroll only when side drawer transitions open/closed
@@ -273,30 +288,43 @@ export default function Header() {
     };
   }, [pathname]);
 
-  // Load quick buy products + populated category names after initial paint
+  // Load categories (with subcategories) + quick buy products cleanly for Decathlon-style Mega-Menu
   useEffect(() => {
     let isMounted = true;
-    const timer = setTimeout(async () => {
+    const loadNavData = async () => {
       try {
-        const res = await cachedJson<{ success: boolean; data: any }>(`${API_URL}/product/getAll`);
-        if (isMounted && res.success && res.data) {
-          const raw = Array.isArray(res.data) ? res.data : res.data?.items || [];
+        const [catRes, prodRes] = await Promise.all([
+          cachedJson<{ success: boolean; data: any }>(`${API_URL}/category/all`),
+          cachedJson<{ success: boolean; data: any }>(`${API_URL}/product/getAll`),
+        ]);
+        if (!isMounted) return;
+        if (catRes?.success && Array.isArray(catRes.data)) {
+          setStoreCategories(catRes.data);
+        }
+        if (prodRes?.success && prodRes.data) {
+          const raw = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data?.items || [];
           const inStock = raw.filter((p: any) => !p?.isArchived && p?.isAvailable !== false && (p?.stock ?? 0) > 0);
           setQuickBuyProducts(inStock.slice(0, 3));
-          const names = inStock
-            .map((p: any) => (typeof p.category === "object" ? p.category?.name : p.category) || "")
-            .filter(Boolean)
-            .join("|")
-            .toLowerCase();
-          setPopulatedCatText(names);
+          const counts: Record<string, number> = {};
+          const nameList: string[] = [];
+          for (const p of inStock) {
+            const cName = (typeof p.category === "object" ? p.category?.name : p.category) || "";
+            if (cName) {
+              const lower = cName.toLowerCase();
+              nameList.push(lower);
+              counts[lower] = (counts[lower] || 0) + 1;
+            }
+          }
+          setCategoryCounts(counts);
+          setPopulatedCatText(nameList.join("|"));
         }
       } catch {
         // silent fallback
       }
-    }, 3000);
+    };
+    void loadNavData();
     return () => {
       isMounted = false;
-      clearTimeout(timer);
     };
   }, [API_URL]);
 
@@ -1001,25 +1029,29 @@ export default function Header() {
             <MapPin size={12} className="text-[#F97316]" />
             <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
           </button>
-          {hasPopulatedCategory("cricket") && (
-            <Link href="/products?search=cricket" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
-              Cricket Willow
-            </Link>
-          )}
-          {hasPopulatedCategory("football") && (
-            <Link href="/products?search=football" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
-              Football
-            </Link>
-          )}
-          {hasPopulatedCategory("badminton") && (
-            <Link href="/products?search=badminton" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
-              Badminton
-            </Link>
-          )}
-          {hasPopulatedCategory("gym") && (
-            <Link href="/products?search=gym" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
-              Gym
-            </Link>
+          {storeCategories.length > 0 ? (
+            storeCategories.map((cat) => (
+              <Link
+                key={cat._id}
+                href={`/products?category=${encodeURIComponent(cat.name)}`}
+                className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
+              >
+                {cat.name}
+              </Link>
+            ))
+          ) : (
+            <>
+              {hasPopulatedCategory("cricket") && (
+                <Link href="/products?search=cricket" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
+                  Cricket Willow
+                </Link>
+              )}
+              {hasPopulatedCategory("football") && (
+                <Link href="/products?search=football" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
+                  Football
+                </Link>
+              )}
+            </>
           )}
           <Link href="/bat-finder" className="px-3 py-1 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
             Bat Finder
@@ -1034,78 +1066,223 @@ export default function Header() {
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          CLEAN DESKTOP SUB-NAVIGATION (Minimal Decathlon Horizontal Strip)
+          CLEAN DESKTOP SUB-NAVIGATION (Decathlon-Style All Sports + Categories)
       ═══════════════════════════════════════════════════════════════════════ */}
-      <nav aria-label="Primary Store Categories" className="hidden lg:block bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-6 lg:px-8 py-2 text-[13px] font-medium border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
-        <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-6">
-          <div className="flex items-center gap-5 whitespace-nowrap">
-            {/* ☰ Clean Menu Drawer Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsSideDrawerOpen((prev) => !prev)}
-              aria-expanded={isSideDrawerOpen}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 text-[#0F172A] dark:text-white hover:text-[#F97316] font-semibold transition cursor-pointer"
-            >
-              {isSideDrawerOpen ? <X size={15} /> : <Menu size={15} />}
-              <span>{t("nav.all", "Menu")}</span>
-            </button>
+      <div className="relative hidden lg:block" ref={megaMenuRef}>
+        <nav aria-label="Primary Store Categories" className="bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-6 lg:px-8 py-2 text-[13px] font-medium border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
+          <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-6">
+            <div className="flex items-center gap-5 whitespace-nowrap">
+              {/* Decathlon-style "All Sports" Mega-Menu Trigger */}
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                aria-expanded={isMenuOpen}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition cursor-pointer ${
+                  isMenuOpen
+                    ? "bg-[#F97316] border-[#F97316] text-white"
+                    : "bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/15 border-slate-200 dark:border-white/10 text-[#0F172A] dark:text-white hover:text-[#F97316]"
+                }`}
+              >
+                {isMenuOpen ? <X size={15} /> : <Menu size={15} />}
+                <span>All Sports</span>
+                <ChevronDown size={13} className={`transition-transform duration-150 ${isMenuOpen ? "rotate-180" : ""}`} />
+              </button>
 
-            <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+              <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
 
-            {/* Populated Categories */}
-            {hasPopulatedCategory("cricket") && (
-              <Link href="/products?search=cricket" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                {t("nav.cricket", "Cricket Willow")}
+              {/* All Live Store Categories */}
+              {storeCategories.length > 0 ? (
+                storeCategories.map((cat) => (
+                  <Link
+                    key={cat._id}
+                    href={`/products?category=${encodeURIComponent(cat.name)}`}
+                    className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition font-medium"
+                  >
+                    {cat.name}
+                  </Link>
+                ))
+              ) : (
+                <>
+                  {hasPopulatedCategory("cricket") && (
+                    <Link href="/products?search=cricket" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                      {t("nav.cricket", "Cricket")}
+                    </Link>
+                  )}
+                  {hasPopulatedCategory("football") && (
+                    <Link href="/products?search=football" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                      {t("nav.football", "Football")}
+                    </Link>
+                  )}
+                </>
+              )}
+
+              <Link href="/products" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                All Products
               </Link>
-            )}
-            {hasPopulatedCategory("football") && (
-              <Link href="/products?search=football" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                {t("nav.football", "Football")}
+              <Link href="/bat-finder" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                Bat Finder
               </Link>
-            )}
-            {hasPopulatedCategory("badminton") && (
-              <Link href="/products?search=badminton" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                {t("nav.badminton", "Badminton")}
+              <Link href="/bundles" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                Bundles
               </Link>
-            )}
-            {hasPopulatedCategory("gym") && (
-              <Link href="/products?search=gym" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                {t("nav.gym", "Gym & Fitness")}
+              <Link href="/sale" className="text-[#EA580C] dark:text-[#F97316] hover:text-orange-600 font-bold transition">
+                Deals
               </Link>
-            )}
-            <Link href="/bat-finder" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-              Bat Finder
-            </Link>
-            <Link href="/bundles" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-              Bundles
-            </Link>
-            <Link href="/sale" className="text-[#EA580C] dark:text-[#F97316] hover:text-orange-600 font-bold transition">
-              Deals
-            </Link>
-            <Link href="/wholesale" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-              {t("nav.wholesale", "Wholesale")}
-            </Link>
-            <Link href="/blog" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-              Guides
-            </Link>
+              <Link href="/wholesale" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                {t("nav.wholesale", "Wholesale")}
+              </Link>
+              <Link href="/blog" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                Guides
+              </Link>
+            </div>
+
+            {/* Right Quiet Utility: Assistant + Origin */}
+            <div className="flex items-center gap-4 shrink-0 whitespace-nowrap">
+              <button
+                type="button"
+                onClick={() => setIsRufusOpen(true)}
+                className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition cursor-pointer font-medium"
+              >
+                <Sparkles size={14} className="text-[#F97316]" />
+                <span>Ask Assistant</span>
+              </button>
+              <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-4">
+                {STORE_CONFIG.shippingPromiseShort}
+              </span>
+            </div>
           </div>
+        </nav>
 
-          {/* Right Quiet Utility: Assistant + Origin */}
-          <div className="flex items-center gap-4 shrink-0 whitespace-nowrap">
-            <button
-              type="button"
-              onClick={() => setIsRufusOpen(true)}
-              className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition cursor-pointer font-medium"
-            >
-              <Sparkles size={14} className="text-[#F97316]" />
-              <span>Ask Assistant</span>
-            </button>
-            <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-4">
-              {STORE_CONFIG.shippingPromiseShort}
-            </span>
+        {/* Full-Width Decathlon-Style White Mega-Menu Panel */}
+        {isMenuOpen && (
+          <div
+            role="region"
+            aria-label="All Sports Mega Menu"
+            className="absolute left-0 right-0 top-full bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 shadow-2xl z-50"
+          >
+            <div className="max-w-[1400px] mx-auto px-8 py-7">
+              <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+                    Explore All Sports &amp; Categories
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Browse all categories and subcategories stocked in Handwara &amp; Sangam
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Link
+                    href="/products"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="px-4 py-2 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold transition"
+                  >
+                    Shop All Products
+                  </Link>
+                  <Link
+                    href="/categories"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="px-4 py-2 rounded-full bg-[#F5F4F5] dark:bg-slate-800 hover:bg-slate-200 text-[#0F172A] dark:text-white text-xs font-bold transition"
+                  >
+                    All Categories Page
+                  </Link>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-7 max-h-[62vh] overflow-y-auto pr-1">
+                {storeCategories.map((cat) => {
+                  const count = categoryCounts[cat.name.toLowerCase()] || 0;
+                  const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+                  return (
+                    <div key={cat._id} className="space-y-2.5">
+                      <Link
+                        href={`/products?category=${encodeURIComponent(cat.name)}`}
+                        onClick={() => setIsMenuOpen(false)}
+                        className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800 group"
+                      >
+                        <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition">
+                          {cat.name}
+                        </span>
+                        {count > 0 && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5F4F5] dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            {count}
+                          </span>
+                        )}
+                      </Link>
+                      {subs.length > 0 ? (
+                        <ul className="space-y-1.5">
+                          {subs.map((sub) => (
+                            <li key={sub}>
+                              <Link
+                                href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
+                                onClick={() => setIsMenuOpen(false)}
+                                className="text-xs text-slate-600 dark:text-slate-300 hover:text-[#F97316] transition block py-0.5"
+                              >
+                                {sub}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <Link
+                          href={`/products?category=${encodeURIComponent(cat.name)}`}
+                          onClick={() => setIsMenuOpen(false)}
+                          className="text-xs text-slate-500 hover:text-[#F97316] transition block"
+                        >
+                          Browse all {cat.name} →
+                        </Link>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Store Quick Links & Collections Column */}
+                <div className="space-y-2.5">
+                  <p className="text-sm font-bold text-[#0F172A] dark:text-white pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                    In The Spotlight
+                  </p>
+                  <ul className="space-y-1.5 text-xs">
+                    <li>
+                      <Link href="/sale" onClick={() => setIsMenuOpen(false)} className="font-semibold text-[#EA580C] hover:underline block py-0.5">
+                        Special Deals &amp; Offers
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/new-arrivals" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
+                        New Arrivals
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/bat-finder" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
+                        Find My Perfect Bat Quiz
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/bundles" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
+                        Combo Match Kit Bundles
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/wholesale" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
+                        Academy &amp; School Wholesale
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/about" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
+                        Sangam Workshop Story
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/blog" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
+                        Bat Care &amp; Guides
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </nav>
+        )}
+      </div>
 
       {/* Lazy-Loaded Side Drawer, Pincode Picker, and Search Modals */}
       {isSideDrawerOpen && (
@@ -1115,6 +1292,7 @@ export default function Header() {
           isLoggedIn={isLoggedIn}
           user={user}
           populatedCatText={populatedCatText}
+          storeCategories={storeCategories}
           onOpenPlusModal={() => setIsPrimeModalOpen(true)}
           onOpenPincodeModal={() => setIsPincodeModalOpen(true)}
           onOpenAssistant={() => setIsRufusOpen(true)}

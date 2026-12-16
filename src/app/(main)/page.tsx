@@ -12,7 +12,7 @@ async function safeServerFetch<T>(url: string): Promise<T | null> {
   try {
     const res = await fetch(url, {
       next: { revalidate: 30 },
-      signal: AbortSignal.timeout(1800),
+      signal: AbortSignal.timeout(3500),
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -93,9 +93,12 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-12 md:space-y-16 lg:space-y-20 pb-16">
-      {/* 1. Clean Hero Showcase */}
-      <Suspense fallback={<div className="h-[340px] sm:h-[400px] md:h-[440px] lg:h-[480px] bg-[#0F172A]" />}>
-        <AmazonHeroCarousel initialBanners={initialBanners} />
+      {/* 1. Clean Decathlon-Inspired Hero Showcase featuring live store products */}
+      <Suspense fallback={<div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4"><div className="h-[340px] sm:h-[380px] rounded-2xl bg-[#F5F4F5]" /></div>}>
+        <AmazonHeroCarousel
+          initialBanners={initialBanners}
+          initialProducts={initialProducts}
+        />
       </Suspense>
 
       <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14 md:space-y-16 lg:space-y-20">
