@@ -86,20 +86,20 @@ function deriveSections(rawList: HomeProduct[]) {
   const diverseFeatured: HomeProduct[] = [];
   const buckets = Array.from(byCategory.values());
   let round = 0;
-  while (diverseFeatured.length < 8) {
+  while (diverseFeatured.length < 5) {
     let added = false;
     for (const bucket of buckets) {
       if (bucket[round]) {
         diverseFeatured.push(bucket[round]);
         added = true;
-        if (diverseFeatured.length >= 8) break;
+        if (diverseFeatured.length >= 5) break;
       }
     }
     if (!added) break;
     round++;
   }
 
-  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 8);
+  const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 5);
   const featuredIds = new Set(featuredProducts.map((p) => p._id));
 
   // Dedicated Kashmir Willow Collection (prefer cricket/bat/willow items not already duplicated when catalog allows)
@@ -109,13 +109,13 @@ function deriveSections(rawList: HomeProduct[]) {
     return hasSpecs || /\b(willow|bat|cricket)\b/i.test(`${p.name} ${catName}`);
   });
   const distinctWillow = allWillow.filter((p) => !featuredIds.has(p._id));
-  const willowProducts = (distinctWillow.length >= 3 ? distinctWillow : allWillow).slice(0, 4);
+  const willowProducts = (distinctWillow.length >= 3 ? distinctWillow : allWillow).slice(0, 5);
 
   // Deals & Special Offers (fallback to discounted items rather than disappearing cleanly)
   const disjointPool = sortedByPopularity.filter((p) => !featuredIds.has(p._id));
   const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
   const dealSource = discountedDisjoint.length >= 2 ? discountedDisjoint : allDiscounted;
-  const saleProducts = dealSource.slice(0, dealSource.length >= 8 ? 8 : 4);
+  const saleProducts = dealSource.slice(0, 5);
 
   return {
     availableProducts,
@@ -328,9 +328,9 @@ export default function HomeClient({
           </div>
 
           {loading ? (
-            <ProductGridSkeleton count={8} />
+            <ProductGridSkeleton count={5} />
           ) : featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
               {featuredProducts.map((product, idx) => {
                 const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                 const hasDiscount = (product.discount ?? 0) > 0;
@@ -340,6 +340,7 @@ export default function HomeClient({
                     key={product._id}
                     product={product}
                     priority={idx < 2}
+                    showBuyNow={false}
                     discountedPrice={discountedPrice}
                     hasDiscount={hasDiscount}
                     wishlist={wishlist}
@@ -389,11 +390,12 @@ export default function HomeClient({
                 <ChevronRight size={15} />
               </Link>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
               {willowProducts.map((product) => (
                 <ProductCard
                   key={product._id}
                   product={product}
+                  showBuyNow={false}
                   discountedPrice={calculateDiscountedPrice(product.price, product.discount)}
                   hasDiscount={(product.discount ?? 0) > 0}
                   wishlist={wishlist}
@@ -493,7 +495,7 @@ export default function HomeClient({
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
                   {saleProducts.map((product) => {
                     const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                     const hasDiscount = (product.discount ?? 0) > 0;
@@ -502,6 +504,7 @@ export default function HomeClient({
                       <ProductCard
                         key={product._id}
                         product={product}
+                        showBuyNow={false}
                         discountedPrice={discountedPrice}
                         hasDiscount={hasDiscount}
                         wishlist={wishlist}

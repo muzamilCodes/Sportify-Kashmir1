@@ -36,6 +36,7 @@ interface ProductCardProps {
   hasDiscount?: boolean;
   wishlist?: string[];
   priority?: boolean;
+  showBuyNow?: boolean;
   getImageUrl?: (url: string) => string;
   handleAddToCart?: (id: string, e: React.MouseEvent) => Promise<void> | void;
   handleBuyNow?: (id: string, e: React.MouseEvent) => Promise<void> | void;
@@ -64,6 +65,7 @@ function ProductCardComponent({
   product,
   wishlist = [],
   priority = false,
+  showBuyNow = false,
   getImageUrl: customGetImageUrl,
   handleAddToCart: customAddToCart,
   handleBuyNow: customBuyNow,
@@ -530,8 +532,8 @@ function ProductCardComponent({
           </div>
         </div>
 
-        {/* Clean Minimal Product Body */}
-        <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between gap-2">
+        {/* Clean Compact Product Body */}
+        <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between gap-1.5">
           <div>
             <h3 className="product-title font-display font-semibold text-xs sm:text-sm text-[#0F172A] dark:text-[#F8FAFC] line-clamp-2 min-h-[2.4rem] leading-snug group-hover:text-[#F97316] transition-colors">
               {product.name}
@@ -572,8 +574,8 @@ function ProductCardComponent({
         </div>
       </Link>
 
-      {/* Clean Unified Action Bar (Equal 50/50 Size for Add to Cart & Buy Now) */}
-      <div className="px-2.5 pb-3 sm:px-4 sm:pb-4 pt-0 mt-auto">
+      {/* Clean Compact Action Bar (Add to Cart primary CTA; Buy Now only when explicitly enabled) */}
+      <div className="px-2.5 pb-2.5 sm:px-3 sm:pb-3 pt-0 mt-auto">
         {!isAvailable ? (
           <div className="space-y-1.5">
             <button
@@ -595,38 +597,38 @@ function ProductCardComponent({
             </a>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+          <div className={showBuyNow ? "grid grid-cols-2 gap-1.5 sm:gap-2" : "w-full"}>
             {justAdded ? (
               <button
                 type="button"
                 disabled
-                className="w-full h-10 sm:h-11 rounded-xl bg-[#F97316] text-[#0F172A] font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1 whitespace-nowrap px-1.5"
+                className="w-full h-10 sm:h-10 rounded-xl bg-[#F97316] text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap px-2"
               >
-                <Check size={13} className="shrink-0" />
+                <Check size={14} className="shrink-0" />
                 <span>Added</span>
               </button>
             ) : qtyInCart > 0 ? (
-              <div className="w-full h-10 sm:h-11 rounded-xl border border-[#0F172A] dark:border-[#F97316] bg-slate-50 dark:bg-slate-900 flex items-center justify-between overflow-hidden">
+              <div className="w-full h-10 sm:h-10 rounded-xl border border-[#0F172A] dark:border-[#F97316] bg-slate-50 dark:bg-slate-900 flex items-center justify-between overflow-hidden">
                 <button
                   type="button"
                   disabled={isUpdatingQty}
                   onClick={(e) => onUpdateCartQty(qtyInCart - 1, e)}
                   aria-label={`Decrease quantity of ${product.name}`}
-                  className="min-w-[24px] sm:min-w-[28px] h-full flex items-center justify-center bg-[#0F172A] dark:bg-[#F97316] hover:opacity-90 text-white dark:text-[#0F172A] transition cursor-pointer disabled:opacity-60"
+                  className="min-w-[32px] h-full flex items-center justify-center bg-[#0F172A] dark:bg-[#F97316] hover:opacity-90 text-white dark:text-[#0F172A] transition cursor-pointer disabled:opacity-60"
                 >
-                  <Minus size={12} />
+                  <Minus size={13} />
                 </button>
-                <span className="text-[11px] sm:text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] px-0.5">
-                  {isUpdatingQty ? <Loader2 size={12} className="animate-spin" /> : qtyInCart}
+                <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] px-1">
+                  {isUpdatingQty ? <Loader2 size={13} className="animate-spin" /> : qtyInCart}
                 </span>
                 <button
                   type="button"
                   disabled={isUpdatingQty}
                   onClick={(e) => onUpdateCartQty(qtyInCart + 1, e)}
                   aria-label={`Increase quantity of ${product.name}`}
-                  className="min-w-[24px] sm:min-w-[28px] h-full flex items-center justify-center bg-[#0F172A] dark:bg-[#F97316] hover:opacity-90 text-white dark:text-[#0F172A] transition cursor-pointer disabled:opacity-60"
+                  className="min-w-[32px] h-full flex items-center justify-center bg-[#0F172A] dark:bg-[#F97316] hover:opacity-90 text-white dark:text-[#0F172A] transition cursor-pointer disabled:opacity-60"
                 >
-                  <Plus size={12} />
+                  <Plus size={13} />
                 </button>
               </div>
             ) : (
@@ -635,31 +637,33 @@ function ProductCardComponent({
                 onClick={onAddToCart}
                 disabled={isAddingToCart}
                 aria-label={`Add ${product.name} to cart`}
-                className="sk-btn-cart w-full !min-h-0 h-10 sm:h-11 text-[10px] sm:text-xs flex items-center justify-center gap-1 cursor-pointer disabled:opacity-70 whitespace-nowrap px-1 sm:px-2"
+                className="sk-btn-cart w-full !min-h-0 h-10 sm:h-10 text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-70 whitespace-nowrap px-3"
               >
                 {isAddingToCart ? (
-                  <Loader2 size={12} className="animate-spin shrink-0" />
+                  <Loader2 size={14} className="animate-spin shrink-0" />
                 ) : (
-                  <ShoppingCart size={12} className="shrink-0 hidden min-[375px]:inline-block" />
+                  <ShoppingCart size={14} className="shrink-0" />
                 )}
                 <span>{t("product.addToCart", "Add to Cart")}</span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onBuyNow}
-              disabled={isBuyingNow}
-              aria-label={`Buy ${product.name} now`}
-              className="sk-btn-secondary w-full !min-h-0 h-10 sm:h-11 text-[10px] sm:text-xs flex items-center justify-center gap-1 cursor-pointer disabled:opacity-70 whitespace-nowrap px-1 sm:px-2"
-            >
-              {isBuyingNow ? (
-                <Loader2 size={12} className="animate-spin shrink-0" />
-              ) : (
-                <Zap size={12} className="text-[#F97316] shrink-0 hidden min-[375px]:inline-block" />
-              )}
-              <span>{t("product.buyNow", "Buy Now")}</span>
-            </button>
+            {showBuyNow && (
+              <button
+                type="button"
+                onClick={onBuyNow}
+                disabled={isBuyingNow}
+                aria-label={`Buy ${product.name} now`}
+                className="sk-btn-secondary w-full !min-h-0 h-10 text-xs flex items-center justify-center gap-1 cursor-pointer disabled:opacity-70 whitespace-nowrap px-2"
+              >
+                {isBuyingNow ? (
+                  <Loader2 size={12} className="animate-spin shrink-0" />
+                ) : (
+                  <Zap size={12} className="text-[#F97316] shrink-0 hidden min-[375px]:inline-block" />
+                )}
+                <span>{t("product.buyNow", "Buy Now")}</span>
+              </button>
+            )}
           </div>
         )}
       </div>

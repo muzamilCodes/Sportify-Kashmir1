@@ -811,8 +811,8 @@ function ProductsContent() {
             </button>
           </div>
         ) : viewMode === "grid" ? (
-          /* Spacious 4-Col Grid View */
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
+          /* Compact 5-Col Decathlon Grid View */
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
             {paginatedProducts.map((product, index) => {
               const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
               const hasDiscount = Boolean(product.discount && product.discount > 0);

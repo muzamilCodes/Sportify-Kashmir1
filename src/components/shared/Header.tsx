@@ -1029,30 +1029,20 @@ export default function Header() {
             <MapPin size={12} className="text-[#F97316]" />
             <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
           </button>
-          {storeCategories.length > 0 ? (
-            storeCategories.map((cat) => (
-              <Link
-                key={cat._id}
-                href={`/products?category=${encodeURIComponent(cat.name)}`}
-                className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
-              >
-                {cat.name}
-              </Link>
-            ))
-          ) : (
-            <>
-              {hasPopulatedCategory("cricket") && (
-                <Link href="/products?search=cricket" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
-                  Cricket Willow
-                </Link>
-              )}
-              {hasPopulatedCategory("football") && (
-                <Link href="/products?search=football" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
-                  Football
-                </Link>
-              )}
-            </>
-          )}
+          {(storeCategories.length > 0
+            ? [...storeCategories]
+                .sort((a, b) => (categoryCounts[b.name.toLowerCase()] || 0) - (categoryCounts[a.name.toLowerCase()] || 0))
+                .slice(0, 3)
+            : []
+          ).map((cat) => (
+            <Link
+              key={cat._id}
+              href={`/products?category=${encodeURIComponent(cat.name)}`}
+              className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
+            >
+              {cat.name}
+            </Link>
+          ))}
           <Link href="/bat-finder" className="px-3 py-1 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
             Bat Finder
           </Link>
@@ -1090,9 +1080,37 @@ export default function Header() {
 
               <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
 
-              {/* All Live Store Categories */}
-              {storeCategories.length > 0 ? (
-                storeCategories.map((cat) => (
+              {/* Keep top horizontal bar concise (All Sports dropdown holds every category & subcategory) */}
+              {(() => {
+                const topCoreCats = [...storeCategories]
+                  .filter((c) => {
+                    const cnt = categoryCounts[c.name.toLowerCase()] || 0;
+                    return cnt > 0 || /^(cricket|football|volleyball)$/i.test(c.name);
+                  })
+                  .sort((a, b) => {
+                    const priority = (n: string) =>
+                      /cricket/i.test(n) ? 3 : /football/i.test(n) ? 2 : /volleyball/i.test(n) ? 1 : 0;
+                    const diff = priority(b.name) - priority(a.name);
+                    if (diff !== 0) return diff;
+                    return (categoryCounts[b.name.toLowerCase()] || 0) - (categoryCounts[a.name.toLowerCase()] || 0);
+                  })
+                  .slice(0, 3);
+
+                if (topCoreCats.length === 0) {
+                  return (
+                    <>
+                      <Link href="/products?search=cricket" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                        {t("nav.cricket", "Cricket")}
+                      </Link>
+                      {hasPopulatedCategory("football") && (
+                        <Link href="/products?search=football" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                          {t("nav.football", "Football")}
+                        </Link>
+                      )}
+                    </>
+                  );
+                }
+                return topCoreCats.map((cat) => (
                   <Link
                     key={cat._id}
                     href={`/products?category=${encodeURIComponent(cat.name)}`}
@@ -1100,25 +1118,9 @@ export default function Header() {
                   >
                     {cat.name}
                   </Link>
-                ))
-              ) : (
-                <>
-                  {hasPopulatedCategory("cricket") && (
-                    <Link href="/products?search=cricket" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                      {t("nav.cricket", "Cricket")}
-                    </Link>
-                  )}
-                  {hasPopulatedCategory("football") && (
-                    <Link href="/products?search=football" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                      {t("nav.football", "Football")}
-                    </Link>
-                  )}
-                </>
-              )}
+                ));
+              })()}
 
-              <Link href="/products" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
-                All Products
-              </Link>
               <Link href="/bat-finder" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
                 Bat Finder
               </Link>
