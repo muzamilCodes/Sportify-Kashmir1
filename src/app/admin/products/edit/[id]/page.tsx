@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getImageUrl } from "@/lib/utils";
 import { clearCachedJson } from "@/lib/clientCache";
+import { isValidUploadImageFile } from "@/lib/imageHelper";
 
 interface GalleryItem {
   id: string;
@@ -176,12 +177,12 @@ export default function EditProductPage() {
     const files = e.target.files;
     if (!files) return;
     const newImages = Array.from(files).filter((file) => {
-      if (!file.type.startsWith("image/")) {
-        toast.error(`${file.name} is not an image`);
+      if (file.size > 8 * 1024 * 1024) {
+        toast.error(`${file.name} is larger than 8MB`);
         return false;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(`${file.name} is larger than 5MB`);
+      if (!isValidUploadImageFile(file)) {
+        toast.error(`${file.name} is not a supported image`);
         return false;
       }
       return true;
@@ -199,8 +200,8 @@ export default function EditProductPage() {
   };
 
   const replaceImage = (index: number, file?: File) => {
-    if (!file || !file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-      toast.error("Please select a valid image smaller than 5MB");
+    if (!file || !isValidUploadImageFile(file)) {
+      toast.error("Please select a valid image smaller than 8MB");
       return;
     }
     const item: GalleryItem = {
@@ -582,7 +583,7 @@ export default function EditProductPage() {
               type="file"
               name="images"
               multiple
-              accept="image/*"
+              accept="image/*,.jfif,.heic,.heif,.avif,.webp"
               onChange={handleImageUpload}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
@@ -592,7 +593,7 @@ export default function EditProductPage() {
             <p className="text-sm font-bold text-gray-800">
               Add more images by dropping files here, or <span className="text-orange-600 underline">browse</span>
             </p>
-            <p className="text-xs text-gray-500 mt-1">Supports PNG, JPG, WEBP. Maximum 5MB per file.</p>
+            <p className="text-xs text-gray-500 mt-1">Supports PNG, JPG, WEBP, JFIF, AVIF, HEIC. Maximum 8MB per file.</p>
           </div>
 
           {/* Gallery Slot Grid */}
@@ -655,7 +656,7 @@ export default function EditProductPage() {
                           Replace Image
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/*,.jfif,.heic,.heif,.avif,.webp"
                             className="hidden"
                             onChange={(e) => replaceImage(index, e.target.files?.[0])}
                           />
@@ -674,7 +675,7 @@ export default function EditProductPage() {
                 <input
                   type="file"
                   name="images"
-                  accept="image/*"
+                  accept="image/*,.jfif,.heic,.heif,.avif,.webp"
                   onChange={handleImageUpload}
                   className="hidden"
                 />

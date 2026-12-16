@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { ShoppingCart, Zap, Star, Heart, Loader2, Check, Minus, Plus, MessageCircle, GitCompare } from "lucide-react";
+import { ShoppingCart, Zap, Star, Heart, Loader2, Check, Minus, Plus, MessageCircle, GitCompare, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -79,6 +79,9 @@ function ProductCardComponent({
   const [justAdded, setJustAdded] = useState(false);
   const [localWishlist, setLocalWishlist] = useState<string[]>(wishlist);
   const [inCompare, setInCompare] = useState(false);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [isImagePaused, setIsImagePaused] = useState(false);
+  const manualPauseUntilRef = useRef<number>(0);
   const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -138,9 +141,45 @@ function ProductCardComponent({
 
   const isWishlisted = (localWishlist.length > 0 ? localWishlist : wishlist).includes(product._id);
 
+  const rawImgList =
+    Array.isArray(product.productImgUrls) && product.productImgUrls.length > 0
+      ? product.productImgUrls
+      : Array.isArray(product.images)
+        ? product.images
+        : [];
+  const resolvedGallery = Array.from(
+    new Set(
+      rawImgList
+        .map((url, idx) =>
+          idx === 0 && customGetImageUrl
+            ? customGetImageUrl(url) || resolveProductImage(url)
+            : resolveProductImage(url)
+        )
+        .filter((u) => Boolean(u) && u !== "/placeholder.svg")
+    )
+  );
   const finalImageUrl = customGetImageUrl
     ? customGetImageUrl(product.productImgUrls?.[0] || "") || resolveProductImage(product)
     : resolveProductImage(product);
+  const galleryImages = resolvedGallery.length > 0 ? resolvedGallery : [finalImageUrl];
+  const safeImageIdx = activeImageIdx < galleryImages.length ? activeImageIdx : 0;
+  const activeCardImageUrl = galleryImages[safeImageIdx] || finalImageUrl;
+
+  useEffect(() => {
+    setActiveImageIdx(0);
+  }, [product._id]);
+
+  useEffect(() => {
+    if (galleryImages.length <= 1 || isImagePaused) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const interval = setInterval(() => {
+      if (Date.now() < manualPauseUntilRef.current) return;
+      setActiveImageIdx((prev) => (prev + 1) % galleryImages.length);
+    }, 3200);
+    return () => clearInterval(interval);
+  }, [galleryImages.length, isImagePaused]);
 
   const isAvailable =
     product.isAvailable !== false &&
@@ -380,16 +419,76 @@ function ProductCardComponent({
         className="flex flex-col flex-1"
       >
         {/* Clean Neutral Studio Product Frame */}
-        <div className="relative aspect-square w-full bg-[#F4F4F5] dark:bg-[#1E293B] overflow-hidden">
+        <div
+          className="relative aspect-square w-full bg-[#F4F4F5] dark:bg-[#1E293B] overflow-hidden"
+          onMouseEnter={() => setIsImagePaused(true)}
+          onMouseLeave={() => setIsImagePaused(false)}
+        >
           <ProductImage
             product={product}
-            src={finalImageUrl}
+            src={activeCardImageUrl}
             alt={product.name}
             priority={priority}
             fill
             sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover object-center group-hover:scale-105 transition-transform duration-300 ease-out"
+            className="object-cover object-center group-hover:scale-105 transition-all duration-300 ease-out"
           />
+
+          {galleryImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label={`Previous photo of ${product.name}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  manualPauseUntilRef.current = Date.now() + 7000;
+                  setActiveImageIdx((prev) => (prev > 0 ? prev - 1 : galleryImages.length - 1));
+                }}
+                className="hidden sm:flex opacity-0 group-hover:opacity-100 absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 dark:bg-slate-900/90 text-[#0F172A] dark:text-white items-center justify-center shadow-sm border border-slate-200/70 dark:border-slate-700 transition cursor-pointer z-10"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                type="button"
+                aria-label={`Next photo of ${product.name}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  manualPauseUntilRef.current = Date.now() + 7000;
+                  setActiveImageIdx((prev) => (prev + 1) % galleryImages.length);
+                }}
+                className="hidden sm:flex opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 dark:bg-slate-900/90 text-[#0F172A] dark:text-white items-center justify-center shadow-sm border border-slate-200/70 dark:border-slate-700 transition cursor-pointer z-10"
+              >
+                <ChevronRight size={14} />
+              </button>
+
+              <span className="absolute bottom-2.5 left-2.5 bg-[#0F172A]/75 backdrop-blur-xs text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-10">
+                {safeImageIdx + 1}/{galleryImages.length}
+              </span>
+
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2 py-1 rounded-full bg-[#0F172A]/55 backdrop-blur-xs z-10">
+                {galleryImages.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`View photo ${idx + 1} of ${galleryImages.length}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      manualPauseUntilRef.current = Date.now() + 7000;
+                      setActiveImageIdx(idx);
+                    }}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      safeImageIdx === idx
+                        ? "w-3.5 bg-[#F97316]"
+                        : "w-1.5 bg-white/75 hover:bg-white"
+                    }`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
 
           {/* Single Restrained Brand Orange Discount Badge Top Left */}
           {isDiscounted && discountPercent > 0 && (

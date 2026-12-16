@@ -322,13 +322,31 @@ export default function AdminProductsPage() {
                     {/* Product Info */}
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 relative">
-                          <ProductImage
-                            product={product}
-                            alt={product.name}
-                            fill
-                            className="w-full h-full object-cover"
-                          />
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {(Array.isArray(product.productImgUrls) && product.productImgUrls.length > 0
+                            ? product.productImgUrls.slice(0, 3)
+                            : [""]
+                          ).map((imgUrl, idx) => (
+                            <div
+                              key={idx}
+                              className={`w-10 h-10 bg-gray-100 rounded-lg overflow-hidden relative border ${
+                                idx === 0 ? "border-orange-400" : "border-gray-200"
+                              }`}
+                            >
+                              <ProductImage
+                                product={product}
+                                src={imgUrl || undefined}
+                                alt={`${product.name} photo ${idx + 1}`}
+                                fill
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          ))}
+                          {Array.isArray(product.productImgUrls) && product.productImgUrls.length > 3 && (
+                            <span className="text-[10px] font-bold bg-gray-200 text-gray-700 px-1.5 py-0.5 rounded">
+                              +{product.productImgUrls.length - 3}
+                            </span>
+                          )}
                         </div>
                         <div>
                           <p className="font-medium text-gray-900">

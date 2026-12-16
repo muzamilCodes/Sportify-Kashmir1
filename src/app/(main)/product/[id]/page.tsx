@@ -141,6 +141,8 @@ export default function ProductDetailPage() {
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [galleryTouchStartX, setGalleryTouchStartX] = useState<number | null>(null);
+  const [galleryPaused, setGalleryPaused] = useState(false);
+  const pauseGalleryUntilRef = useRef<number>(0);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"description" | "details" | "reviews">("description");
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -239,6 +241,21 @@ export default function ProductDetailPage() {
   useEffect(() => {
     if (productId && activeTab === "reviews") fetchReviews();
   }, [activeTab, productId]);
+
+  useEffect(() => {
+    const imgs = product?.productImgUrls;
+    if (!Array.isArray(imgs) || imgs.length <= 1 || galleryPaused || show3DView || showZoomModal) {
+      return;
+    }
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (Date.now() < pauseGalleryUntilRef.current) return;
+      setSelectedImage((prev) => (prev + 1) % imgs.length);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, [product?.productImgUrls, galleryPaused, show3DView, showZoomModal]);
 
   useEffect(() => {
     const section = relatedSectionRef.current;
@@ -773,14 +790,21 @@ export default function ProductDetailPage() {
                 </div>
               ) : (
                 <div
-                  onTouchStart={(e) => setGalleryTouchStartX(e.targetTouches[0]?.clientX ?? null)}
+                  onMouseEnter={() => setGalleryPaused(true)}
+                  onMouseLeave={() => setGalleryPaused(false)}
+                  onTouchStart={(e) => {
+                    pauseGalleryUntilRef.current = Date.now() + 8000;
+                    setGalleryTouchStartX(e.targetTouches[0]?.clientX ?? null);
+                  }}
                   onTouchEnd={(e) => {
                     if (galleryTouchStartX === null || !product?.productImgUrls?.length) return;
                     const endX = e.changedTouches[0]?.clientX ?? galleryTouchStartX;
                     const diff = galleryTouchStartX - endX;
                     if (diff > 40) {
+                      pauseGalleryUntilRef.current = Date.now() + 8000;
                       setSelectedImage((prev) => (prev < product.productImgUrls.length - 1 ? prev + 1 : 0));
                     } else if (diff < -40) {
+                      pauseGalleryUntilRef.current = Date.now() + 8000;
                       setSelectedImage((prev) => (prev > 0 ? prev - 1 : product.productImgUrls.length - 1));
                     }
                     setGalleryTouchStartX(null);
@@ -812,8 +836,9 @@ export default function ProductDetailPage() {
                   </div>
 
                   <ProductImage
-                    product={product.productImgUrls?.[selectedImage] || product}
-                    alt={product.name}
+                    product={product}
+                    src={product.productImgUrls?.[selectedImage]}
+                    alt={`${product.name} photo ${selectedImage + 1}`}
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"
@@ -835,7 +860,10 @@ export default function ProductDetailPage() {
                   <>
                     <button
                       type="button"
-                      onClick={() => setSelectedImage((prev) => (prev > 0 ? prev - 1 : product.productImgUrls.length - 1))}
+                      onClick={() => {
+                        pauseGalleryUntilRef.current = Date.now() + 8000;
+                        setSelectedImage((prev) => (prev > 0 ? prev - 1 : product.productImgUrls.length - 1));
+                      }}
                       className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-xs text-gray-800 dark:text-gray-200 flex items-center justify-center shadow-xs active:scale-90 transition cursor-pointer z-10"
                       aria-label="Previous image"
                     >
@@ -843,7 +871,10 @@ export default function ProductDetailPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSelectedImage((prev) => (prev < product.productImgUrls.length - 1 ? prev + 1 : 0))}
+                      onClick={() => {
+                        pauseGalleryUntilRef.current = Date.now() + 8000;
+                        setSelectedImage((prev) => (prev < product.productImgUrls.length - 1 ? prev + 1 : 0));
+                      }}
                       className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-xs text-gray-800 dark:text-gray-200 flex items-center justify-center shadow-xs active:scale-90 transition cursor-pointer z-10"
                       aria-label="Next image"
                     >
@@ -863,15 +894,19 @@ export default function ProductDetailPage() {
                   {product.productImgUrls.map((image, index) => (
                     <button
                       key={index}
-                      onClick={() => setSelectedImage(index)}
-                      className={`relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition ${
+                      type="button"
+                      onClick={() => {
+                        pauseGalleryUntilRef.current = Date.now() + 8000;
+                        setSelectedImage(index);
+                      }}
+                      className={`relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition cursor-pointer ${
                         selectedImage === index
                           ? "border-orange-500 shadow-md"
                           : "border-gray-200 hover:border-gray-400"
                       }`}
                     >
                       <ProductImage
-                        product={image}
+                        src={image}
                         alt={`${product.name} ${index + 1}`}
                         fill
                         sizes="80px"

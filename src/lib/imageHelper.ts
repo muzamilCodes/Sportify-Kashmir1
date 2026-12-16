@@ -186,3 +186,20 @@ export const toSameOriginProfileSrc = (resolvedUrl: string | null): string | nul
   }
   return resolvedUrl;
 };
+
+const VALID_UPLOAD_IMAGE_EXT_RE = /\.(jpe?g|png|webp|jfif|gif|avif|heic|heif|bmp|tiff?|pjp|pjpeg)$/i;
+
+/**
+ * Validates raster image files selected in admin product/profile forms,
+ * including browser-reported empty/octet-stream MIME types for .jfif/.heic/.webp.
+ */
+export const isValidUploadImageFile = (file?: File | null, maxBytes = 8 * 1024 * 1024): boolean => {
+  if (!file || file.size > maxBytes) return false;
+  const mime = String(file.type || "").toLowerCase().trim();
+  if (mime === "image/svg+xml" || /\.svg$/i.test(file.name)) return false;
+  if (mime.startsWith("image/")) return true;
+  if (!mime || mime === "application/octet-stream") {
+    return VALID_UPLOAD_IMAGE_EXT_RE.test(file.name);
+  }
+  return false;
+};
