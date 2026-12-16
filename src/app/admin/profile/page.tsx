@@ -23,6 +23,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import ProfileAvatar from "@/components/shared/ProfileAvatar";
 
 interface AdminUser {
   _id: string;
@@ -144,7 +145,7 @@ export default function AdminProfilePage() {
       formData.append("profilePic", file);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -173,7 +174,7 @@ export default function AdminProfilePage() {
       }
     } catch {
       setPreviewUrl(null);
-      toast.error("Server unreachable — please make sure the backend server is running on port 4000.", { id: toastId });
+      toast.error("Upload timed out or server is waking up. Please try again in a moment.", { id: toastId });
     } finally {
       setUploadingPhoto(false);
     }
@@ -216,7 +217,7 @@ export default function AdminProfilePage() {
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -300,15 +301,14 @@ export default function AdminProfilePage() {
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br from-gray-800 to-gray-900 border-4 border-orange-500 shadow-xl overflow-hidden flex items-center justify-center">
               {uploadingPhoto ? (
                 <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
-              ) : profileImageUrl && !imageError ? (
-                <img
-                  src={profileImageUrl}
-                  alt={admin?.username || "Admin"}
-                  className="w-full h-full object-cover"
-                  onError={() => setImageError(true)}
-                />
               ) : (
-                <User className="w-12 h-12 text-gray-400" />
+                <ProfileAvatar
+                  src={previewUrl || admin?.profilePic}
+                  alt={admin?.username || "Admin"}
+                  apiUrl={API_URL}
+                  className="w-full h-full object-cover"
+                  fallback={<User className="w-12 h-12 text-gray-400" />}
+                />
               )}
             </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import ShoppingAlertsCard from "@/components/shared/ShoppingAlertsCard";
+import ProfileAvatar from "@/components/shared/ProfileAvatar";
 import {
   Camera,
   Heart,
@@ -567,7 +568,7 @@ function ProfileContent() {
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
       const response = await fetch(`${API_URL}/user/verify`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: controller.signal,
@@ -628,7 +629,7 @@ function ProfileContent() {
       formData.append("profilePic", file);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: {
@@ -658,7 +659,7 @@ function ProfileContent() {
       }
     } catch {
       setPreviewUrl(null);
-      toast.error("Server unreachable — please make sure the backend server is running on port 4000.", { id: toastId });
+      toast.error("Upload timed out or server is waking up. Please try again in a moment.", { id: toastId });
     } finally {
       setUploadingPhoto(false);
     }
@@ -728,7 +729,7 @@ function ProfileContent() {
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
       const response = await fetch(`${API_URL}/user/edit/user`, {
         method: "POST",
         headers: {
@@ -1033,15 +1034,14 @@ function ProfileContent() {
                 <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-orange-100 to-amber-100 dark:from-gray-700 dark:to-gray-800 rounded-full flex items-center justify-center overflow-hidden border-2 border-orange-500 shadow-md">
                   {uploadingPhoto ? (
                     <Loader2 className="w-7 h-7 animate-spin text-orange-500" />
-                  ) : profileImageUrl && !imageError ? (
-                    <img
-                      src={profileImageUrl}
-                      alt={user.username}
-                      className="w-full h-full object-cover"
-                      onError={() => setImageError(true)}
-                    />
                   ) : (
-                    <User className="w-8 h-8 sm:w-10 sm:h-10 text-orange-500/70 dark:text-orange-400/80" />
+                    <ProfileAvatar
+                      src={previewUrl || user?.profilePic}
+                      alt={user.username || "User"}
+                      apiUrl={API_URL}
+                      className="w-full h-full object-cover"
+                      fallback={<User className="w-8 h-8 sm:w-10 sm:h-10 text-orange-500/70 dark:text-orange-400/80" />}
+                    />
                   )}
                 </div>
                 <button

@@ -57,7 +57,7 @@ export default function AdminSettingsPage() {
     logoUrl: "",
     bannerUrl: "",
     faviconUrl: "",
-    announcementText: "⚡ Free Express Delivery on Kashmir orders above ₹999 | 100% Genuine Handcrafted Willow",
+    announcementText: "",
   });
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -108,7 +108,11 @@ export default function AdminSettingsPage() {
           logoUrl: result.data.logoUrl || "",
           bannerUrl: result.data.bannerUrl || "",
           faviconUrl: result.data.faviconUrl || "",
-          announcementText: result.data.announcementText || "⚡ Free Express Delivery on Kashmir orders above ₹999 | 100% Genuine Handcrafted Willow",
+          announcementText:
+            result.data.announcementText &&
+            !/free express delivery on kashmir orders above/i.test(result.data.announcementText)
+              ? result.data.announcementText
+              : "",
         });
       }
     } catch (error) {
@@ -165,9 +169,7 @@ export default function AdminSettingsPage() {
       formData.append("freeShippingThreshold", String(settings.freeShippingThreshold));
       formData.append("codFee", String(settings.codFee || 0));
       formData.append("maintenanceMode", String(settings.maintenanceMode));
-      if (settings.announcementText) {
-        formData.append("announcementText", settings.announcementText);
-      }
+      formData.append("announcementText", settings.announcementText || "");
 
       if (logoFile) {
         formData.append("logo", logoFile);
@@ -484,7 +486,7 @@ export default function AdminSettingsPage() {
               name="announcementText"
               value={settings.announcementText || ""}
               onChange={handleChange}
-              placeholder="e.g. ⚡ Free Express Delivery on Kashmir orders above ₹999 | 100% Genuine Handcrafted Willow"
+              placeholder="Optional announcement banner text (leave empty to hide)"
               className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-medium text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
             />
           </div>

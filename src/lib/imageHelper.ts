@@ -154,3 +154,35 @@ export const resolveProductImage = (product: any, customApiUrl?: string): string
 
   return PLACEHOLDER_IMAGE;
 };
+
+/**
+ * Resolves a user/admin profile picture into a clean HTTPS/local/blob URL.
+ */
+export const resolveProfileImage = (profilePic?: string | null, customApiUrl?: string): string | null => {
+  if (!profilePic) return null;
+  let clean = String(profilePic).trim().replace(/\\/g, "/");
+  if (!clean) return null;
+  if (clean.startsWith("//")) clean = `https:${clean}`;
+  if (clean.startsWith("http://res.cloudinary.com") || clean.startsWith("http://sportify-kashmir1.onrender.com")) {
+    clean = clean.replace(/^http:\/\//, "https://");
+  }
+  if (clean.startsWith("http://") || clean.startsWith("https://") || clean.startsWith("data:") || clean.startsWith("blob:")) {
+    return clean;
+  }
+  const apiUrl = (customApiUrl || getApiUrl()).replace(/\/$/, "");
+  if (clean.startsWith("/uploads/")) return `${apiUrl}${clean}`;
+  if (clean.startsWith("uploads/")) return `${apiUrl}/${clean}`;
+  return `${apiUrl}/uploads/${clean.replace(/^\/+/, "")}`;
+};
+
+/**
+ * Wraps remote HTTPS URLs through Next.js same-origin image proxy so browser
+ * tracking-prevention filters do not block third-party storage (e.g. Cloudinary).
+ */
+export const toSameOriginProfileSrc = (resolvedUrl: string | null): string | null => {
+  if (!resolvedUrl) return null;
+  if (resolvedUrl.startsWith("https://")) {
+    return `/_next/image?url=${encodeURIComponent(resolvedUrl)}&w=256&q=75`;
+  }
+  return resolvedUrl;
+};

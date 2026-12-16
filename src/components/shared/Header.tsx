@@ -29,6 +29,7 @@ import {
 import toast from "react-hot-toast";
 import dynamic from "next/dynamic";
 import ThemeToggle from "@/components/shared/ThemeToggle";
+import ProfileAvatar from "@/components/shared/ProfileAvatar";
 import { useCartCount } from "@/components/providers/CartCountProvider";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
@@ -374,8 +375,9 @@ export default function Header() {
 
   return (
     <header suppressHydrationWarning className="sticky top-0 z-50 border-b border-slate-800/80 shadow-sm">
-      {/* ── Top Announcement Bar (Desktop only, dynamic from /admin/settings) ── */}
-      {storeSettings?.announcementText && (
+      {/* ── Top Announcement Bar (Desktop only, dynamic from /admin/settings; hides legacy Free Express Delivery banner) ── */}
+      {storeSettings?.announcementText &&
+        !/free express delivery on kashmir orders above/i.test(storeSettings.announcementText) && (
         <div className="hidden lg:flex bg-[#162032] text-slate-200 text-xs font-medium py-1.5 px-4 text-center tracking-wide items-center justify-center gap-2 border-b border-slate-800">
           <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" aria-hidden="true" />
           <span>{storeSettings.announcementText}</span>
@@ -426,7 +428,19 @@ export default function Header() {
               aria-label={isLoggedIn ? "My account" : "Sign in"}
               className="min-w-[40px] min-h-[40px] flex items-center justify-center text-white hover:text-[#F97316] transition rounded-xl"
             >
-              <User size={20} />
+              {isLoggedIn && user?.profilePic ? (
+                <div className="w-6 h-6 rounded-full overflow-hidden border border-[#F97316] flex items-center justify-center">
+                  <ProfileAvatar
+                    src={user.profilePic}
+                    alt={user.username || "Profile"}
+                    apiUrl={API_URL}
+                    className="w-full h-full object-cover"
+                    fallback={<User size={18} />}
+                  />
+                </div>
+              ) : (
+                <User size={20} />
+              )}
             </Link>
           </div>
         </div>
@@ -670,13 +684,16 @@ export default function Header() {
                 className="flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-xs hover:outline-1 hover:outline-white text-left cursor-pointer"
                 aria-label="My Account"
               >
-                {isLoggedIn && profileImageUrl && !imageError ? (
-                  <img
-                    src={profileImageUrl}
-                    alt="Profile"
-                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover border border-amber-400 shrink-0"
-                    onError={() => setImageError(true)}
-                  />
+                {isLoggedIn && user?.profilePic ? (
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#F97316] shrink-0 flex items-center justify-center">
+                    <ProfileAvatar
+                      src={user.profilePic}
+                      alt={user.username || "Profile"}
+                      apiUrl={API_URL}
+                      className="w-full h-full object-cover"
+                      fallback={<User size={15} className="text-slate-300" />}
+                    />
+                  </div>
                 ) : (
                   <User size={18} className="text-gray-300 shrink-0 lg:hidden" />
                 )}

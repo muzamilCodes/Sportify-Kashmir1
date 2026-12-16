@@ -35,6 +35,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import LoadingSpinner from "@/components/shared/LoadingSpinner";
 import AdminNotificationCenter from "@/components/admin/AdminNotificationCenter";
+import ProfileAvatar from "@/components/shared/ProfileAvatar";
 
 export default function AdminLayout({
   children,
@@ -231,13 +232,20 @@ export default function AdminLayout({
               href="/admin/profile"
               className="flex items-center gap-1.5 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition"
             >
-              {userProfilePic && !picError ? (
-                <img
-                  src={userProfilePic}
-                  alt="Admin"
-                  className="w-7 h-7 rounded-full object-cover border-2 border-orange-500"
-                  onError={() => setPicError(true)}
-                />
+              {userProfilePic ? (
+                <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-orange-500 shrink-0 flex items-center justify-center">
+                  <ProfileAvatar
+                    src={userProfilePic}
+                    alt={userName || "Admin"}
+                    apiUrl={API_URL}
+                    className="w-full h-full object-cover"
+                    fallback={
+                      <div className="w-full h-full bg-orange-500 flex items-center justify-center text-white text-[11px] font-bold">
+                        {userName.charAt(0).toUpperCase() || "A"}
+                      </div>
+                    }
+                  />
+                </div>
               ) : (
                 <div className="w-7 h-7 rounded-full bg-orange-500 flex items-center justify-center text-white text-[11px] font-bold">
                   {userName.charAt(0).toUpperCase() || "A"}
@@ -476,13 +484,20 @@ export default function AdminLayout({
                 href="/admin/profile"
                 className="flex items-center gap-2.5 p-1.5 pr-3.5 bg-gray-50 dark:bg-gray-750 hover:bg-orange-50 dark:hover:bg-gray-700 rounded-full border border-gray-200 dark:border-gray-600 transition group"
               >
-                {userProfilePic && !picError ? (
-                  <img
-                    src={userProfilePic}
-                    alt="Admin"
-                    className="w-7 h-7 rounded-full object-cover border border-orange-500"
-                    onError={() => setPicError(true)}
-                  />
+                {userProfilePic ? (
+                  <div className="w-7 h-7 rounded-full overflow-hidden border border-orange-500 shrink-0 flex items-center justify-center">
+                    <ProfileAvatar
+                      src={userProfilePic}
+                      alt={userName || "Admin"}
+                      apiUrl={API_URL}
+                      className="w-full h-full object-cover"
+                      fallback={
+                        <div className="w-full h-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">
+                          {userName.charAt(0).toUpperCase() || "A"}
+                        </div>
+                      }
+                    />
+                  </div>
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">
                     {userName.charAt(0).toUpperCase() || "A"}
