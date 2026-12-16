@@ -3,6 +3,7 @@ const path = require("path");
 const { Product } = require("../models/productModel");
 const Review = require("../models/reviewModel");
 const cloudinary = require("../utilities/cloudinary");
+const { isAcceptedImageFile } = require("../middlewares/multer");
 const { resHandler } = require("../utilities/resHandler");
 
 const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -48,7 +49,7 @@ const uploadProductImage = async (file) => {
           resource_type: "image",
         });
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Cloudinary upload timeout (10s)")), 10000)
+          setTimeout(() => reject(new Error("Cloudinary upload timeout (20s)")), 20000)
         );
         const uploadRes = await Promise.race([uploadPromise, timeoutPromise]);
         if (uploadRes && uploadRes.secure_url) {
@@ -57,8 +58,8 @@ const uploadProductImage = async (file) => {
       } else if (file.buffer) {
         const uploadRes = await new Promise((resolve, reject) => {
           const timeout = setTimeout(
-            () => reject(new Error("Cloudinary stream timeout (10s)")),
-            10000
+            () => reject(new Error("Cloudinary stream timeout (20s)")),
+            20000
           );
           const stream = cloudinary.uploader.upload_stream(
             { folder: "sportify/products", resource_type: "image" },
@@ -181,9 +182,7 @@ exports.addProduct = async (req, res) => {
       files = [req.file];
     }
 
-    files = files.filter(
-      (file) => file && (file.mimetype ? file.mimetype.startsWith("image/") : true)
-    );
+    files = files.filter((file) => isAcceptedImageFile(file));
 
     const imageUrls = [];
 
@@ -297,9 +296,7 @@ exports.editProduct = async (req, res) => {
       files = [req.file];
     }
 
-    files = files.filter(
-      (file) => file && (file.mimetype ? file.mimetype.startsWith("image/") : true)
-    );
+    files = files.filter((file) => isAcceptedImageFile(file));
 
     const uploadedUrls = [];
     for (const file of files) {
