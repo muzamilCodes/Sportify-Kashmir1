@@ -18,6 +18,7 @@ export type ProductImageProps = {
   width?: number;
   height?: number;
   loading?: "lazy" | "eager";
+  disableAspectRatio?: boolean;
 };
 
 function ProductImageComponent({
@@ -32,6 +33,7 @@ function ProductImageComponent({
   width = 300,
   height = 300,
   loading,
+  disableAspectRatio = false,
 }: ProductImageProps) {
   const [hasError, setHasError] = useState(false);
   const resolved = resolveProductImage(src || url || product) || FALLBACK_IMAGE;
@@ -60,7 +62,7 @@ function ProductImageComponent({
       className={`relative overflow-hidden flex items-center justify-center bg-slate-100/80 dark:bg-zinc-800/80 rounded-lg ${
         fill ? "w-full h-full" : ""
       }`}
-      style={{ aspectRatio: "1 / 1" }}
+      style={disableAspectRatio ? undefined : { aspectRatio: "1 / 1" }}
     >
       <Image
         src={displaySrc}

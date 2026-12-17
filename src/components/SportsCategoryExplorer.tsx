@@ -123,6 +123,18 @@ export default function SportsCategoryExplorer({
   if (categories.length === 0) return null;
 
   const inStockCount = prodList.filter((p) => isProductInStock(p)).length;
+  const totalTiles = categories.length + 1; // categories + All Gear tile
+  const colsPerRow = Math.max(4, Math.min(8, Math.ceil(totalTiles / 2)));
+  const desktopColsClass =
+    colsPerRow === 4
+      ? "md:grid-cols-4"
+      : colsPerRow === 5
+      ? "md:grid-cols-5"
+      : colsPerRow === 6
+      ? "md:grid-cols-6"
+      : colsPerRow === 7
+      ? "md:grid-cols-7"
+      : "md:grid-cols-8";
 
   return (
     <section aria-labelledby="categories-heading" className="w-full cv-auto">
@@ -140,19 +152,22 @@ export default function SportsCategoryExplorer({
         </Link>
       </div>
 
-      {/* Exact 2-Row ("2 Lines") Category Grid preserving original compact card size */}
-      <div className="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-24px)/3)] sm:auto-cols-[calc((100%-36px)/4)] md:auto-cols-[calc((100%-60px)/6)] lg:auto-cols-[calc((100%-84px)/8)] gap-3 overflow-x-auto scrollbar-none pb-1">
+      {/* Exact 2-Row ("2 Lines") full-width compact grid with zero empty right-side gap */}
+      <div
+        className={`grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-24px)/3)] sm:auto-cols-[calc((100%-36px)/4)] gap-3 overflow-x-auto scrollbar-none pb-1 md:grid-rows-none md:grid-flow-row md:auto-cols-auto md:overflow-visible md:pb-0 ${desktopColsClass}`}
+      >
         {categories.map((cat) => (
           <Link
             key={cat.id}
             href={cat.link}
-            className="group relative aspect-square rounded-xl overflow-hidden bg-[#F5F4F5] dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 hover:border-[#F97316] shadow-xs hover:shadow-md transition cursor-pointer"
+            className="group relative aspect-square md:aspect-auto md:h-[152px] rounded-xl overflow-hidden bg-[#F5F4F5] dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 hover:border-[#F97316] shadow-xs hover:shadow-md transition cursor-pointer"
           >
             <ProductImage
               src={cat.coverImage}
               alt={cat.name}
               fill
-              sizes="(max-width: 640px) 130px, 180px"
+              disableAspectRatio
+              sizes="(max-width: 640px) 130px, 220px"
               className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/85 via-[#0F172A]/20 to-transparent pointer-events-none" />
@@ -179,7 +194,7 @@ export default function SportsCategoryExplorer({
         {/* Quick "View All" Tile */}
         <Link
           href="/products"
-          className="group relative aspect-square rounded-xl overflow-hidden bg-[#F5F4F5] dark:bg-[#131C2E] border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#F97316] flex flex-col items-center justify-center text-center p-3 transition cursor-pointer"
+          className="group relative aspect-square md:aspect-auto md:h-[152px] rounded-xl overflow-hidden bg-[#F5F4F5] dark:bg-[#131C2E] border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#F97316] flex flex-col items-center justify-center text-center p-3 transition cursor-pointer"
         >
           <span className="w-9 h-9 rounded-full bg-[#F97316] text-white flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
             <ChevronRight size={18} />
