@@ -199,10 +199,17 @@ export default function SpinWheelModal() {
         setActiveCoupon(null);
       }
     };
+    const onSpinRedeemed = () => {
+      setActiveCoupon(null);
+      setHasAlreadySpun(true);
+      setCouponAlreadyUsed(true);
+    };
     window.addEventListener("sportify:spin-won", onSpinEvent);
+    window.addEventListener("sportify:spin-redeemed", onSpinRedeemed);
     return () => {
       cancelled = true;
       window.removeEventListener("sportify:spin-won", onSpinEvent);
+      window.removeEventListener("sportify:spin-redeemed", onSpinRedeemed);
     };
   }, [API_URL, pathname]);
 
