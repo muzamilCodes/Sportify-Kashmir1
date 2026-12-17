@@ -375,7 +375,7 @@ exports.getSpinStatus = async (req, res) => {
           discountType: existing.discountType,
           discountValue: existing.discountValue,
           minOrderValue: existing.minOrderValue,
-          couponCode: existing.couponCode,
+          couponCode: couponUsed ? "" : existing.couponCode,
           couponUsed,
           expiresAt: existing.expiresAt,
         },
@@ -427,7 +427,7 @@ exports.generateSpinCoupon = async (req, res) => {
           discountType: existing.discountType,
           discountValue: existing.discountValue,
           minOrderValue: existing.minOrderValue,
-          code: existing.couponCode || "",
+          code: couponUsed ? "" : existing.couponCode || "",
           couponUsed,
           expiresAt: existing.expiresAt,
           deviceId,
@@ -441,9 +441,9 @@ exports.generateSpinCoupon = async (req, res) => {
     let expiryDate = null;
 
     const isEligibleDiscountSlice =
-      slice.discountType !== "None" &&
-      slice.discountType !== "Free Shipping" &&
-      !(slice.discountType === "Percentage" && Number(slice.discountValue || 0) >= 100);
+      slice.discountType === "Percentage" &&
+      Number(slice.discountValue || 0) > 0 &&
+      Number(slice.discountValue || 0) < 100;
 
     if (isEligibleDiscountSlice) {
       const randSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();

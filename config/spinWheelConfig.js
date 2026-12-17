@@ -14,8 +14,7 @@ const SPIN_WHEEL_CONFIG = {
   winningProbabilityPercent: 20,
   // Maximum coupon discount cap for percentage rewards
   defaultMaxDiscountAmount: 1000,
-  // Slices (even 60-degree sectors; probability is controlled by `weight`)
-  // No Free Shipping and no 100% discount prizes are included.
+  // Slices (even 60-degree sectors; ONLY 5% OFF, 10% OFF, 15% OFF, and TRY AGAIN)
   slices: [
     {
       id: "OFF_5",
@@ -25,25 +24,25 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 500,
       minOrderValue: 499,
       validityHours: 48,
-      weight: 6,
+      weight: 10,
       bg: "#F97316",
       color: "#FFFFFF",
       icon: "🏏",
       title: "5% Instant Discount on Orders ₹499+",
     },
     {
-      id: "FLAT_50",
-      label: "₹50 OFF",
-      discountType: "Fixed Amount",
-      discountValue: 50,
-      maxDiscountAmount: 50,
-      minOrderValue: 499,
-      validityHours: 48,
-      weight: 5,
+      id: "TRY_AGAIN_1",
+      label: "TRY AGAIN",
+      discountType: "None",
+      discountValue: 0,
+      maxDiscountAmount: 0,
+      minOrderValue: 0,
+      validityHours: 0,
+      weight: 27,
       bg: "#0F172A",
       color: "#F8FAFC",
-      icon: "⚡",
-      title: "Flat ₹50 OFF on Orders ₹499+",
+      icon: "🎯",
+      title: "Better Luck Next Week!",
     },
     {
       id: "OFF_10",
@@ -53,39 +52,25 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 1000,
       minOrderValue: 999,
       validityHours: 48,
-      weight: 4,
+      weight: 6,
       bg: "#16A34A",
       color: "#FFFFFF",
       icon: "🔥",
       title: "10% OFF on Willow & Gear (Min ₹999)",
     },
     {
-      id: "TRY_AGAIN",
+      id: "TRY_AGAIN_2",
       label: "TRY AGAIN",
       discountType: "None",
       discountValue: 0,
       maxDiscountAmount: 0,
       minOrderValue: 0,
       validityHours: 0,
-      weight: 80,
+      weight: 27,
       bg: "#475569",
       color: "#FFFFFF",
       icon: "🎯",
       title: "Better Luck Next Week!",
-    },
-    {
-      id: "FLAT_100",
-      label: "₹100 OFF",
-      discountType: "Fixed Amount",
-      discountValue: 100,
-      maxDiscountAmount: 100,
-      minOrderValue: 999,
-      validityHours: 48,
-      weight: 3,
-      bg: "#DC2626",
-      color: "#FFFFFF",
-      icon: "🏆",
-      title: "Flat ₹100 OFF on Orders ₹999+",
     },
     {
       id: "OFF_15",
@@ -95,20 +80,33 @@ const SPIN_WHEEL_CONFIG = {
       maxDiscountAmount: 1000,
       minOrderValue: 1499,
       validityHours: 48,
-      weight: 2,
-      bg: "#EA580C",
+      weight: 4,
+      bg: "#DC2626",
       color: "#FFFFFF",
       icon: "⭐",
       title: "15% OFF on Orders ₹1,499+ (Max ₹1,000)",
+    },
+    {
+      id: "TRY_AGAIN_3",
+      label: "TRY AGAIN",
+      discountType: "None",
+      discountValue: 0,
+      maxDiscountAmount: 0,
+      minOrderValue: 0,
+      validityHours: 0,
+      weight: 26,
+      bg: "#334155",
+      color: "#F8FAFC",
+      icon: "🎯",
+      title: "Better Luck Next Week!",
     },
   ],
 };
 
 function isAllowedRewardSlice(slice) {
-  if (!slice || slice.discountType === "None") return false;
-  if (slice.discountType === "Free Shipping") return false;
-  if (slice.discountType === "Percentage" && Number(slice.discountValue || 0) >= 100) return false;
-  return Number(slice.discountValue || 0) > 0 && Number(slice.weight || 0) > 0;
+  if (!slice || slice.discountType !== "Percentage") return false;
+  const pct = Number(slice.discountValue || 0);
+  return pct > 0 && pct < 100 && Number(slice.weight || 0) > 0;
 }
 
 function pickWeightedSlice(slices = SPIN_WHEEL_CONFIG.slices) {

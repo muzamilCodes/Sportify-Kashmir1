@@ -88,13 +88,22 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
     throw badRequest("This coupon has reached its maximum total usage limit");
   }
 
-  // Disallow Free Shipping and 100% discount on spin-wheel coupons (legacy or misconfigured)
-  if (
-    cleanCode.startsWith("SPIN") &&
-    (coupon.discountType === "Free Shipping" ||
-      (coupon.discountType === "Percentage" && Number(coupon.discountValue || 0) >= 100))
-  ) {
-    throw badRequest("This promotional spin reward is no longer valid");
+  // Disallow Free Shipping, Fixed Amount, 100%+ and already-ordered spin-wheel coupons
+  if (cleanCode.startsWith("SPIN")) {
+    if (
+      coupon.discountType !== "Percentage" ||
+      Number(coupon.discountValue || 0) <= 0 ||
+      Number(coupon.discountValue || 0) >= 100
+    ) {
+      throw badRequest("This promotional spin reward is no longer valid");
+    }
+    const priorSpinOrder = await Order.exists({
+      couponCode: cleanCode,
+      orderStatus: { $ne: "cancelled" },
+    });
+    if (priorSpinOrder) {
+      throw badRequest("This spin coupon has already been redeemed");
+    }
   }
 
   if (userId && coupon.perUserLimit > 0) {
