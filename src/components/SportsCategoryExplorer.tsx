@@ -1,5 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { cachedJson } from "@/lib/clientCache";
 import { calculateProductPricing, isProductInStock } from "@/lib/storeConfig";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
@@ -86,10 +90,39 @@ export default function SportsCategoryExplorer({
   initialCategories?: DbCategory[];
   initialProducts?: any[];
 }) {
-  const categories = buildCategoryTiles(initialCategories, initialProducts);
+  const [catList, setCatList] = useState<DbCategory[]>(initialCategories);
+  const [prodList, setProdList] = useState<any[]>(initialProducts);
+
+  useEffect(() => {
+    if (catList.length > 0 && prodList.length > 0) return;
+    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+    let cancelled = false;
+    Promise.all([
+      catList.length > 0 ? Promise.resolve(null) : cachedJson<{ success: boolean; data?: DbCategory[] }>(`${apiUrl}/category/all`, 60_000),
+      prodList.length > 0 ? Promise.resolve(null) : cachedJson<{ success: boolean; data?: any }>(`${apiUrl}/product/getAll`, 60_000),
+    ])
+      .then(([catRes, prodRes]) => {
+        if (cancelled) return;
+        if (catRes?.success && Array.isArray(catRes.data) && catRes.data.length > 0) {
+          setCatList(catRes.data);
+        }
+        const rawProds = Array.isArray(prodRes?.data)
+          ? prodRes.data
+          : prodRes?.data?.items && Array.isArray(prodRes.data.items)
+          ? prodRes.data.items
+          : [];
+        if (rawProds.length > 0) setProdList(rawProds);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [catList.length, prodList.length]);
+
+  const categories = buildCategoryTiles(catList, prodList);
   if (categories.length === 0) return null;
 
-  const inStockCount = initialProducts.filter((p) => isProductInStock(p)).length;
+  const inStockCount = prodList.filter((p) => isProductInStock(p)).length;
 
   return (
     <section aria-labelledby="categories-heading" className="w-full cv-auto">
@@ -107,8 +140,8 @@ export default function SportsCategoryExplorer({
         </Link>
       </div>
 
-      {/* Exact 2-Row ("2 Lines") Category Grid with Real Product Offers */}
-      <div className="grid grid-rows-2 grid-flow-col auto-cols-[126px] sm:auto-cols-[152px] md:auto-cols-[164px] lg:auto-cols-[minmax(160px,1fr)] gap-3 overflow-x-auto scrollbar-none pb-1">
+      {/* Exact 2-Row ("2 Lines") Category Grid preserving original compact card size */}
+      <div className="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-24px)/3)] sm:auto-cols-[calc((100%-36px)/4)] md:auto-cols-[calc((100%-60px)/6)] lg:auto-cols-[calc((100%-84px)/8)] gap-3 overflow-x-auto scrollbar-none pb-1">
         {categories.map((cat) => (
           <Link
             key={cat.id}
