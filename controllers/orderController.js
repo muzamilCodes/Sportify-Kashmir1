@@ -871,7 +871,7 @@ exports.createCODOrder = async (req, res) => {
 
     await Promise.all([
       User.findByIdAndUpdate(userId, { $push: { orders: order._id } }),
-      couponCode ? markCouponUsed(couponCode, userId) : Promise.resolve(),
+      appliedCode ? markCouponUsed(appliedCode, userId) : Promise.resolve(),
       Cart.findOneAndUpdate({ userId: userId }, { $set: { products: [], cartValue: 0 } }),
     ]);
 

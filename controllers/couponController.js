@@ -349,6 +349,18 @@ exports.getSpinStatus = async (req, res) => {
       await SpinRecord.updateOne({ _id: existing._id }, { $set: { userId } }).catch(() => {});
     }
 
+    let couponUsed = false;
+    if (existing.couponCode) {
+      const couponDoc = await Coupon.findOne({ code: existing.couponCode })
+        .select("isActive usedCount usageLimit")
+        .lean();
+      couponUsed = Boolean(
+        !couponDoc ||
+          !couponDoc.isActive ||
+          (couponDoc.usageLimit > 0 && couponDoc.usedCount >= couponDoc.usageLimit)
+      );
+    }
+
     return res.status(200).json({
       success: true,
       data: {
@@ -364,6 +376,7 @@ exports.getSpinStatus = async (req, res) => {
           discountValue: existing.discountValue,
           minOrderValue: existing.minOrderValue,
           couponCode: existing.couponCode,
+          couponUsed,
           expiresAt: existing.expiresAt,
         },
       },
@@ -387,10 +400,25 @@ exports.generateSpinCoupon = async (req, res) => {
 
     const existing = await findExistingSpin({ userId, deviceId, fingerprintHash });
     if (existing && isSpinInCooldown(existing)) {
+      let couponUsed = false;
+      if (existing.couponCode) {
+        const couponDoc = await Coupon.findOne({ code: existing.couponCode })
+          .select("isActive usedCount usageLimit")
+          .lean();
+        couponUsed = Boolean(
+          !couponDoc ||
+            !couponDoc.isActive ||
+            (couponDoc.usageLimit > 0 && couponDoc.usedCount >= couponDoc.usageLimit)
+        );
+      }
+
+      const nextSpinAt = getNextSpinAt(existing);
       return res.status(200).json({
         success: true,
         alreadySpun: true,
-        message: "Each user or device can spin the wheel only once.",
+        message: nextSpinAt
+          ? `You can spin the wheel once per week. Next spin unlocks on ${nextSpinAt.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.`
+          : "You have already used this week's spin.",
         data: {
           sliceId: existing.sliceId,
           sliceIndex: existing.sliceIndex,
@@ -400,9 +428,10 @@ exports.generateSpinCoupon = async (req, res) => {
           discountValue: existing.discountValue,
           minOrderValue: existing.minOrderValue,
           code: existing.couponCode || "",
+          couponUsed,
           expiresAt: existing.expiresAt,
           deviceId,
-          nextSpinAt: getNextSpinAt(existing),
+          nextSpinAt,
         },
       });
     }
@@ -411,15 +440,14 @@ exports.generateSpinCoupon = async (req, res) => {
     let createdCode = "";
     let expiryDate = null;
 
-    if (slice.discountType !== "None") {
+    const isEligibleDiscountSlice =
+      slice.discountType !== "None" &&
+      slice.discountType !== "Free Shipping" &&
+      !(slice.discountType === "Percentage" && Number(slice.discountValue || 0) >= 100);
+
+    if (isEligibleDiscountSlice) {
       const randSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();
-      const prefix =
-        slice.discountType === "Free Shipping"
-          ? "SPINSHIP"
-          : slice.discountType === "Fixed Amount"
-            ? `SPIN${slice.discountValue}`
-            : `SPIN${slice.discountValue}`;
-      createdCode = `${prefix}-${randSuffix}`;
+      createdCode = `SPIN${slice.discountValue}-${randSuffix}`;
 
       const validityHours = Math.max(1, Number(slice.validityHours || 48));
       expiryDate = new Date(Date.now() + validityHours * 60 * 60 * 1000);
@@ -474,7 +502,9 @@ exports.generateSpinCoupon = async (req, res) => {
         discountValue: record.discountValue,
         minOrderValue: record.minOrderValue,
         code: record.couponCode,
+        couponUsed: false,
         expiresAt: record.expiresAt,
+        nextSpinAt: getNextSpinAt(record),
         deviceId,
       },
     });

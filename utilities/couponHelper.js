@@ -88,6 +88,15 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
     throw badRequest("This coupon has reached its maximum total usage limit");
   }
 
+  // Disallow Free Shipping and 100% discount on spin-wheel coupons (legacy or misconfigured)
+  if (
+    cleanCode.startsWith("SPIN") &&
+    (coupon.discountType === "Free Shipping" ||
+      (coupon.discountType === "Percentage" && Number(coupon.discountValue || 0) >= 100))
+  ) {
+    throw badRequest("This promotional spin reward is no longer valid");
+  }
+
   if (userId && coupon.perUserLimit > 0) {
     const userUsage = (coupon.usedBy || []).find(
       (u) => u.user && u.user.toString() === userId.toString()
