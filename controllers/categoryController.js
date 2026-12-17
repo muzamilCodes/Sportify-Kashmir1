@@ -1,32 +1,39 @@
 const { Category } = require("../models/categoryModel");
 const { resHandler } = require("../utilities/resHandler");
+const { uploadImageToStorage, parseArrayInput } = require("../utilities/mediaUpload");
 
 const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 exports.addCategory = async (req, res) => {
   try {
     const { name, description, subcategories, image } = req.body;
+    const cleanName = String(name || "").trim();
 
-    if (!name) {
+    if (!cleanName) {
       return resHandler(res, 400, "Category name is required");
     }
 
-    const existingCategory = await Category.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, 'i') } });
+    const existingCategory = await Category.findOne({ name: { $regex: new RegExp(`^${escapeRegExp(cleanName)}$`, 'i') } });
     if (existingCategory) {
       return resHandler(res, 400, "Category already exists");
     }
 
-    // subcategories should be an array
-    const category = await Category.create({ 
-      name, 
-      description,
-      image: image || "",
-      subcategories: Array.isArray(subcategories) ? subcategories : []
+    const uploadedFile = req.files?.image?.[0] || req.file || null;
+    let resolvedImage = typeof image === "string" ? image.trim() : "";
+    if (uploadedFile) {
+      resolvedImage = await uploadImageToStorage(uploadedFile, "sportify/categories");
+    }
+
+    const category = await Category.create({
+      name: cleanName,
+      description: typeof description === "string" ? description.trim() : "",
+      image: resolvedImage,
+      subcategories: parseArrayInput(subcategories),
     });
     return resHandler(res, 201, "Category created successfully", category);
   } catch (error) {
     console.error(error);
-    return resHandler(res, 500, "Server Error!");
+    return resHandler(res, 500, error?.message || "Server Error!");
   }
 };
 
@@ -34,8 +41,9 @@ exports.editCategory = async (req, res) => {
   try {
     const { name, description, subcategories, image } = req.body;
     const { categoryId } = req.params;
+    const cleanName = String(name || "").trim();
 
-    if (!name) {
+    if (!cleanName) {
       return resHandler(res, 400, "Category name is required");
     }
 
@@ -46,29 +54,35 @@ exports.editCategory = async (req, res) => {
 
     // Check if name is taken by another category
     const existingCategory = await Category.findOne({
-      name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, 'i') },
+      name: { $regex: new RegExp(`^${escapeRegExp(cleanName)}$`, 'i') },
       _id: { $ne: categoryId }
     });
     if (existingCategory) {
       return resHandler(res, 400, "Category name already exists");
     }
 
-    category.name = name;
-    category.description = description;
-    if (image !== undefined) {
-      category.image = image;
+    category.name = cleanName;
+    if (description !== undefined) {
+      category.description = String(description || "").trim();
     }
-    
-    if (subcategories && Array.isArray(subcategories)) {
-      category.subcategories = subcategories;
+
+    const uploadedFile = req.files?.image?.[0] || req.file || null;
+    if (uploadedFile) {
+      category.image = await uploadImageToStorage(uploadedFile, "sportify/categories");
+    } else if (image !== undefined) {
+      category.image = String(image || "").trim();
     }
-    
+
+    if (subcategories !== undefined) {
+      category.subcategories = parseArrayInput(subcategories);
+    }
+
     await category.save();
 
     return resHandler(res, 200, "Category updated successfully", category);
   } catch (error) {
     console.error(error);
-    return resHandler(res, 500, "Server Error!");
+    return resHandler(res, 500, error?.message || "Server Error!");
   }
 };
 
