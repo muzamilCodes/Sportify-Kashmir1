@@ -26,9 +26,10 @@ function isAuditOrBot(): boolean {
 
 function isAllowedSliceForClient(slice: SpinSliceConfig): boolean {
   if (!slice) return false;
-  if (slice.discountType === "Free Shipping") return false;
-  if (slice.discountType === "Percentage" && Number(slice.discountValue || 0) >= 100) return false;
-  return true;
+  if (slice.discountType === "None") return true;
+  if (slice.discountType !== "Percentage") return false;
+  const pct = Number(slice.discountValue || 0);
+  return pct > 0 && pct < 100;
 }
 
 function formatNextSpinDate(isoDate: string | null): string {
@@ -139,19 +140,20 @@ export default function SpinWheelModal() {
             const expMs = rec.expiresAt ? new Date(rec.expiresAt).getTime() : 0;
             const isDisallowedReward =
               rec.discountType === "Free Shipping" ||
+              rec.discountType === "Fixed Amount" ||
               (rec.discountType === "Percentage" && Number(rec.discountValue || 0) >= 100);
 
-            if (rec.discountType === "None" || !rec.couponCode) {
-              setBetterLuck(true);
-              setActiveCoupon(null);
-              saveSpinCoupon(null);
-            } else if (rec.couponUsed) {
+            if (rec.couponUsed) {
               setCouponAlreadyUsed(true);
               setActiveCoupon(null);
               saveSpinCoupon(null);
               try {
                 sessionStorage.removeItem("sportify_checkout_coupon");
               } catch {}
+            } else if (rec.discountType === "None" || !rec.couponCode) {
+              setBetterLuck(true);
+              setActiveCoupon(null);
+              saveSpinCoupon(null);
             } else if (isDisallowedReward || expMs <= Date.now()) {
               setIsExpired(true);
               setActiveCoupon(null);
@@ -306,6 +308,7 @@ export default function SpinWheelModal() {
         const expMs = serverData.expiresAt ? new Date(serverData.expiresAt).getTime() : 0;
         const isDisallowedReward =
           serverData.discountType === "Free Shipping" ||
+          serverData.discountType === "Fixed Amount" ||
           (serverData.discountType === "Percentage" && Number(serverData.discountValue || 0) >= 100);
         if (serverData.couponUsed) {
           setCouponAlreadyUsed(true);
@@ -513,7 +516,7 @@ export default function SpinWheelModal() {
               Sportify Kashmir Spin &amp; Win
             </h2>
             <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1 max-w-[300px]">
-              Spin once a week to unlock a single-use checkout coupon (5% OFF, 10% OFF, 15% OFF, ₹50 OFF, or ₹100 OFF).
+              Spin once a week to unlock a single-use checkout coupon (5% OFF, 10% OFF, or 15% OFF).
             </p>
 
             {/* Wheel SVG */}

@@ -469,8 +469,20 @@ export default function CheckoutPage() {
           sessionStorage.setItem("sportify_checkout_coupon", result.data.code);
         } catch {}
         if (!silent) toast.success(`🎉 ${result.message || "Coupon applied!"}`);
-      } else if (!silent) {
-        toast.error(result.message || "Invalid or expired coupon code");
+      } else {
+        // Clear stale/already-redeemed spin or persisted coupon so it cannot stay applied
+        const savedSpin = getSavedSpinCoupon();
+        const persisted = typeof window !== "undefined" ? sessionStorage.getItem("sportify_checkout_coupon") : "";
+        if (savedSpin?.code === clean) saveSpinCoupon(null);
+        if (persisted === clean) {
+          try {
+            sessionStorage.removeItem("sportify_checkout_coupon");
+          } catch {}
+        }
+        if (appliedCoupon?.code === clean) setAppliedCoupon(null);
+        if (!silent) {
+          toast.error(result.message || "Invalid or expired coupon code");
+        }
       }
     } catch {
       if (!silent) toast.error("Failed to validate coupon");

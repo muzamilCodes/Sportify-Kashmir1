@@ -21,7 +21,7 @@ import toast from "react-hot-toast";
 import ProductImage from "@/components/ProductImage";
 import PriceDisplay from "@/components/shared/PriceDisplay";
 import { STORE_CONFIG, calculateProductPricing, getSavedLocation } from "@/lib/storeConfig";
-import { computeCheckoutShipping, getSavedSpinCoupon } from "@/lib/spinWheelConfig";
+import { computeCheckoutShipping, getSavedSpinCoupon, saveSpinCoupon } from "@/lib/spinWheelConfig";
 
 interface CartItem {
   productId: {
@@ -94,6 +94,16 @@ export default function CartPage() {
         if (!silent) toast.success(result.message || "Coupon applied!");
         return true;
       } else {
+        // Clear stale/already-redeemed spin or persisted coupon so it cannot reappear
+        const savedSpin = getSavedSpinCoupon();
+        const persisted = typeof window !== "undefined" ? sessionStorage.getItem("sportify_checkout_coupon") : "";
+        if (savedSpin?.code === clean) saveSpinCoupon(null);
+        if (persisted === clean) {
+          try {
+            sessionStorage.removeItem("sportify_checkout_coupon");
+          } catch {}
+        }
+        if (appliedCoupon?.code === clean) setAppliedCoupon(null);
         if (!silent) toast.error(result.message || "Invalid or expired coupon code");
         return false;
       }
