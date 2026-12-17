@@ -835,6 +835,8 @@ const completeOrderNavigation = (orderPayload: any, message: string) => {
     }
     saveSpinCoupon(null);
     sessionStorage.removeItem("sportify_checkout_coupon");
+    setAppliedCoupon(null);
+    setCouponCode("");
     window.dispatchEvent(new Event("cartUpdated"));
   } catch {
     // Ignore storage/event issues

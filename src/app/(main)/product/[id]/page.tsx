@@ -62,10 +62,6 @@ const PrimeMembershipModal = dynamic(() => import("@/components/shared/PrimeMemb
   ssr: false,
 });
 
-const BatSoundPlayer = dynamic(() => import("@/components/shared/BatSoundPlayer"), {
-  ssr: false,
-});
-
 const Product3DViewer = dynamic(() => import("@/components/shared/Product3DViewer"), {
   ssr: false,
 });
@@ -1258,13 +1254,6 @@ export default function ProductDetailPage() {
                       <span className="ml-auto font-bold text-emerald-600 text-[11px]">FREE (₹0)</span>
                     </div>
                   </div>
-                </div>
-              )}
-
-              {/* Bat Sweet Spot Sound Test */}
-              {isCricketProduct && (
-                <div className="mb-6">
-                  <BatSoundPlayer batName={product.name} />
                 </div>
               )}
 
