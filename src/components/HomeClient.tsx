@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ProductCard from "@/components/ProductCard";
+import ProductImage from "@/components/ProductImage";
 import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
@@ -440,14 +441,31 @@ export default function HomeClient({
                   <Link
                     key={brand._id}
                     href={`/brands/${slug}`}
-                    className="group bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 hover:border-[#F97316] rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center transition min-h-[96px]"
+                    className="group bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 hover:border-[#F97316] rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center transition min-h-[112px] gap-2"
                   >
-                    <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate w-full">
-                      {brand.name}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {count > 0 ? `${count} item${count === 1 ? "" : "s"}` : "Explore"}
-                    </span>
+                    {(brand.image || brand.logo) ? (
+                      <div className="relative w-12 h-12 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0 group-hover:scale-105 transition-transform">
+                        <ProductImage
+                          product={brand.image || brand.logo}
+                          alt={brand.name}
+                          fill
+                          sizes="48px"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-11 h-11 rounded-full bg-orange-50 dark:bg-[#F97316]/15 text-[#F97316] flex items-center justify-center font-bold text-sm shrink-0">
+                        {brand.name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 w-full">
+                      <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate block">
+                        {brand.name}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 block mt-0.5">
+                        {count > 0 ? `${count} item${count === 1 ? "" : "s"}` : "Explore"}
+                      </span>
+                    </div>
                   </Link>
                 );
               })}

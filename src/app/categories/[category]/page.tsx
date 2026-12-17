@@ -46,6 +46,8 @@ function CategoryContent() {
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(subcategoryParam);
   const [subcategories, setSubcategories] = useState<string[]>([]);
+  const [categoryImage, setCategoryImage] = useState<string>("");
+  const [categoryDescription, setCategoryDescription] = useState<string>("");
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -99,8 +101,10 @@ function CategoryContent() {
           const nameNorm = (c.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
           return nameNorm === slugNorm || (c.name || "").toLowerCase() === categorySlug.toLowerCase();
         });
-        if (category && category.subcategories) {
-          setSubcategories(category.subcategories);
+        if (category) {
+          if (category.subcategories) setSubcategories(category.subcategories);
+          if (category.image) setCategoryImage(category.image);
+          if (category.description) setCategoryDescription(category.description);
         }
       }
     } catch (error) {
@@ -274,11 +278,34 @@ function CategoryContent() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Hero Banner */}
-      <div className={`bg-gradient-to-r ${getCategoryGradient()} text-white py-8 md:py-12`}>
-        <div className="container mx-auto px-4 text-center">
+      <div className={`relative overflow-hidden bg-gradient-to-r ${getCategoryGradient()} text-white py-8 md:py-12`}>
+        {categoryImage && (
+          <>
+            <ProductImage
+              product={categoryImage}
+              alt={categoryTitle}
+              fill
+              sizes="100vw"
+              className="absolute inset-0 w-full h-full object-cover opacity-35"
+            />
+            <div className="absolute inset-0 bg-[#0F172A]/60" />
+          </>
+        )}
+        <div className="container mx-auto px-4 text-center relative z-10 flex flex-col items-center">
+          {categoryImage && (
+            <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-white/40 shadow-lg mb-3 bg-white/10">
+              <ProductImage
+                product={categoryImage}
+                alt={categoryTitle}
+                fill
+                sizes="80px"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
           <h1 className="text-2xl md:text-4xl lg:text-5xl font-bold mb-2">{categoryTitle} Products</h1>
-          <p className="text-sm md:text-lg text-white/80 max-w-2xl mx-auto">
-            Browse our premium collection of {categoryTitle.toLowerCase()} equipment and gear
+          <p className="text-sm md:text-lg text-white/90 max-w-2xl mx-auto">
+            {categoryDescription || `Browse our premium collection of ${categoryTitle.toLowerCase()} equipment and gear`}
           </p>
         </div>
       </div>

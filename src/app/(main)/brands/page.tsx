@@ -192,17 +192,9 @@ export default function BrandsPage() {
                 key={brand._id}
                 className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col justify-between border border-gray-100"
               >
-                {/* Brand Header Banner with Image */}
-                <div className="relative h-36 bg-gradient-to-r from-blue-600 to-indigo-700 p-4 text-white flex flex-col justify-between overflow-hidden">
-                  {(brand.image || brand.logo) && (
-                    <ProductImage
-                      product={brand.image || brand.logo}
-                      alt={brand.name}
-                      fill
-                      className="absolute inset-0 w-full h-full object-cover opacity-25"
-                    />
-                  )}
-                  <div className="relative z-10 flex items-center justify-between">
+                {/* Brand Header Banner with Logo */}
+                <div className="relative h-36 bg-gradient-to-r from-[#0F172A] to-slate-800 p-4 text-white flex flex-col justify-between overflow-hidden">
+                  <div className="relative z-10 flex items-center justify-between gap-2">
                     <span className="bg-white/20 backdrop-blur text-white text-xs font-semibold px-2.5 py-1 rounded-full">
                       Sportify Partner
                     </span>
@@ -212,8 +204,19 @@ export default function BrandsPage() {
                       </span>
                     )}
                   </div>
-                  <div className="relative z-10">
-                    <h3 className="text-xl font-bold">{brand.name}</h3>
+                  <div className="relative z-10 flex items-center gap-3">
+                    {(brand.image || brand.logo) && (
+                      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-white p-1 border border-white/50 shadow-sm shrink-0">
+                        <ProductImage
+                          product={brand.image || brand.logo}
+                          alt={brand.name}
+                          fill
+                          sizes="48px"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    )}
+                    <h3 className="text-xl font-bold truncate">{brand.name}</h3>
                   </div>
                 </div>
 

@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import EmptyState from "@/components/shared/EmptyState";
 import ProductCard from "@/components/ProductCard";
+import ProductImage from "@/components/ProductImage";
 import { resolveProductImage } from "@/lib/imageHelper";
 
 interface BrandMeta {
   name: string;
   description: string;
+  image?: string;
   rating: number;
   discount?: number;
 }
@@ -93,6 +95,7 @@ export default function BrandDetailPage() {
         const displayBrand: BrandMeta = {
           name: matchedBrand?.name || fallbackName,
           description: matchedBrand?.description || `Browse premium ${fallbackName.toLowerCase()} equipment and apparel.`,
+          image: matchedBrand?.image || matchedBrand?.logo || "",
           rating: typeof matchedBrand?.rating === "number" ? matchedBrand.rating : 4.5,
           discount: typeof matchedBrand?.discount === "number" ? matchedBrand.discount : undefined,
         };
@@ -175,15 +178,29 @@ export default function BrandDetailPage() {
           </Link>
         </div>
 
-        <section className="overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 p-6 sm:p-8 text-white shadow-md">
-          <div className="max-w-2xl">
-            <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold backdrop-blur-sm">
-              <Tag className="h-3.5 w-3.5" />
-              Official Brand
+        <section className="overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-r from-[#0F172A] via-slate-800 to-[#F97316] p-6 sm:p-8 text-white shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-5 max-w-3xl">
+            {brand?.image && (
+              <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-white p-2 border-2 border-white/30 shadow-md shrink-0">
+                <ProductImage
+                  product={brand.image}
+                  alt={brand.name}
+                  fill
+                  sizes="96px"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold backdrop-blur-sm">
+                <Tag className="h-3.5 w-3.5" />
+                Official Brand
+              </div>
+              <h1 className="text-[26px] sm:text-[32px] md:text-[36px] font-extrabold tracking-tight">{brand?.name || formatLabel(slug)}</h1>
+              <p className="mt-2 text-[14px] sm:text-[15px] text-white/90 leading-relaxed">{brand?.description}</p>
             </div>
-            <h1 className="text-[26px] sm:text-[32px] md:text-[36px] font-extrabold tracking-tight">{brand?.name || formatLabel(slug)}</h1>
-            <p className="mt-2 text-[14px] sm:text-[15px] text-white/90 leading-relaxed">{brand?.description}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold">
               {brand?.rating && brand.rating > 0 ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 backdrop-blur-sm">
                   <Star className="h-3.5 w-3.5 fill-yellow-300 text-yellow-300" />
@@ -199,7 +216,6 @@ export default function BrandDetailPage() {
                   Up to {brand.discount}% OFF
                 </span>
               ) : null}
-            </div>
           </div>
         </section>
 

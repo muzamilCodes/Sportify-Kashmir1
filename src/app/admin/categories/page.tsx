@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -12,11 +12,11 @@ import {
   Check,
   Loader2,
   FolderTree,
-  Tag,
-  Clock,
-  Image as ImageIcon,
+  Upload,
 } from "lucide-react";
 import ProductImage from "@/components/ProductImage";
+import { isValidUploadImageFile } from "@/lib/imageHelper";
+import { clearCachedJson } from "@/lib/clientCache";
 
 interface Category {
   name: string;
@@ -37,6 +37,9 @@ export default function AdminCategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -44,6 +47,14 @@ export default function AdminCategoriesPage() {
     image: "",
     subcategories: "",
   });
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview && imagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   useEffect(() => {
     fetchCategories();
@@ -56,6 +67,7 @@ export default function AdminCategoriesPage() {
       const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
       const response = await fetch(`${apiUrl}/category/all`, {
+        cache: "no-store",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
@@ -74,13 +86,44 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const clearPickedImage = () => {
+    if (imagePreview && imagePreview.startsWith("blob:")) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImageFile(null);
+    setImagePreview("");
+    setFormData((prev) => ({ ...prev, image: "" }));
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!isValidUploadImageFile(file)) {
+      toast.error("Please select a valid image file (JPG, PNG, WEBP, etc. under 8MB)");
+      e.target.value = "";
+      return;
+    }
+    if (imagePreview && imagePreview.startsWith("blob:")) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
   const handleAddNew = () => {
+    clearPickedImage();
     setEditingCategory(null);
     setFormData({ name: "", description: "", image: "", subcategories: "" });
     setShowModal(true);
   };
 
   const handleEdit = (category: Category) => {
+    if (imagePreview && imagePreview.startsWith("blob:")) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setImageFile(null);
+    setImagePreview("");
     setEditingCategory(category);
     setFormData({
       name: category.name,
@@ -113,26 +156,32 @@ export default function AdminCategoriesPage() {
 
       const method = editingCategory ? "PUT" : "POST";
 
+      const payload = new FormData();
+      payload.append("name", formData.name.trim());
+      payload.append("description", formData.description.trim());
+      payload.append("subcategories", JSON.stringify(subcategoriesArray));
+      if (imageFile) {
+        payload.append("image", imageFile);
+      } else {
+        payload.append("image", formData.image.trim());
+      }
+
       const response = await fetch(url, {
         method,
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({
-          name: formData.name,
-          description: formData.description,
-          image: formData.image,
-          subcategories: subcategoriesArray,
-        }),
+        body: payload,
       });
 
       const result = await response.json();
 
       if (result.success) {
+        clearCachedJson(`${apiUrl}/category`);
         toast.success(editingCategory ? "Category updated!" : "Category created!");
         setShowModal(false);
-        fetchCategories(); // Refresh list
+        clearPickedImage();
+        fetchCategories();
       } else {
         toast.error(result.message || "Failed to save category");
       }
@@ -252,15 +301,19 @@ export default function AdminCategoriesPage() {
                 className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md transition-shadow flex flex-col justify-between"
               >
                 {/* Category Image Header */}
-                <div className="relative h-32 w-full bg-gray-100 dark:bg-gray-700">
-                  <ProductImage
-                    product={category.image}
-                    alt={category.name}
-                    fill
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                  <div className="absolute bottom-3 left-4 right-4 text-white flex items-center justify-between">
+                <div className="relative h-36 w-full bg-slate-900 overflow-hidden flex items-center justify-center">
+                  {category.image ? (
+                    <ProductImage
+                      product={category.image}
+                      alt={category.name}
+                      fill
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <FolderTree className="w-10 h-10 text-orange-400/60" />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent pointer-events-none" />
+                  <div className="absolute bottom-3 left-4 right-4 text-white flex items-center justify-between z-10">
                     <h3 className="text-lg font-bold drop-shadow">
                       {category.name}
                     </h3>
@@ -357,26 +410,64 @@ export default function AdminCategoriesPage() {
                     />
                   </div>
 
-                  {/* Image URL */}
+                  {/* Category Image Upload / URL */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Category Banner Image URL
+                      Category Image (Upload Photo or URL)
                     </label>
                     <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFileSelect}
+                      className="hidden"
+                    />
+                    <div className="flex items-center gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex-1 flex items-center justify-center gap-2 py-2 px-3 border border-dashed border-orange-400 rounded-lg text-xs font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 transition cursor-pointer"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>{imageFile ? imageFile.name : "Upload Category Photo"}</span>
+                      </button>
+                      {(imagePreview || formData.image) && (
+                        <button
+                          type="button"
+                          onClick={clearPickedImage}
+                          className="py-2 px-3 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30 text-xs font-semibold transition cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <input
                       type="text"
-                      placeholder="https://images.unsplash.com/... or /uploads/..."
+                      placeholder="Or paste image URL (https://...)"
                       value={formData.image}
-                      onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                      onChange={(e) => {
+                        setImageFile(null);
+                        setImagePreview("");
+                        setFormData({ ...formData, image: e.target.value });
+                      }}
                       className="w-full p-2.5 text-sm border border-gray-200 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                     />
-                    {formData.image && (
-                      <div className="mt-2 relative h-24 w-full rounded-lg overflow-hidden border border-gray-200">
-                        <ProductImage
-                          product={formData.image}
-                          alt="Category preview"
-                          fill
-                          className="w-full h-full object-cover"
-                        />
+                    {(imagePreview || formData.image) && (
+                      <div className="mt-2 relative h-28 w-full rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600 bg-gray-100 dark:bg-gray-700">
+                        {imagePreview ? (
+                          <img
+                            src={imagePreview}
+                            alt="Selected category preview"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <ProductImage
+                            product={formData.image}
+                            alt="Category preview"
+                            fill
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                       </div>
                     )}
                   </div>

@@ -118,7 +118,7 @@ export default function Header() {
   const [quickBuyProducts, setQuickBuyProducts] = useState<any[]>([]);
   const [populatedCatText, setPopulatedCatText] = useState<string>("");
   const [storeCategories, setStoreCategories] = useState<
-    Array<{ _id: string; name: string; subcategories?: string[] }>
+    Array<{ _id: string; name: string; image?: string; subcategories?: string[] }>
   >([]);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [addingCartId, setAddingCartId] = useState<string | null>(null);
@@ -1038,9 +1038,14 @@ export default function Header() {
             <Link
               key={cat._id}
               href={`/products?category=${encodeURIComponent(cat.name)}`}
-              className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
             >
-              {cat.name}
+              {cat.image && (
+                <span className="w-4 h-4 rounded-full overflow-hidden shrink-0 inline-block relative bg-white">
+                  <ProductImage product={cat.image} alt="" fill sizes="16px" className="object-cover" />
+                </span>
+              )}
+              <span>{cat.name}</span>
             </Link>
           ))}
           <Link href="/bat-finder" className="px-3 py-1 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
@@ -1201,8 +1206,21 @@ export default function Header() {
                         onClick={() => setIsMenuOpen(false)}
                         className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800 group"
                       >
-                        <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition">
-                          {cat.name}
+                        <span className="flex items-center gap-2 min-w-0">
+                          {cat.image && (
+                            <span className="w-7 h-7 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-slate-100">
+                              <ProductImage
+                                product={cat.image}
+                                alt={cat.name}
+                                fill
+                                sizes="28px"
+                                className="w-full h-full object-cover"
+                              />
+                            </span>
+                          )}
+                          <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate">
+                            {cat.name}
+                          </span>
                         </span>
                         {count > 0 && (
                           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5F4F5] dark:bg-slate-800 text-slate-600 dark:text-slate-300">

@@ -72,6 +72,8 @@ export default async function HomePage() {
   const initialCategories = (Array.isArray(catRes?.data) ? catRes.data : []).map((c: any) => ({
     _id: c._id,
     name: c.name,
+    image: c.image || "",
+    subcategories: Array.isArray(c.subcategories) ? c.subcategories : [],
   }));
 
   const initialBrands = (Array.isArray(brandRes?.data) ? brandRes.data : []).map((b: any) => ({

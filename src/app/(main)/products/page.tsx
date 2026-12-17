@@ -54,12 +54,15 @@ interface Product {
 interface Category {
   _id: string;
   name: string;
+  image?: string;
   subcategories?: string[];
 }
 
 interface Brand {
   _id: string;
   name: string;
+  image?: string;
+  logo?: string;
 }
 
 const ITEMS_PER_PAGE = 20;
@@ -611,7 +614,17 @@ function ProductsContent() {
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  {subs.length > 0 ? (
+                  {cat.image ? (
+                    <span className="w-5 h-5 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-white">
+                      <ProductImage
+                        product={cat.image}
+                        alt=""
+                        fill
+                        sizes="20px"
+                        className="w-full h-full object-cover"
+                      />
+                    </span>
+                  ) : subs.length > 0 ? (
                     <Trophy size={14} className="shrink-0 text-slate-500" />
                   ) : (
                     <Folder size={14} className="shrink-0 text-slate-400" />
