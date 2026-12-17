@@ -103,14 +103,12 @@ function deriveSections(rawList: HomeProduct[]) {
   const featuredProducts = diverseFeatured.length > 0 ? diverseFeatured : featuredPool.slice(0, 5);
   const featuredIds = new Set(featuredProducts.map((p) => p._id));
 
-  // Dedicated Kashmir Willow Collection (prefer cricket/bat/willow items not already duplicated when catalog allows)
-  const allWillow = sortedByPopularity.filter((p) => {
-    const catName = (typeof p.category === "object" ? p.category?.name : p.category) || "";
-    const hasSpecs = Boolean(p.batSpecs?.willowGrade || p.batSpecs?.batSize || p.batSpecs?.handleType);
-    return hasSpecs || /\b(willow|bat|cricket)\b/i.test(`${p.name} ${catName}`);
-  });
-  const distinctWillow = allWillow.filter((p) => !featuredIds.has(p._id));
-  const willowProducts = (distinctWillow.length >= 3 ? distinctWillow : allWillow).slice(0, 5);
+  // Section 4: Pro Sports Essentials (distinct latest & multi-sport items not already shown in Featured)
+  const latestPool = [...availableProducts].sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  const distinctLatest = latestPool.filter((p) => !featuredIds.has(p._id));
+  const proGearProducts = (distinctLatest.length >= 3 ? distinctLatest : latestPool).slice(0, 5);
 
   // Deals & Special Offers (fallback to discounted items rather than disappearing cleanly)
   const disjointPool = sortedByPopularity.filter((p) => !featuredIds.has(p._id));
@@ -121,7 +119,7 @@ function deriveSections(rawList: HomeProduct[]) {
   return {
     availableProducts,
     featuredProducts,
-    willowProducts,
+    proGearProducts,
     saleProducts,
   };
 }
@@ -139,7 +137,7 @@ export default function HomeClient({
   const initialSections = deriveSections(initialProducts);
   const [products, setProducts] = useState<HomeProduct[]>(initialSections.availableProducts);
   const [featuredProducts, setFeaturedProducts] = useState<HomeProduct[]>(initialSections.featuredProducts);
-  const [willowProducts, setWillowProducts] = useState<HomeProduct[]>(initialSections.willowProducts);
+  const [proGearProducts, setProGearProducts] = useState<HomeProduct[]>(initialSections.proGearProducts);
   const [saleProducts, setSaleProducts] = useState<HomeProduct[]>(initialSections.saleProducts);
   const [brands, setBrands] = useState<HomeBrand[]>(initialBrands);
   const [loading, setLoading] = useState<boolean>(initialProducts.length === 0);
@@ -181,7 +179,7 @@ export default function HomeClient({
         const derived = deriveSections(rawList);
         setProducts(derived.availableProducts);
         setFeaturedProducts(derived.featuredProducts);
-        setWillowProducts(derived.willowProducts);
+        setProGearProducts(derived.proGearProducts);
         setSaleProducts(derived.saleProducts);
       } else if (products.length === 0) {
         setLoadError("Unable to connect to the store server to load products.");
@@ -371,28 +369,28 @@ export default function HomeClient({
           )}
         </section>
 
-        {/* 4. Kashmir Willow Collection */}
-        {willowProducts.length > 0 && (
-          <section aria-labelledby="willow-collection-heading" className="cv-auto rounded-2xl bg-[#F4F4F5] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-8">
+        {/* 4. Pro Sports Essentials */}
+        {proGearProducts.length > 0 && (
+          <section aria-labelledby="pro-gear-heading" className="cv-auto rounded-2xl bg-[#F4F4F5] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-8">
             <div className="flex justify-between items-end mb-6 gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F97316]">
-                  Sangam &amp; Anantnag Willow
+                  New Arrivals &amp; Match Gear
                 </p>
-                <h2 id="willow-collection-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-white mt-1">
-                  Kashmir Willow Collection
+                <h2 id="pro-gear-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-white mt-1">
+                  Pro Sports Essentials
                 </h2>
               </div>
               <Link
-                href="/products?category=Cricket"
+                href="/products"
                 className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:underline shrink-0"
               >
-                <span>Shop Cricket</span>
+                <span>Browse All Gear</span>
                 <ChevronRight size={15} />
               </Link>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
-              {willowProducts.map((product) => (
+              {proGearProducts.map((product) => (
                 <ProductCard
                   key={product._id}
                   product={product}
@@ -480,7 +478,7 @@ export default function HomeClient({
         )}
 
         {/* 6. Special Offers & Combo Deals */}
-        {(saleProducts.length > 0 || willowProducts.length > 0) && (
+        {(saleProducts.length > 0 || proGearProducts.length > 0) && (
           <section aria-labelledby="deals-heading" className="cv-auto space-y-8">
             <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-slate-200 dark:border-slate-800">
               <div className="space-y-1.5">
