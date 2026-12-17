@@ -433,20 +433,26 @@ export default function HomeClient({
                   .replace(/[^\w\s-]/g, "")
                   .replace(/\s+/g, "-")
                   .replace(/-+/g, "-");
-                const count = products.filter((p) => {
+                const brandProducts = products.filter((p) => {
                   const bName = typeof p.brand === "object" ? p.brand?.name : p.brand;
                   return bName && bName.toLowerCase() === brand.name.toLowerCase();
-                }).length;
+                });
+                const count = brandProducts.length;
+                const brandVisual =
+                  brand.image ||
+                  brand.logo ||
+                  (brandProducts.find((p) => Array.isArray(p.productImgUrls) && p.productImgUrls[0])
+                    ?.productImgUrls?.[0] ?? "");
                 return (
                   <Link
                     key={brand._id}
-                    href={`/brands/${slug}`}
+                    href={`/brands?brand=${encodeURIComponent(brand.name)}`}
                     className="group bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 hover:border-[#F97316] rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center transition min-h-[112px] gap-2"
                   >
-                    {(brand.image || brand.logo) ? (
+                    {brandVisual ? (
                       <div className="relative w-12 h-12 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0 group-hover:scale-105 transition-transform">
                         <ProductImage
-                          product={brand.image || brand.logo}
+                          product={brandVisual}
                           alt={brand.name}
                           fill
                           sizes="48px"

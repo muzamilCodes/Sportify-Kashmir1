@@ -89,6 +89,10 @@ const nextConfig = {
         hostname: '**.onrender.com',
       },
       {
+        protocol: 'https',
+        hostname: '**',
+      },
+      {
         protocol: 'http',
         hostname: 'localhost',
         port: '4000',

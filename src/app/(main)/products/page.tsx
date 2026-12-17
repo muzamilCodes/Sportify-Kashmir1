@@ -593,6 +593,10 @@ function ProductsContent() {
           expandedSidebarCat.toLowerCase() === cat.name.toLowerCase() || expandedSidebarCat === cat._id;
         const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
         const count = categoryCounts[cat.name.toLowerCase()] || 0;
+        const catThumb =
+          cat.image ||
+          products.find((p) => productMatchesSportCategory(p, cat.name, categories))?.productImgUrls?.[0] ||
+          "";
 
         return (
           <div key={cat._id} className="space-y-1">
@@ -614,13 +618,13 @@ function ProductsContent() {
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  {cat.image ? (
-                    <span className="w-5 h-5 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-white">
+                  {catThumb ? (
+                    <span className="w-6 h-6 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-white">
                       <ProductImage
-                        product={cat.image}
+                        product={catThumb}
                         alt=""
                         fill
-                        sizes="20px"
+                        sizes="24px"
                         className="w-full h-full object-cover"
                       />
                     </span>

@@ -1,252 +1,584 @@
 "use client";
 
-import { AlertTriangle, Award, Loader2, ShoppingBag, Star, TrendingUp } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import EmptyState from "@/components/shared/EmptyState";
-import { resolveProductImage } from "@/lib/imageHelper";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  Award,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  LayoutGrid,
+  Search,
+  ShoppingBag,
+  Star,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
+import EmptyState from "@/components/shared/EmptyState";
+import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
+import { cachedJson, setCachedJson } from "@/lib/clientCache";
+import { calculateProductPricing, isProductInStock } from "@/lib/storeConfig";
 
-interface Brand {
+interface BrandItem {
   _id: string;
   name: string;
   logo?: string;
   image?: string;
-  description: string;
-  category: string;
-  rating: number;
-  totalProducts: number;
-  isPopular: boolean;
+  description?: string;
+  rating?: number;
   discount?: number;
 }
 
-export default function BrandsPage() {
-  const [brands, setBrands] = useState<Brand[]>([]);
+interface Product {
+  _id: string;
+  name: string;
+  description?: string;
+  price: number;
+  discount?: number;
+  productImgUrls: string[];
+  colors?: string[];
+  sizes?: string[];
+  isAvailable: boolean;
+  isArchived?: boolean;
+  category?: { _id: string; name: string } | string;
+  subcategory?: string;
+  brand?: { _id: string; name: string } | string | null;
+  stock: number;
+  rating?: number;
+  reviewCount?: number;
+}
+
+const ITEMS_PER_PAGE = 20;
+
+const slugify = (value: string) =>
+  String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-");
+
+function getBrandIdAndName(brand: Product["brand"]): { id: string; name: string } {
+  if (!brand) return { id: "", name: "" };
+  if (typeof brand === "object") {
+    return { id: String(brand._id || ""), name: String(brand.name || "").trim() };
+  }
+  const str = String(brand).trim();
+  const isObjId = /^[0-9a-fA-F]{24}$/.test(str);
+  return { id: isObjId ? str : "", name: isObjId ? "" : str };
+}
+
+function BrandsPageContent() {
+  const searchParams = useSearchParams();
+  const initialBrandParam = searchParams.get("brand") || "all";
+
+  const [brands, setBrands] = useState<BrandItem[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState("all");
-
-  useEffect(() => {
-    fetchBrands();
-  }, []);
+  const [selectedBrand, setSelectedBrand] = useState<string>(initialBrandParam);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("featured");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showMobileBrands, setShowMobileBrands] = useState(false);
+  const [wishlist, setWishlist] = useState<string[]>([]);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  const slugify = (value: string) =>
-    value
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, "")
-      .replace(/\s+/g, "-")
-      .replace(/-+/g, "-");
-
-  const getBrandHref = (brandName: string) => `/brands/${slugify(brandName)}`;
-
-  const fetchBrands = async () => {
+  const loadData = useCallback(async () => {
     try {
       setError(null);
       setLoading(true);
-      const response = await fetch(`${API_URL}/brand/all`);
-      if (!response.ok) {
-        throw new Error(`Request failed with status ${response.status}`);
-      }
-      const result = await response.json();
-      if (result.success && result.data) {
-        const transformedBrands = result.data.map((brand: any) => ({
-          _id: brand._id,
-          name: brand.name,
-          image: brand.image || brand.logo || "",
-          logo: brand.image || brand.logo || "",
-          description: brand.description || "Premium sports equipment",
-          category: brand.category || "general",
-          rating: typeof brand.rating === "number" ? brand.rating : 4.5,
-          totalProducts: typeof brand.totalProducts === "number" ? brand.totalProducts : 0,
-          isPopular: Boolean(brand.isPopular !== false),
-          discount: typeof brand.discount === "number" ? brand.discount : 10,
-        }));
-        setBrands(transformedBrands);
+      const [brandRes, prodRes] = await Promise.all([
+        cachedJson<{ success: boolean; data?: BrandItem[] }>(`${API_URL}/brand/all`, 60_000),
+        cachedJson<{ success: boolean; data?: Product[] | { items?: Product[] } }>(`${API_URL}/product/getAll`, 60_000),
+      ]);
+
+      if (brandRes?.success && Array.isArray(brandRes.data)) {
+        setBrands(brandRes.data);
       } else {
         setBrands([]);
-        setError(result.message || "No brands were returned from the server.");
       }
-    } catch (error) {
-      console.error("Error fetching brands:", error);
+
+      const rawProducts = Array.isArray(prodRes?.data)
+        ? prodRes.data
+        : prodRes?.data && "items" in prodRes.data && Array.isArray(prodRes.data.items)
+        ? prodRes.data.items
+        : [];
+      const activeProducts = rawProducts.filter((p) => isProductInStock(p));
+      activeProducts.forEach((p) => {
+        if (p?._id) setCachedJson(`${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
+      });
+      setProducts(activeProducts);
+    } catch {
       setError("We couldn't load brands right now. Please try again.");
-      setBrands([]);
     } finally {
       setLoading(false);
     }
+  }, [API_URL]);
+
+  useEffect(() => {
+    void loadData();
+    try {
+      const saved = localStorage.getItem("wishlist");
+      if (saved) setWishlist(JSON.parse(saved));
+    } catch {}
+  }, [loadData]);
+
+  useEffect(() => {
+    const paramBrand = searchParams.get("brand") || "all";
+    setSelectedBrand(paramBrand);
+    setCurrentPage(1);
+  }, [searchParams]);
+
+  const selectBrand = (brandNameOrAll: string) => {
+    setSelectedBrand(brandNameOrAll);
+    setCurrentPage(1);
+    setShowMobileBrands(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (brandNameOrAll === "all") url.searchParams.delete("brand");
+      else url.searchParams.set("brand", brandNameOrAll);
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
   };
 
-  const categories = [
-    { id: "all", label: "All Brands" },
-    { id: "cricket", label: "Cricket" },
-    { id: "apparel", label: "Apparel" },
-    { id: "tennis", label: "Tennis" },
-    { id: "fitness", label: "Fitness" },
-    { id: "football", label: "Football" },
-    { id: "basketball", label: "Basketball" },
-  ];
+  const brandMetaMap = useMemo(() => {
+    const map: Record<string, { count: number; coverImage: string }> = {};
+    for (const b of brands) {
+      const key = b.name.toLowerCase();
+      const matching = products.filter((p) => {
+        const { id, name } = getBrandIdAndName(p.brand);
+        return (id && id === b._id) || (name && name.toLowerCase() === key);
+      });
+      const fallbackProdImg =
+        matching.find((p) => Array.isArray(p.productImgUrls) && p.productImgUrls[0])?.productImgUrls?.[0] || "";
+      map[key] = {
+        count: matching.length,
+        coverImage: b.image || b.logo || fallbackProdImg,
+      };
+    }
+    return map;
+  }, [brands, products]);
 
-  const filteredBrands =
-    selectedCategory === "all"
-      ? brands
-      : brands.filter((brand) => brand.category === selectedCategory);
-
-  const popularBrands = brands.filter((brand) => brand.isPopular).slice(0, 8);
-
-  if (loading) {
+  const activeBrandObj = useMemo(() => {
+    if (selectedBrand === "all") return null;
+    const target = selectedBrand.toLowerCase().trim();
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="mx-auto h-12 w-12 animate-spin text-blue-600" />
-          <p className="mt-4 text-gray-600">Loading brands...</p>
-        </div>
-      </div>
+      brands.find(
+        (b) =>
+          b._id === selectedBrand ||
+          b.name.toLowerCase() === target ||
+          slugify(b.name) === slugify(selectedBrand)
+      ) || null
     );
-  }
+  }, [brands, selectedBrand]);
+
+  const filteredProducts = useMemo(() => {
+    let list = [...products];
+    if (selectedBrand !== "all") {
+      const target = selectedBrand.toLowerCase().trim();
+      const targetSlug = slugify(selectedBrand);
+      list = list.filter((p) => {
+        const { id, name } = getBrandIdAndName(p.brand);
+        if (activeBrandObj && id === activeBrandObj._id) return true;
+        if (name && (name.toLowerCase() === target || slugify(name) === targetSlug)) return true;
+        return false;
+      });
+    }
+
+    if (searchTerm.trim()) {
+      const q = searchTerm.toLowerCase().trim();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          String(p.description || "").toLowerCase().includes(q)
+      );
+    }
+
+    switch (sortBy) {
+      case "price-low":
+        list.sort((a, b) => calculateProductPricing(a.price, a.discount).finalPrice - calculateProductPricing(b.price, b.discount).finalPrice);
+        break;
+      case "price-high":
+        list.sort((a, b) => calculateProductPricing(b.price, b.discount).finalPrice - calculateProductPricing(a.price, a.discount).finalPrice);
+        break;
+      case "discount":
+        list.sort((a, b) => (b.discount || 0) - (a.discount || 0));
+        break;
+      default:
+        break;
+    }
+    return list;
+  }, [products, selectedBrand, activeBrandObj, searchTerm, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const toggleWishlist = (productId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const updated = wishlist.includes(productId)
+      ? wishlist.filter((id) => id !== productId)
+      : [...wishlist, productId];
+    setWishlist(updated);
+    try {
+      localStorage.setItem("wishlist", JSON.stringify(updated));
+    } catch {}
+    toast.success(wishlist.includes(productId) ? "Removed from wishlist" : "Added to wishlist");
+  };
 
   if (error) {
     return (
-      <EmptyState
-        variant="default"
-        icon={<AlertTriangle className="w-12 h-12" />}
-        title="Brands are unavailable"
-        description={error}
-        actionLabel="Try Again"
-        onAction={fetchBrands}
-      />
+      <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0B1120] py-12 px-4">
+        <EmptyState
+          variant="default"
+          icon={<AlertTriangle className="w-12 h-12" />}
+          title="Brands are unavailable"
+          description={error}
+          actionLabel="Try Again"
+          onAction={loadData}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            Premium Sports Brands
-          </h1>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Discover top-quality sports equipment from world-renowned brands
-            trusted by athletes in Kashmir and worldwide
-          </p>
-        </div>
+    <div className="sk-page-shell bg-[#FAFAF9] dark:bg-[#0B1120] min-h-screen">
+      <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          {/* ─── Left Brands Sidebar (Matches clean /products layout) ─── */}
+          <aside aria-label="Sports brands sidebar" className="w-full lg:w-[268px] shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowMobileBrands((prev) => !prev)}
+              className="lg:hidden w-full flex items-center justify-between px-4 py-3 bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 rounded-2xl text-sm font-bold text-[#0F172A] dark:text-white shadow-xs mb-2 cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <LayoutGrid size={16} className="text-[#F97316]" />
+                <span>Brands{activeBrandObj ? `: ${activeBrandObj.name}` : ""}</span>
+              </span>
+              <ChevronDown
+                size={16}
+                className={`transition-transform ${showMobileBrands ? "rotate-180" : ""}`}
+              />
+            </button>
 
-        {/* Popular Brands Section */}
-        {popularBrands.length > 0 && (
-          <div className="mb-12">
-            <div className="flex items-center gap-3 mb-6">
-              <Award className="w-8 h-8 text-yellow-500" />
-              <h2 className="text-2xl font-bold text-gray-900">Featured Brands</h2>
-            </div>
+            <div
+              className={`${
+                showMobileBrands ? "block" : "hidden"
+              } lg:block bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs lg:sticky lg:top-28 max-h-[78vh] overflow-y-auto`}
+            >
+              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400 px-1 mb-3">
+                Brands
+              </h2>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-              {popularBrands.map((brand) => (
-                <Link
-                  key={brand._id}
-                  href={getBrandHref(brand.name)}
-                  className="bg-white rounded-xl shadow-md p-5 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group flex flex-col items-center text-center overflow-hidden border border-gray-100"
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => selectBrand("all")}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-[13px] transition cursor-pointer ${
+                    selectedBrand === "all"
+                      ? "bg-orange-50 dark:bg-[#F97316]/15 text-[#EA580C] dark:text-[#F97316] font-bold"
+                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-semibold"
+                  }`}
                 >
-                  <div className="relative w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-4 overflow-hidden p-2 border group-hover:scale-105 transition-transform">
-                    {brand.image || brand.logo ? (
+                  <span className="flex items-center gap-2.5">
+                    <Award size={16} className="text-[#F97316] shrink-0" />
+                    <span>All Brands</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    {products.length}
+                  </span>
+                </button>
+
+                {brands.map((brand) => {
+                  const meta = brandMetaMap[brand.name.toLowerCase()] || { count: 0, coverImage: brand.image || brand.logo || "" };
+                  const isActive =
+                    activeBrandObj?._id === brand._id ||
+                    selectedBrand.toLowerCase() === brand.name.toLowerCase();
+
+                  return (
+                    <button
+                      key={brand._id}
+                      type="button"
+                      onClick={() => selectBrand(brand.name)}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs sm:text-[13px] transition cursor-pointer text-left ${
+                        isActive
+                          ? "bg-orange-50 dark:bg-[#F97316]/15 text-[#EA580C] dark:text-[#F97316] font-bold"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-medium"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        {meta.coverImage ? (
+                          <span className="w-7 h-7 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 bg-white p-0.5 shrink-0 relative">
+                            <ProductImage
+                              product={meta.coverImage}
+                              alt={brand.name}
+                              fill
+                              sizes="28px"
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
+                        ) : (
+                          <span className="w-7 h-7 rounded-full bg-orange-50 dark:bg-[#F97316]/15 text-[#F97316] text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                            {brand.name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="truncate">{brand.name}</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                        {meta.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+
+          {/* ─── Right Main Brand Showcase + Products Grid ─── */}
+          <div className="flex-1 min-w-0 w-full space-y-5">
+            {/* Active Brand Header or Top Brand Strip */}
+            {activeBrandObj ? (
+              <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  {(brandMetaMap[activeBrandObj.name.toLowerCase()]?.coverImage || activeBrandObj.image || activeBrandObj.logo) ? (
+                    <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white p-1.5 shrink-0">
                       <ProductImage
-                        product={brand.image || brand.logo}
-                        alt={brand.name}
+                        product={brandMetaMap[activeBrandObj.name.toLowerCase()]?.coverImage || activeBrandObj.image || activeBrandObj.logo}
+                        alt={activeBrandObj.name}
                         fill
+                        sizes="80px"
                         className="w-full h-full object-contain"
                       />
-                    ) : (
-                      <Award className="w-10 h-10 text-blue-600" />
-                    )}
-                  </div>
-                  <h3 className="font-bold text-gray-900 text-lg mb-1">{brand.name}</h3>
-                  <p className="text-xs text-gray-500 line-clamp-1 mb-2">{brand.description}</p>
-                  <div className="flex items-center justify-center gap-1">
-                    <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                    <span className="text-sm font-semibold text-gray-700">
-                      {brand.rating}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* All Brands Grid */}
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">All Sports Brands</h2>
-        </div>
-
-        {filteredBrands.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10">
-            <p className="text-center text-gray-600">
-              No brands matched the selected category.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {filteredBrands.map((brand) => (
-              <div
-                key={brand._id}
-                className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col justify-between border border-gray-100"
-              >
-                {/* Brand Header Banner with Logo */}
-                <div className="relative h-36 bg-gradient-to-r from-[#0F172A] to-slate-800 p-4 text-white flex flex-col justify-between overflow-hidden">
-                  <div className="relative z-10 flex items-center justify-between gap-2">
-                    <span className="bg-white/20 backdrop-blur text-white text-xs font-semibold px-2.5 py-1 rounded-full">
-                      Sportify Partner
-                    </span>
-                    {brand.discount && (
-                      <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded shadow">
-                        Up to {brand.discount}% OFF
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative z-10 flex items-center gap-3">
-                    {(brand.image || brand.logo) && (
-                      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-white p-1 border border-white/50 shadow-sm shrink-0">
-                        <ProductImage
-                          product={brand.image || brand.logo}
-                          alt={brand.name}
-                          fill
-                          sizes="48px"
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                    )}
-                    <h3 className="text-xl font-bold truncate">{brand.name}</h3>
+                    </div>
+                  ) : (
+                    <div className="w-16 h-16 rounded-2xl bg-orange-50 dark:bg-[#F97316]/15 text-[#F97316] flex items-center justify-center font-black text-xl shrink-0">
+                      {activeBrandObj.name.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F97316] mb-1">
+                      <Award size={12} />
+                      <span>Official Brand Store</span>
+                    </div>
+                    <h1 className="font-display text-xl sm:text-2xl font-black text-[#0F172A] dark:text-white truncate">
+                      {activeBrandObj.name}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5">
+                      {activeBrandObj.description || `Browse genuine ${activeBrandObj.name} sports equipment & gear.`}
+                    </p>
                   </div>
                 </div>
+                <Link
+                  href={`/brands/${slugify(activeBrandObj.name)}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-white hover:border-[#F97316] hover:text-[#F97316] transition shrink-0"
+                >
+                  <span>Brand Page</span>
+                  <ExternalLink size={13} />
+                </Link>
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h1 className="font-display text-lg sm:text-xl font-black text-[#0F172A] dark:text-white">
+                      Shop by Sports Brands
+                    </h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Pick any brand on the left to view its gear &amp; logos
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-[#F97316] bg-orange-50 dark:bg-[#F97316]/15 px-3 py-1 rounded-full shrink-0">
+                    {brands.length} Brands
+                  </span>
+                </div>
+                {brands.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 pt-1">
+                    {brands.slice(0, 6).map((b) => {
+                      const meta = brandMetaMap[b.name.toLowerCase()] || { count: 0, coverImage: b.image || b.logo || "" };
+                      return (
+                        <button
+                          key={b._id}
+                          type="button"
+                          onClick={() => selectBrand(b.name)}
+                          className="group flex flex-col items-center p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[#F97316] bg-[#FAFAF9] dark:bg-slate-900/50 transition cursor-pointer text-center"
+                        >
+                          {meta.coverImage ? (
+                            <span className="relative w-11 h-11 rounded-full overflow-hidden bg-white border border-slate-200 p-1 mb-1.5 group-hover:scale-105 transition-transform">
+                              <ProductImage
+                                product={meta.coverImage}
+                                alt={b.name}
+                                fill
+                                sizes="44px"
+                                className="w-full h-full object-contain"
+                              />
+                            </span>
+                          ) : (
+                            <span className="w-11 h-11 rounded-full bg-orange-50 dark:bg-[#F97316]/15 text-[#F97316] font-extrabold text-xs flex items-center justify-center mb-1.5">
+                              {b.name.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
+                          <span className="text-xs font-bold text-[#0F172A] dark:text-white truncate w-full group-hover:text-[#F97316]">
+                            {b.name}
+                          </span>
+                          <span className="text-[10px] text-slate-500">{meta.count} items</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-                {/* Brand Details */}
-                <div className="p-5 flex flex-col flex-1 justify-between">
-                  <p className="text-gray-600 text-sm mb-4 line-clamp-2">{brand.description}</p>
-                  
-                  <div className="pt-3 border-t border-gray-100 flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-1">
-                      <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                      <span className="text-sm font-semibold text-gray-800">{brand.rating}</span>
-                    </div>
-                    <span className="text-xs text-blue-600 font-medium bg-blue-50 px-2 py-1 rounded">
-                      Official Store
-                    </span>
+            {/* Toolbar matching /products */}
+            <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  Showing{" "}
+                  <span className="font-bold text-[#0F172A] dark:text-white">
+                    {filteredProducts.length > 0 ? paginatedProducts.length : 0}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-bold text-[#0F172A] dark:text-white">
+                    {filteredProducts.length}
+                  </span>{" "}
+                  products
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 sm:w-56 min-w-[180px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                    <input
+                      type="text"
+                      placeholder="Search brand products..."
+                      value={searchTerm}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full pl-8 pr-3 py-2 text-xs sm:text-sm bg-[#F5F4F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#F97316] text-[#0F172A] dark:text-white outline-none"
+                    />
                   </div>
 
+                  <div className="relative">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      aria-label="Sort brand products"
+                      className="appearance-none pl-3 pr-8 py-2 text-xs sm:text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white focus:ring-2 focus:ring-[#F97316] cursor-pointer font-medium"
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="price-low">Price: Low to High</option>
+                      <option value="price-high">Price: High to Low</option>
+                      <option value="discount">Biggest Discount</option>
+                    </select>
+                    <ChevronDown
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+                      size={14}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Products Grid */}
+            {loading ? (
+              <ProductGridSkeleton count={8} />
+            ) : paginatedProducts.length === 0 ? (
+              <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center">
+                <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+                  {activeBrandObj ? `No in-stock products for ${activeBrandObj.name} yet` : "No matching brand products found"}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
+                  Select another brand on the left or browse our full sports catalog.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {selectedBrand !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => selectBrand("all")}
+                      className="px-4 py-2 rounded-xl bg-[#F97316] text-white text-xs font-bold hover:bg-orange-600 transition cursor-pointer"
+                    >
+                      Show All Brands
+                    </button>
+                  )}
                   <Link
-                    href={getBrandHref(brand.name)}
-                    className="w-full bg-blue-600 text-white py-2.5 px-4 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 font-semibold text-sm"
+                    href="/products"
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-white hover:border-[#F97316] transition"
                   >
-                    <ShoppingBag className="w-4 h-4" />
-                    Shop {brand.name}
+                    Browse All Gear
                   </Link>
                 </div>
               </div>
-            ))}
+            ) : (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                  {paginatedProducts.map((product) => (
+                    <ProductCard
+                      key={product._id}
+                      product={product}
+                      wishlist={wishlist}
+                      toggleWishlist={toggleWishlist}
+                    />
+                  ))}
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C2E] disabled:opacity-40 cursor-pointer"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 px-3">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C2E] disabled:opacity-40 cursor-pointer"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
+  );
+}
+
+export default function BrandsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0B1120] py-8 px-4">
+          <div className="max-w-[1400px] mx-auto">
+            <ProductGridSkeleton count={8} />
+          </div>
+        </div>
+      }
+    >
+      <BrandsPageContent />
+    </Suspense>
   );
 }

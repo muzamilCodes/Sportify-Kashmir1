@@ -39,5 +39,11 @@ export default async function CategoriesPage() {
     if (key) initialCounts[key] = (initialCounts[key] || 0) + 1;
   });
 
-  return <CategoriesClient initialCategories={initialCategories} initialCounts={initialCounts} />;
+  return (
+    <CategoriesClient
+      initialCategories={initialCategories}
+      initialCounts={initialCounts}
+      initialProducts={prods}
+    />
+  );
 }

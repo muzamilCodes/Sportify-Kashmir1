@@ -1,12 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Star, Tag, Truck, Shield, Clock } from "lucide-react";
-import { cachedJson } from "@/lib/clientCache";
+import { useSearchParams } from "next/navigation";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Folder,
+  LayoutGrid,
+  MessageCircle,
+  Search,
+  ShoppingBag,
+  Trophy,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
-import { isProductInStock, STORE_CONFIG } from "@/lib/storeConfig";
-import { CategoryCardSkeleton } from "@/components/shared/SkeletonLoaders";
+import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
+import { cachedJson, setCachedJson } from "@/lib/clientCache";
+import { calculateProductPricing, isProductInStock, STORE_CONFIG } from "@/lib/storeConfig";
 
 export interface CategoryItem {
   _id: string;
@@ -17,198 +31,594 @@ export interface CategoryItem {
   slug?: string;
 }
 
-const CricketIcon = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M11.5 12.5 6 18c-2.5-1.5-5-.5-7 2 2.5 1.5 5 .5 7-2l5.5-5.5Z" />
-    <path d="m12 12 5.5-5.5c2.5 1.5 5 .5 7-2-2.5-1.5-5-.5-7 2L12 12Z" />
-    <circle cx="12" cy="12" r="2" />
-  </svg>
-);
+interface ProductItem {
+  _id: string;
+  name: string;
+  description?: string;
+  price: number;
+  discount?: number;
+  productImgUrls: string[];
+  isAvailable: boolean;
+  isArchived?: boolean;
+  category?: { _id: string; name: string } | string;
+  subcategory?: string;
+  stock: number;
+  rating?: number;
+  reviewCount?: number;
+}
 
-const FootballIcon = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <circle cx="12" cy="12" r="10" />
-    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-    <path d="M2 12a15.3 15.3 0 0 1 10-4 15.3 15.3 0 0 1 10 4 15.3 15.3 0 0 1-10 4 15.3 15.3 0 0 1-10-4z" />
-  </svg>
-);
+const ITEMS_PER_PAGE = 20;
 
-export default function CategoriesClient({
+const slugify = (value: string) =>
+  String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-");
+
+function getCategoryIdAndName(cat: ProductItem["category"]): { id: string; name: string } {
+  if (!cat) return { id: "", name: "" };
+  if (typeof cat === "object") {
+    return { id: String(cat._id || ""), name: String(cat.name || "").trim() };
+  }
+  const str = String(cat).trim();
+  const isObjId = /^[0-9a-fA-F]{24}$/.test(str);
+  return { id: isObjId ? str : "", name: isObjId ? "" : str };
+}
+
+function productMatchesCategory(product: ProductItem, catNameOrId: string, allCategories: CategoryItem[]): boolean {
+  if (catNameOrId === "all") return true;
+  const targetLower = catNameOrId.toLowerCase().trim();
+  const { id, name } = getCategoryIdAndName(product.category);
+  const pCatLower = name.toLowerCase();
+
+  if (id && id === catNameOrId) return true;
+  if (pCatLower && (pCatLower === targetLower || pCatLower.includes(targetLower) || targetLower.includes(pCatLower))) {
+    return true;
+  }
+
+  const matchedCat = allCategories.find((c) => c._id === catNameOrId || c.name.toLowerCase() === targetLower);
+  if (matchedCat && id && id === matchedCat._id) return true;
+
+  if (!pCatLower) {
+    const text = `${product.name || ""} ${product.subcategory || ""}`.toLowerCase();
+    if (targetLower === "cricket" && /\b(cricket|willow|bat|stump|wickets?)\b/.test(text)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function CategoriesContent({
   initialCategories = [],
-  initialCounts = {},
+  initialProducts = [],
 }: {
   initialCategories?: CategoryItem[];
   initialCounts?: Record<string, number>;
+  initialProducts?: ProductItem[];
 }) {
+  const searchParams = useSearchParams();
+  const initialCatParam = searchParams.get("category") || "all";
+
   const [categories, setCategories] = useState<CategoryItem[]>(initialCategories);
-  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>(initialCounts);
-  const [loading, setLoading] = useState<boolean>(initialCategories.length === 0);
+  const [products, setProducts] = useState<ProductItem[]>(
+    initialProducts.filter((p) => isProductInStock(p))
+  );
+  const [loading, setLoading] = useState<boolean>(initialCategories.length === 0 || initialProducts.length === 0);
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCatParam);
+  const [selectedSub, setSelectedSub] = useState<string>("");
+  const [expandedCat, setExpandedCat] = useState<string>(initialCatParam !== "all" ? initialCatParam : "");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("featured");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showMobileCats, setShowMobileCats] = useState(false);
+  const [wishlist, setWishlist] = useState<string[]>([]);
+
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+  const loadData = useCallback(async () => {
+    try {
+      const [catRes, prodRes] = await Promise.all([
+        cachedJson<{ success: boolean; data?: CategoryItem[] }>(`${API_URL}/category/all`, 60_000),
+        cachedJson<{ success: boolean; data?: ProductItem[] | { items?: ProductItem[] } }>(`${API_URL}/product/getAll`, 60_000),
+      ]);
+      if (catRes?.success && Array.isArray(catRes.data)) setCategories(catRes.data);
+      const rawProds = Array.isArray(prodRes?.data)
+        ? prodRes.data
+        : prodRes?.data && "items" in prodRes.data && Array.isArray(prodRes.data.items)
+        ? prodRes.data.items
+        : [];
+      const inStock = rawProds.filter((p) => isProductInStock(p));
+      if (inStock.length > 0) {
+        inStock.forEach((p) => {
+          if (p?._id) setCachedJson(`${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
+        });
+        setProducts(inStock);
+      }
+    } catch (err) {
+      console.error("Error fetching categories:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [API_URL]);
 
   useEffect(() => {
-    if (initialCategories.length > 0) return;
-    const fetchCategories = async () => {
-      try {
-        setLoading(true);
-        const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
-        const [result, prodRes] = await Promise.all([
-          cachedJson<{ success: boolean; data: CategoryItem[] }>(`${apiBase}/category/all`),
-          cachedJson<{ success: boolean; data: any }>(`${apiBase}/product/getAll`),
-        ]);
-        if (result?.success && result.data) setCategories(result.data);
-        if (prodRes?.success && prodRes.data) {
-          const prods = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data?.items || [];
-          const counts: Record<string, number> = {};
-          prods.forEach((p: any) => {
-            if (!isProductInStock(p)) return;
-            const catName = (typeof p.category === "object" ? p.category?.name : p.category) || "";
-            const key = catName.toLowerCase();
-            if (key) counts[key] = (counts[key] || 0) + 1;
-          });
-          setCategoryCounts(counts);
-        }
-      } catch (err) {
-        console.error("Error fetching categories:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    void fetchCategories();
-  }, [initialCategories.length]);
+    void loadData();
+    try {
+      const saved = localStorage.getItem("wishlist");
+      if (saved) setWishlist(JSON.parse(saved));
+    } catch {}
+  }, [loadData]);
 
-  const getCategoryIcon = (name: string) => {
-    const lowerName = name.toLowerCase();
-    if (lowerName.includes("cricket")) return <CricketIcon className="w-10 h-10" />;
-    if (lowerName.includes("football")) return <FootballIcon className="w-10 h-10" />;
-    return <Star className="w-10 h-10" />;
+  useEffect(() => {
+    const param = searchParams.get("category") || "all";
+    setSelectedCategory(param);
+    if (param !== "all") setExpandedCat(param);
+    setSelectedSub("");
+    setCurrentPage(1);
+  }, [searchParams]);
+
+  const selectCategory = (catNameOrAll: string, sub = "") => {
+    setSelectedCategory(catNameOrAll);
+    setSelectedSub(sub);
+    setCurrentPage(1);
+    setShowMobileCats(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (catNameOrAll === "all") url.searchParams.delete("category");
+      else url.searchParams.set("category", catNameOrAll);
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
   };
 
-  const getCategoryGradient = (name: string) => {
-    const lowerName = name.toLowerCase();
-    if (lowerName.includes("cricket")) return "from-green-700 to-emerald-800";
-    if (lowerName.includes("football")) return "from-blue-700 to-indigo-800";
-    if (lowerName.includes("basketball")) return "from-orange-500 to-red-600";
-    if (lowerName.includes("fitness") || lowerName.includes("gym")) return "from-slate-800 to-slate-900";
-    return "from-[#0F172A] to-slate-800";
-  };
+  const categoryMetaMap = useMemo(() => {
+    const map: Record<string, { count: number; coverImage: string }> = {};
+    for (const cat of categories) {
+      const key = cat.name.toLowerCase();
+      const matching = products.filter((p) => productMatchesCategory(p, cat.name, categories));
+      const fallbackImg =
+        matching.find((p) => Array.isArray(p.productImgUrls) && p.productImgUrls[0])?.productImgUrls?.[0] || "";
+      map[key] = {
+        count: matching.length,
+        coverImage: cat.image || fallbackImg,
+      };
+    }
+    return map;
+  }, [categories, products]);
 
-  const getPopularItems = (cat: CategoryItem) => {
-    if (cat.subcategories && cat.subcategories.length > 0) return cat.subcategories;
-    const lowerName = cat.name.toLowerCase();
-    if (lowerName.includes("cricket")) return ["Willow Bats", "Balls", "Pads", "Gloves"];
-    if (lowerName.includes("football")) return ["Match Balls", "Boots", "Gloves"];
-    return ["Equipment", "Training", "Gear"];
+  const activeCategoryObj = useMemo(() => {
+    if (selectedCategory === "all") return null;
+    const target = selectedCategory.toLowerCase().trim();
+    return categories.find((c) => c._id === selectedCategory || c.name.toLowerCase() === target) || null;
+  }, [categories, selectedCategory]);
+
+  const filteredProducts = useMemo(() => {
+    let list = [...products];
+    if (selectedCategory !== "all") {
+      list = list.filter((p) => productMatchesCategory(p, selectedCategory, categories));
+    }
+
+    if (selectedSub.trim()) {
+      const s = selectedSub.toLowerCase().trim();
+      const stem = s.replace(/(es|s)$/i, "");
+      list = list.filter((p) => {
+        const hay = `${p.name || ""} ${p.subcategory || ""} ${p.description || ""}`.toLowerCase();
+        return hay.includes(s) || (stem.length >= 3 && hay.includes(stem));
+      });
+    }
+
+    if (searchTerm.trim()) {
+      const q = searchTerm.toLowerCase().trim();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          String(p.description || "").toLowerCase().includes(q)
+      );
+    }
+
+    switch (sortBy) {
+      case "price-low":
+        list.sort((a, b) => calculateProductPricing(a.price, a.discount).finalPrice - calculateProductPricing(b.price, b.discount).finalPrice);
+        break;
+      case "price-high":
+        list.sort((a, b) => calculateProductPricing(b.price, b.discount).finalPrice - calculateProductPricing(a.price, a.discount).finalPrice);
+        break;
+      case "discount":
+        list.sort((a, b) => (b.discount || 0) - (a.discount || 0));
+        break;
+      default:
+        break;
+    }
+    return list;
+  }, [products, selectedCategory, categories, selectedSub, searchTerm, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const toggleWishlist = (productId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const updated = wishlist.includes(productId)
+      ? wishlist.filter((id) => id !== productId)
+      : [...wishlist, productId];
+    setWishlist(updated);
+    try {
+      localStorage.setItem("wishlist", JSON.stringify(updated));
+    } catch {}
+    toast.success(wishlist.includes(productId) ? "Removed from wishlist" : "Added to wishlist");
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0F172A]">
-      <div className="relative overflow-hidden bg-[#F5F4F5] dark:bg-[#0F172A] text-[#0F172A] dark:text-white border-b border-slate-200 dark:border-slate-800">
-        <div className="container mx-auto px-4 py-10 relative">
-          <div className="text-center max-w-3xl mx-auto">
-            <h1 className="font-display text-3xl md:text-4xl font-black mb-2">
-              Shop by Sport Category
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mb-2">
-              Authentic Handwara &amp; Sangam crafted sports gear • {STORE_CONFIG.shippingPromiseShort}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="sk-page-shell bg-[#FAFAF9] dark:bg-[#0B1120] min-h-screen">
+      <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          {/* ─── Left Categories Sidebar (Matches clean /products layout) ─── */}
+          <aside aria-label="Sports categories sidebar" className="w-full lg:w-[268px] shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowMobileCats((prev) => !prev)}
+              className="lg:hidden w-full flex items-center justify-between px-4 py-3 bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 rounded-2xl text-sm font-bold text-[#0F172A] dark:text-white shadow-xs mb-2 cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <LayoutGrid size={16} className="text-[#F97316]" />
+                <span>Categories{activeCategoryObj ? `: ${activeCategoryObj.name}` : ""}</span>
+              </span>
+              <ChevronDown
+                size={16}
+                className={`transition-transform ${showMobileCats ? "rotate-180" : ""}`}
+              />
+            </button>
 
-      <div className="container mx-auto px-4 py-10 max-w-6xl">
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <CategoryCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {categories.map((category) => {
-              const count = categoryCounts[category.name.toLowerCase()] || 0;
-              return (
-                <div
-                  key={category._id}
-                  className="group relative bg-white dark:bg-slate-800 rounded-2xl shadow-sm overflow-hidden hover:shadow-xl transition flex flex-col justify-between border border-slate-200 dark:border-slate-700"
+            <div
+              className={`${
+                showMobileCats ? "block" : "hidden"
+              } lg:block bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs lg:sticky lg:top-28 max-h-[78vh] overflow-y-auto`}
+            >
+              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400 px-1 mb-3">
+                Categories
+              </h2>
+
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => selectCategory("all")}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-[13px] transition cursor-pointer ${
+                    selectedCategory === "all"
+                      ? "bg-orange-50 dark:bg-[#F97316]/15 text-[#EA580C] dark:text-[#F97316] font-bold"
+                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-semibold"
+                  }`}
                 >
-                  <div className="relative h-40 w-full bg-slate-100 dark:bg-slate-900 overflow-hidden">
-                    {category.image ? (
-                      <ProductImage
-                        product={category.image}
-                        alt={category.name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className={`w-full h-full bg-gradient-to-br ${getCategoryGradient(category.name)} flex items-center justify-center text-white`}>
-                        {getCategoryIcon(category.name)}
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-                    <div className="absolute bottom-3 left-4 right-4 text-white flex items-center justify-between">
-                      <h2 className="text-xl font-bold">{category.name}</h2>
-                    </div>
-                  </div>
+                  <span className="flex items-center gap-2.5">
+                    <LayoutGrid size={15} className="text-[#F97316] shrink-0" />
+                    <span>All Categories</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    {products.length}
+                  </span>
+                </button>
 
-                  <div className="p-5 flex flex-col flex-1 justify-between">
-                    <div>
-                      <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-300 mb-3 line-clamp-2">
-                        {category.description || `Explore ${category.name} equipment crafted and inspected in Kashmir`}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5 mb-4">
-                        {getPopularItems(category).slice(0, 4).map((item) => (
-                          <span
-                            key={item}
-                            className="text-[11px] px-2.5 py-0.5 rounded-md bg-[#F5E9D3]/70 dark:bg-slate-700 text-[#0F172A] dark:text-slate-200 font-semibold"
-                          >
-                            {item}
+                {categories.map((cat) => {
+                  const meta = categoryMetaMap[cat.name.toLowerCase()] || { count: 0, coverImage: cat.image || "" };
+                  const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+                  const isActive =
+                    activeCategoryObj?._id === cat._id ||
+                    selectedCategory.toLowerCase() === cat.name.toLowerCase();
+                  const isExpanded =
+                    expandedCat.toLowerCase() === cat.name.toLowerCase() || expandedCat === cat._id;
+
+                  return (
+                    <div key={cat._id} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          selectCategory(cat.name);
+                          setExpandedCat((prev) =>
+                            prev.toLowerCase() === cat.name.toLowerCase() && isActive ? "" : cat.name
+                          );
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs sm:text-[13px] transition cursor-pointer text-left ${
+                          isActive
+                            ? "bg-orange-50 dark:bg-[#F97316]/15 text-[#EA580C] dark:text-[#F97316] font-bold"
+                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-medium"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {meta.coverImage ? (
+                            <span className="w-7 h-7 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0 relative">
+                              <ProductImage
+                                product={meta.coverImage}
+                                alt={cat.name}
+                                fill
+                                sizes="28px"
+                                className="w-full h-full object-cover"
+                              />
+                            </span>
+                          ) : subs.length > 0 ? (
+                            <Trophy size={15} className="shrink-0 text-slate-400" />
+                          ) : (
+                            <Folder size={15} className="shrink-0 text-slate-400" />
+                          )}
+                          <span className="truncate">{cat.name}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                            {meta.count}
                           </span>
-                        ))}
-                      </div>
-                    </div>
+                          {subs.length > 0 && (
+                            <ChevronRight
+                              size={13}
+                              className={`text-slate-400 transition-transform ${isExpanded ? "rotate-90" : ""}`}
+                            />
+                          )}
+                        </span>
+                      </button>
 
-                    {count > 0 ? (
-                      <Link
-                        href={`/categories/${category.name.toLowerCase()}`}
-                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 font-bold bg-[#F97316] hover:bg-orange-600 text-[#0F172A] py-2.5 rounded-xl transition text-xs sm:text-sm"
-                      >
-                        Explore {category.name} ({count})
-                        <ChevronRight className="w-4 h-4" />
-                      </Link>
-                    ) : (
-                      <Link
-                        href={`/categories/${category.name.toLowerCase()}`}
-                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 py-2.5 rounded-xl transition text-xs sm:text-sm"
-                      >
-                        Coming Soon • Notify on WhatsApp
-                        <ChevronRight className="w-4 h-4" />
-                      </Link>
-                    )}
+                      {isExpanded && subs.length > 0 && (
+                        <div className="pl-9 pr-1 space-y-1 pb-1">
+                          {subs.map((sub) => {
+                            const isSubActive = isActive && selectedSub.toLowerCase() === sub.toLowerCase();
+                            return (
+                              <button
+                                key={sub}
+                                type="button"
+                                onClick={() => selectCategory(cat.name, isSubActive ? "" : sub)}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition cursor-pointer block ${
+                                  isSubActive
+                                    ? "bg-[#F97316] text-white font-bold"
+                                    : "text-slate-600 dark:text-slate-300 hover:text-[#EA580C] hover:bg-orange-50/60 dark:hover:bg-slate-800"
+                                }`}
+                              >
+                                {sub}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+
+          {/* ─── Right Main Category Showcase + Products Grid ─── */}
+          <div className="flex-1 min-w-0 w-full space-y-5">
+            {activeCategoryObj ? (
+              <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  {(categoryMetaMap[activeCategoryObj.name.toLowerCase()]?.coverImage || activeCategoryObj.image) ? (
+                    <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 shrink-0">
+                      <ProductImage
+                        product={categoryMetaMap[activeCategoryObj.name.toLowerCase()]?.coverImage || activeCategoryObj.image}
+                        alt={activeCategoryObj.name}
+                        fill
+                        sizes="80px"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-16 h-16 rounded-2xl bg-orange-50 dark:bg-[#F97316]/15 text-[#F97316] flex items-center justify-center shrink-0">
+                      <Trophy size={28} />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h1 className="font-display text-xl sm:text-2xl font-black text-[#0F172A] dark:text-white truncate">
+                      {activeCategoryObj.name}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5">
+                      {activeCategoryObj.description || `Explore genuine ${activeCategoryObj.name} equipment & gear crafted in Kashmir.`}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <Link
+                  href={`/categories/${slugify(activeCategoryObj.name)}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-white hover:border-[#F97316] hover:text-[#F97316] transition shrink-0"
+                >
+                  <span>Full Category</span>
+                  <ExternalLink size={13} />
+                </Link>
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h1 className="font-display text-lg sm:text-xl font-black text-[#0F172A] dark:text-white">
+                      Shop by Sport Category
+                    </h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Authentic Handwara &amp; Sangam crafted gear • {STORE_CONFIG.shippingPromiseShort}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-[#F97316] bg-orange-50 dark:bg-[#F97316]/15 px-3 py-1 rounded-full shrink-0">
+                    {categories.length} Categories
+                  </span>
+                </div>
+                {categories.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 pt-1">
+                    {categories.slice(0, 6).map((cat) => {
+                      const meta = categoryMetaMap[cat.name.toLowerCase()] || { count: 0, coverImage: cat.image || "" };
+                      return (
+                        <button
+                          key={cat._id}
+                          type="button"
+                          onClick={() => selectCategory(cat.name)}
+                          className="group relative aspect-square rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#F97316] transition cursor-pointer text-left"
+                        >
+                          {meta.coverImage && (
+                            <ProductImage
+                              product={meta.coverImage}
+                              alt={cat.name}
+                              fill
+                              sizes="(max-width: 640px) 32vw, 150px"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/20 to-transparent" />
+                          <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1 z-10">
+                            <span className="text-xs font-bold text-white truncate">{cat.name}</span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/90 text-[#0F172A] shrink-0">
+                              {meta.count}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 text-center border border-slate-200 dark:border-slate-700">
-            <Truck className="w-6 h-6 text-[#16A34A] mx-auto mb-2" />
-            <h3 className="font-bold text-sm text-[#0F172A] dark:text-white">{STORE_CONFIG.shippingPromiseShort}</h3>
-            <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1">{STORE_CONFIG.shippingPromiseDetailed}</p>
-          </div>
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 text-center border border-slate-200 dark:border-slate-700">
-            <Shield className="w-6 h-6 text-[#F97316] mx-auto mb-2" />
-            <h3 className="font-bold text-sm text-[#0F172A] dark:text-white">{STORE_CONFIG.returnPolicySummary}</h3>
-            <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1">Genuine Handwara &amp; Sangam workshop quality</p>
-          </div>
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 text-center border border-slate-200 dark:border-slate-700">
-            <Clock className="w-6 h-6 text-[#16A34A] mx-auto mb-2" />
-            <h3 className="font-bold text-sm text-[#0F172A] dark:text-white">WhatsApp Support</h3>
-            <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1">{STORE_CONFIG.phoneDisplay}</p>
+            {/* Toolbar matching /products */}
+            <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  Showing{" "}
+                  <span className="font-bold text-[#0F172A] dark:text-white">
+                    {filteredProducts.length > 0 ? paginatedProducts.length : 0}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-bold text-[#0F172A] dark:text-white">
+                    {filteredProducts.length}
+                  </span>{" "}
+                  products
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 sm:w-56 min-w-[180px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                    <input
+                      type="text"
+                      placeholder="Search category products..."
+                      value={searchTerm}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full pl-8 pr-3 py-2 text-xs sm:text-sm bg-[#F5F4F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#F97316] text-[#0F172A] dark:text-white outline-none"
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      aria-label="Sort category products"
+                      className="appearance-none pl-3 pr-8 py-2 text-xs sm:text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white focus:ring-2 focus:ring-[#F97316] cursor-pointer font-medium"
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="price-low">Price: Low to High</option>
+                      <option value="price-high">Price: High to Low</option>
+                      <option value="discount">Biggest Discount</option>
+                    </select>
+                    <ChevronDown
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+                      size={14}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Products Grid */}
+            {loading ? (
+              <ProductGridSkeleton count={8} />
+            ) : paginatedProducts.length === 0 ? (
+              <div className="bg-white dark:bg-[#131C2E] rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center">
+                <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+                  {activeCategoryObj ? `Products coming soon for ${activeCategoryObj.name}` : "No matching products found"}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
+                  Need this gear right away? Message our Handwara store directly or browse available items.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <a
+                    href={`https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(`Hi Sportify Kashmir, please notify me when ${activeCategoryObj?.name || "new"} gear is stocked.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16A34A] text-white text-xs font-bold hover:bg-green-700 transition"
+                  >
+                    <MessageCircle size={14} />
+                    Notify on WhatsApp
+                  </a>
+                  {selectedCategory !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => selectCategory("all")}
+                      className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-white hover:border-[#F97316] transition cursor-pointer"
+                    >
+                      All Categories
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                  {paginatedProducts.map((product) => (
+                    <ProductCard
+                      key={product._id}
+                      product={product}
+                      wishlist={wishlist}
+                      toggleWishlist={toggleWishlist}
+                    />
+                  ))}
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C2E] disabled:opacity-40 cursor-pointer"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 px-3">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C2E] disabled:opacity-40 cursor-pointer"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CategoriesClient(props: {
+  initialCategories?: CategoryItem[];
+  initialCounts?: Record<string, number>;
+  initialProducts?: ProductItem[];
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#0B1120] py-8 px-4">
+          <div className="max-w-[1400px] mx-auto">
+            <ProductGridSkeleton count={8} />
+          </div>
+        </div>
+      }
+    >
+      <CategoriesContent {...props} />
+    </Suspense>
   );
 }

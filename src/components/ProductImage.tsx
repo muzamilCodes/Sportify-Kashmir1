@@ -42,12 +42,18 @@ function ProductImageComponent({
   const displaySrc = hasError ? FALLBACK_IMAGE : resolved;
   const safeAlt = alt || "Sportify Kashmir product gear";
 
-  // Keep Next Image optimizer for remote CDN/WebP/AVIF conversion; bypass optimizer for local/data URLs
+  // Keep Next Image optimizer for Cloudinary/Unsplash CDN conversion; bypass optimizer for local, data, or arbitrary external URLs
+  const isKnownOptimizedCdn =
+    displaySrc.includes("res.cloudinary.com") ||
+    displaySrc.includes("images.unsplash.com") ||
+    displaySrc.includes("plus.unsplash.com");
   const bypassOptimizer =
     displaySrc.startsWith("data:") ||
+    displaySrc.startsWith("blob:") ||
     displaySrc.startsWith("http://localhost") ||
     displaySrc.startsWith("http://127.0.0.1") ||
-    displaySrc.endsWith(".svg");
+    displaySrc.endsWith(".svg") ||
+    (displaySrc.startsWith("http") && !isKnownOptimizedCdn);
 
   return (
     <div
