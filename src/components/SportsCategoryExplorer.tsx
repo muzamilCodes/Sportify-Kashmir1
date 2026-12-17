@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { isProductInStock } from "@/lib/storeConfig";
+import { calculateProductPricing, isProductInStock } from "@/lib/storeConfig";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 
@@ -15,27 +15,48 @@ interface CategoryTile {
   id: string;
   name: string;
   itemCount: number;
-  maxDiscount: number;
+  offerLabel: string | null;
   coverImage: string;
   link: string;
 }
 
+function getCategoryRef(cat: any): { id: string; name: string } {
+  if (!cat) return { id: "", name: "" };
+  if (typeof cat === "object") {
+    return { id: String(cat._id || ""), name: String(cat.name || "").trim() };
+  }
+  const str = String(cat).trim();
+  const isObjId = /^[0-9a-fA-F]{24}$/.test(str);
+  return { id: isObjId ? str : "", name: isObjId ? "" : str };
+}
+
 function buildCategoryTiles(catData: DbCategory[], prods: any[]): CategoryTile[] {
-  return catData.map((cat: DbCategory) => {
+  const tiles = catData.map((cat: DbCategory) => {
+    const cLower = String(cat.name || "").toLowerCase().trim();
     const matching = prods.filter((p) => {
       if (!isProductInStock(p)) return false;
-      const pCat = typeof p.category === "object" ? p.category?.name : p.category;
-      const pName = String(p.name || "").toLowerCase();
-      const cLower = cat.name?.toLowerCase() || "";
-      if (pCat?.toLowerCase() === cLower) return true;
-      if (!pCat && cLower === "cricket" && /\b(cricket|willow|bat|stump)\b/.test(pName)) return true;
+      const { id: pCatId, name: pCatName } = getCategoryRef(p.category);
+      const pCatLower = pCatName.toLowerCase();
+      if (pCatId && pCatId === cat._id) return true;
+      if (pCatLower && pCatLower === cLower) return true;
+      if (!pCatId && !pCatLower && cLower === "cricket") {
+        const pName = String(p.name || "").toLowerCase();
+        return /\b(cricket|willow|bat|stump|wickets?)\b/.test(pName);
+      }
       return false;
     });
 
-    const maxDiscount = matching.reduce(
-      (max, p) => Math.max(max, Number(p.discount || 0)),
-      0
-    );
+    const realDiscounts = matching
+      .map((p) => calculateProductPricing(p.price, p.discount))
+      .filter((pricing) => pricing.isDiscounted && pricing.discountPercent > 0)
+      .map((pricing) => pricing.discountPercent);
+
+    let offerLabel: string | null = null;
+    if (realDiscounts.length > 0) {
+      const minD = Math.min(...realDiscounts);
+      const maxD = Math.max(...realDiscounts);
+      offerLabel = minD === maxD ? `${maxD}% OFF` : `Up to ${maxD}% OFF`;
+    }
 
     const firstProdImg = matching.find((p) => Array.isArray(p.productImgUrls) && p.productImgUrls[0]);
     const coverImage = cat.image
@@ -48,11 +69,14 @@ function buildCategoryTiles(catData: DbCategory[], prods: any[]): CategoryTile[]
       id: cat._id,
       name: cat.name,
       itemCount: matching.length,
-      maxDiscount,
+      offerLabel,
       coverImage,
       link: `/products?category=${encodeURIComponent(cat.name)}`,
     };
   });
+
+  // Put categories with active stocked items first while keeping up to 11 + All Gear (clean 2 rows)
+  return tiles.sort((a, b) => b.itemCount - a.itemCount);
 }
 
 export default function SportsCategoryExplorer({
@@ -64,6 +88,8 @@ export default function SportsCategoryExplorer({
 }) {
   const categories = buildCategoryTiles(initialCategories, initialProducts);
   if (categories.length === 0) return null;
+
+  const inStockCount = initialProducts.filter((p) => isProductInStock(p)).length;
 
   return (
     <section aria-labelledby="categories-heading" className="w-full cv-auto">
@@ -81,8 +107,8 @@ export default function SportsCategoryExplorer({
         </Link>
       </div>
 
-      {/* Decathlon-Style Square Photo Category Strip */}
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
+      {/* Exact 2-Row ("2 Lines") Category Grid with Real Product Offers */}
+      <div className="grid grid-rows-2 grid-flow-col auto-cols-[126px] sm:auto-cols-[152px] md:auto-cols-[164px] lg:auto-cols-[minmax(160px,1fr)] gap-3 overflow-x-auto scrollbar-none pb-1">
         {categories.map((cat) => (
           <Link
             key={cat.id}
@@ -93,14 +119,14 @@ export default function SportsCategoryExplorer({
               src={cat.coverImage}
               alt={cat.name}
               fill
-              sizes="(max-width: 640px) 32vw, 150px"
+              sizes="(max-width: 640px) 130px, 180px"
               className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/85 via-[#0F172A]/20 to-transparent pointer-events-none" />
 
-            {cat.maxDiscount > 0 && (
+            {cat.offerLabel && (
               <span className="absolute top-2 left-2 bg-[#DC2626] text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs z-10">
-                Up to {cat.maxDiscount}% OFF
+                {cat.offerLabel}
               </span>
             )}
 
@@ -129,7 +155,7 @@ export default function SportsCategoryExplorer({
             All Gear
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-            {initialProducts.length}+ Items
+            {inStockCount > 0 ? `${inStockCount} Items` : "Browse All"}
           </span>
         </Link>
       </div>
