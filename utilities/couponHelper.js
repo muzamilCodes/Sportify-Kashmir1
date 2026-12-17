@@ -106,13 +106,30 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
     }
   }
 
-  if (userId && coupon.perUserLimit > 0) {
+  // Enforce strict per-user limit (defaults to 1 use per user even if perUserLimit was 0/omitted)
+  // against BOTH Coupon.usedBy and non-cancelled Order history.
+  const effectivePerUserLimit =
+    cleanCode.startsWith("SPIN")
+      ? 1
+      : Number(coupon.perUserLimit || 0) > 0
+        ? Number(coupon.perUserLimit)
+        : 1;
+
+  if (userId) {
     const userUsage = (coupon.usedBy || []).find(
       (u) => u.user && u.user.toString() === userId.toString()
     );
-    if (userUsage && userUsage.count >= coupon.perUserLimit) {
+    const recordedCount = userUsage ? Number(userUsage.count || 0) : 0;
+    const priorOrdersWithCode = await Order.countDocuments({
+      userId,
+      couponCode: cleanCode,
+      orderStatus: { $ne: "cancelled" },
+    });
+    if (Math.max(recordedCount, priorOrdersWithCode) >= effectivePerUserLimit) {
       throw badRequest(
-        `You have already used this coupon maximum (${coupon.perUserLimit}) allowed time(s)`
+        effectivePerUserLimit === 1
+          ? "You have already used this coupon code"
+          : `You have already used this coupon maximum (${effectivePerUserLimit}) allowed time(s)`
       );
     }
   }
