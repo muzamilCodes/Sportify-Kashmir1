@@ -36,9 +36,10 @@ export const SPIN_STORAGE_KEYS = {
 
 export const SPIN_WHEEL_DEFAULTS = {
   enabled: true,
-  singleSpinLifetime: true,
+  singleSpinLifetime: false,
+  cooldownDays: 7,
   winningProbabilityPercent: 20,
-  autoOpenDelayMs: 20000, // Opens once 20 seconds after first visit
+  autoOpenDelayMs: 20000, // Opens once per week 20 seconds after first visit
   installPromptDelayMs: 45000, // At least 45s & after spin finishes
   installDismissDays: 7,
   slices: [
@@ -50,25 +51,25 @@ export const SPIN_WHEEL_DEFAULTS = {
       maxDiscountAmount: 500,
       minOrderValue: 499,
       validityHours: 48,
-      weight: 5,
+      weight: 6,
       bg: "#F97316",
       color: "#FFFFFF",
       icon: "🏏",
-      title: "5% Instant Discount on Any Gear",
+      title: "5% Instant Discount on Orders ₹499+",
     },
     {
-      id: "FREE_SHIP",
-      label: "FREE SHIP",
-      discountType: "Free Shipping",
-      discountValue: 0,
-      maxDiscountAmount: 99,
+      id: "FLAT_50",
+      label: "₹50 OFF",
+      discountType: "Fixed Amount",
+      discountValue: 50,
+      maxDiscountAmount: 50,
       minOrderValue: 499,
       validityHours: 48,
-      weight: 4,
+      weight: 5,
       bg: "#0F172A",
       color: "#F8FAFC",
-      icon: "🚚",
-      title: "Free Delivery on Orders ₹499+",
+      icon: "⚡",
+      title: "Flat ₹50 OFF on Orders ₹499+",
     },
     {
       id: "OFF_10",
@@ -78,11 +79,11 @@ export const SPIN_WHEEL_DEFAULTS = {
       maxDiscountAmount: 1000,
       minOrderValue: 999,
       validityHours: 48,
-      weight: 3,
+      weight: 4,
       bg: "#16A34A",
       color: "#FFFFFF",
       icon: "🔥",
-      title: "10% OFF on Willow & Match Gear (Min ₹999)",
+      title: "10% OFF on Willow & Gear (Min ₹999)",
     },
     {
       id: "TRY_AGAIN",
@@ -96,7 +97,7 @@ export const SPIN_WHEEL_DEFAULTS = {
       bg: "#475569",
       color: "#FFFFFF",
       icon: "🎯",
-      title: "Better Luck Next Time!",
+      title: "Better Luck Next Week!",
     },
     {
       id: "FLAT_100",
@@ -113,18 +114,18 @@ export const SPIN_WHEEL_DEFAULTS = {
       title: "Flat ₹100 OFF on Orders ₹999+",
     },
     {
-      id: "OFF_5_BONUS",
-      label: "5% OFF",
+      id: "OFF_15",
+      label: "15% OFF",
       discountType: "Percentage",
-      discountValue: 5,
-      maxDiscountAmount: 500,
-      minOrderValue: 499,
+      discountValue: 15,
+      maxDiscountAmount: 1000,
+      minOrderValue: 1499,
       validityHours: 48,
-      weight: 5,
+      weight: 2,
       bg: "#EA580C",
       color: "#FFFFFF",
-      icon: "⚡",
-      title: "5% Instant Discount on Any Gear",
+      icon: "⭐",
+      title: "15% OFF on Orders ₹1,499+ (Max ₹1,000)",
     },
   ] as SpinSliceConfig[],
 };
@@ -159,7 +160,10 @@ export function getSavedSpinCoupon(): ActiveSpinCoupon | null {
     const raw = localStorage.getItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ActiveSpinCoupon;
-    if (!parsed?.code || !parsed?.expiresAt || parsed.expiresAt <= Date.now()) {
+    const isDisallowedType =
+      parsed?.discountType === "Free Shipping" ||
+      (parsed?.discountType === "Percentage" && Number(parsed?.discountValue || 0) >= 100);
+    if (!parsed?.code || !parsed?.expiresAt || parsed.expiresAt <= Date.now() || isDisallowedType) {
       localStorage.removeItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
       return null;
     }
@@ -174,6 +178,7 @@ export function saveSpinCoupon(coupon: ActiveSpinCoupon | null): void {
   try {
     if (!coupon) {
       localStorage.removeItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
+      window.dispatchEvent(new CustomEvent("sportify:spin-won", { detail: null }));
       return;
     }
     localStorage.setItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON, JSON.stringify(coupon));

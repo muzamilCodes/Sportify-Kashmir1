@@ -24,20 +24,37 @@ function isAuditOrBot(): boolean {
   return /Lighthouse|Speed Insights|Googlebot|headless|HeadlessChrome/i.test(ua);
 }
 
+function isAllowedSliceForClient(slice: SpinSliceConfig): boolean {
+  if (!slice) return false;
+  if (slice.discountType === "Free Shipping") return false;
+  if (slice.discountType === "Percentage" && Number(slice.discountValue || 0) >= 100) return false;
+  return true;
+}
+
+function formatNextSpinDate(isoDate: string | null): string {
+  if (!isoDate) return "next week";
+  const dt = new Date(isoDate);
+  if (Number.isNaN(dt.getTime())) return "next week";
+  return dt.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+
 export default function SpinWheelModal() {
   const pathname = usePathname();
   const router = useRouter();
   const [slices, setSlices] = useState<SpinSliceConfig[]>(SPIN_WHEEL_DEFAULTS.slices);
   const [autoOpenDelayMs, setAutoOpenDelayMs] = useState<number>(SPIN_WHEEL_DEFAULTS.autoOpenDelayMs);
+  const [cooldownDays, setCooldownDays] = useState<number>(SPIN_WHEEL_DEFAULTS.cooldownDays);
   const [isOpen, setIsOpen] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
   const [activeCoupon, setActiveCoupon] = useState<ActiveSpinCoupon | null>(null);
   const [isExpired, setIsExpired] = useState(false);
+  const [couponAlreadyUsed, setCouponAlreadyUsed] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
   const [rotation, setRotation] = useState(0);
   const [copied, setCopied] = useState(false);
   const [betterLuck, setBetterLuck] = useState(false);
   const [hasAlreadySpun, setHasAlreadySpun] = useState(false);
+  const [nextSpinAt, setNextSpinAt] = useState<string | null>(null);
   const [statusReady, setStatusReady] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -96,10 +113,16 @@ export default function SpinWheelModal() {
           const cfgJson = await cfgRes.json().catch(() => null);
           if (cfgJson?.success && cfgJson.data) {
             if (Array.isArray(cfgJson.data.slices) && cfgJson.data.slices.length >= 4) {
-              setSlices(cfgJson.data.slices);
+              const filteredSlices = cfgJson.data.slices.filter(isAllowedSliceForClient);
+              if (filteredSlices.length >= 4) {
+                setSlices(filteredSlices);
+              }
             }
             if (typeof cfgJson.data.autoOpenDelayMs === "number") {
               setAutoOpenDelayMs(cfgJson.data.autoOpenDelayMs);
+            }
+            if (typeof cfgJson.data.cooldownDays === "number" && cfgJson.data.cooldownDays > 0) {
+              setCooldownDays(cfgJson.data.cooldownDays);
             }
           }
         }
@@ -109,15 +132,31 @@ export default function SpinWheelModal() {
           const data = stJson?.data;
           if (data?.hasSpun && data.record) {
             setHasAlreadySpun(true);
+            setNextSpinAt(data.nextSpinAt || null);
             markSpinCycleDone();
 
             const rec = data.record;
             const expMs = rec.expiresAt ? new Date(rec.expiresAt).getTime() : 0;
+            const isDisallowedReward =
+              rec.discountType === "Free Shipping" ||
+              (rec.discountType === "Percentage" && Number(rec.discountValue || 0) >= 100);
 
             if (rec.discountType === "None" || !rec.couponCode) {
               setBetterLuck(true);
+              setActiveCoupon(null);
               saveSpinCoupon(null);
-            } else if (expMs > Date.now()) {
+            } else if (rec.couponUsed) {
+              setCouponAlreadyUsed(true);
+              setActiveCoupon(null);
+              saveSpinCoupon(null);
+              try {
+                sessionStorage.removeItem("sportify_checkout_coupon");
+              } catch {}
+            } else if (isDisallowedReward || expMs <= Date.now()) {
+              setIsExpired(true);
+              setActiveCoupon(null);
+              saveSpinCoupon(null);
+            } else {
               const syncedCoupon: ActiveSpinCoupon = {
                 code: rec.couponCode,
                 label: rec.label,
@@ -130,12 +169,19 @@ export default function SpinWheelModal() {
               setActiveCoupon(syncedCoupon);
               setRemainingSeconds(Math.floor((expMs - Date.now()) / 1000));
               setIsExpired(false);
+              setCouponAlreadyUsed(false);
               // Persist silently so local state stays aligned without spamming events on every mount
               localStorage.setItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON, JSON.stringify(syncedCoupon));
-            } else {
-              setIsExpired(true);
-              saveSpinCoupon(null);
             }
+          } else if (data && data.hasSpun === false) {
+            // New weekly window unlocked on server — clear any stale local state from last week
+            setHasAlreadySpun(false);
+            setBetterLuck(false);
+            setIsExpired(false);
+            setCouponAlreadyUsed(false);
+            setNextSpinAt(null);
+            setActiveCoupon(null);
+            saveSpinCoupon(null);
           }
         }
       } finally {
@@ -144,12 +190,21 @@ export default function SpinWheelModal() {
     };
 
     void loadSpinState();
+
+    const onSpinEvent = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (!detail) {
+        setActiveCoupon(null);
+      }
+    };
+    window.addEventListener("sportify:spin-won", onSpinEvent);
     return () => {
       cancelled = true;
+      window.removeEventListener("sportify:spin-won", onSpinEvent);
     };
   }, [API_URL, pathname]);
 
-  // First-visit auto-open once after 15-20s (defaults to 16s), never overlapping Install App
+  // First-visit (and weekly reset) auto-open once after 15-20s, never overlapping Install App
   useEffect(() => {
     if (!statusReady || pathname?.startsWith("/admin") || isAuditOrBot()) return;
     if (hasAlreadySpun || activeCoupon) {
@@ -157,8 +212,9 @@ export default function SpinWheelModal() {
       return;
     }
 
+    const cooldownMs = Math.max(1, cooldownDays || 7) * 24 * 60 * 60 * 1000;
     const alreadyAutoShownAt = Number(localStorage.getItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE) || 0);
-    if (alreadyAutoShownAt > 0) {
+    if (alreadyAutoShownAt > 0 && Date.now() - alreadyAutoShownAt < cooldownMs) {
       markSpinCycleDone();
       return;
     }
@@ -171,7 +227,7 @@ export default function SpinWheelModal() {
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [statusReady, hasAlreadySpun, activeCoupon, autoOpenDelayMs, pathname, openModal]);
+  }, [statusReady, hasAlreadySpun, activeCoupon, autoOpenDelayMs, cooldownDays, pathname, openModal]);
 
   // Accessibility: Escape to close & focus close button when opened
   useEffect(() => {
@@ -239,13 +295,23 @@ export default function SpinWheelModal() {
       }
 
       serverData = json.data;
+      if (serverData.nextSpinAt) {
+        setNextSpinAt(serverData.nextSpinAt);
+      }
       if (json.alreadySpun) {
         setHasAlreadySpun(true);
         markSpinCycleDone();
         setIsSpinning(false);
 
         const expMs = serverData.expiresAt ? new Date(serverData.expiresAt).getTime() : 0;
-        if (serverData.code && expMs > Date.now()) {
+        const isDisallowedReward =
+          serverData.discountType === "Free Shipping" ||
+          (serverData.discountType === "Percentage" && Number(serverData.discountValue || 0) >= 100);
+        if (serverData.couponUsed) {
+          setCouponAlreadyUsed(true);
+          saveSpinCoupon(null);
+          toast("You already redeemed this week's spin coupon.");
+        } else if (serverData.code && !isDisallowedReward && expMs > Date.now()) {
           const restored: ActiveSpinCoupon = {
             code: serverData.code,
             label: serverData.label || "Reward",
@@ -260,7 +326,8 @@ export default function SpinWheelModal() {
           saveSpinCoupon(restored);
         } else {
           setBetterLuck(serverData.discountType === "None");
-          toast("You have already used your spin on this account/device.");
+          setIsExpired(serverData.discountType !== "None");
+          toast(json.message || "You have already used this week's spin.");
         }
         return;
       }
@@ -297,8 +364,16 @@ export default function SpinWheelModal() {
       if (serverData.discountType === "None" || !serverData.code) {
         setBetterLuck(true);
         setActiveCoupon(null);
-        toast("Better luck next time! You still get free shipping above ₹999.");
+        setNextSpinAt(
+          serverData.nextSpinAt ||
+            new Date(Date.now() + (cooldownDays || 7) * 24 * 60 * 60 * 1000).toISOString()
+        );
+        toast("Better luck next week! Your spin unlocks again in 7 days.");
         return;
+      }
+
+      if (serverData.nextSpinAt) {
+        setNextSpinAt(serverData.nextSpinAt);
       }
 
       const expMs = serverData.expiresAt
@@ -438,7 +513,7 @@ export default function SpinWheelModal() {
               Sportify Kashmir Spin &amp; Win
             </h2>
             <p className="text-xs text-[#64748B] dark:text-slate-300 mt-1 max-w-[300px]">
-              Spin once to unlock a verified checkout coupon (5% OFF, 10% OFF, ₹100 OFF, or Free Shipping).
+              Spin once a week to unlock a single-use checkout coupon (5% OFF, 10% OFF, 15% OFF, ₹50 OFF, or ₹100 OFF).
             </p>
 
             {/* Wheel SVG */}
@@ -578,10 +653,12 @@ export default function SpinWheelModal() {
             ) : betterLuck ? (
               <div className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5">
                 <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
-                  Better Luck Next Time!
+                  Better Luck Next Week!
                 </h3>
                 <p className="text-xs text-[#64748B] dark:text-slate-300">
-                  Your complimentary spin has been used on this account/device. New customers can still use code{" "}
+                  Your weekly spin has been used. Spin again on{" "}
+                  <strong className="text-[#0F172A] dark:text-white">{formatNextSpinDate(nextSpinAt)}</strong>!
+                  Meanwhile, new customers can use{" "}
                   <strong className="text-[#F97316] font-mono">FIRST10</strong> on orders ₹999+.
                 </p>
                 <button
@@ -592,15 +669,21 @@ export default function SpinWheelModal() {
                   Continue Shopping
                 </button>
               </div>
-            ) : isExpired || hasAlreadySpun ? (
+            ) : couponAlreadyUsed || isExpired || hasAlreadySpun ? (
               <div className="w-full p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 space-y-2">
                 <span className="text-xs font-black text-amber-800 dark:text-amber-300 block">
-                  {isExpired ? "Previous Spin Reward Expired" : "1 Spin Per Account / Device"}
+                  {couponAlreadyUsed
+                    ? "Weekly Spin Coupon Already Used"
+                    : isExpired
+                      ? "Weekly Spin Reward Expired"
+                      : "1 Spin Per Week"}
                 </span>
                 <p className="text-xs text-[#64748B] dark:text-slate-300">
-                  {isExpired
-                    ? "Your spin reward validity window has ended. Check out FIRST10 or active seasonal deals!"
-                    : "You have already used your spin on this account or device."}
+                  {couponAlreadyUsed
+                    ? `Your single-use discount for this week was applied to an order. Spin again on ${formatNextSpinDate(nextSpinAt)}!`
+                    : isExpired
+                      ? `Your spin coupon validity ended. Come back on ${formatNextSpinDate(nextSpinAt)} for your next weekly spin!`
+                      : `You have already used this week's spin. Your next spin opens on ${formatNextSpinDate(nextSpinAt)}.`}
                 </p>
                 <button
                   type="button"

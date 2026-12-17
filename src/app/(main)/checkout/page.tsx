@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { STORE_CONFIG, calculateProductPricing } from "@/lib/storeConfig";
-import { computeCheckoutShipping, getSavedSpinCoupon } from "@/lib/spinWheelConfig";
+import { computeCheckoutShipping, getSavedSpinCoupon, saveSpinCoupon } from "@/lib/spinWheelConfig";
 
 declare global {
   interface Window {
@@ -821,7 +821,8 @@ const completeOrderNavigation = (orderPayload: any, message: string) => {
         JSON.stringify(orderPayload)
       );
     }
-    localStorage.removeItem("sportify_spin_coupon_v3");
+    saveSpinCoupon(null);
+    sessionStorage.removeItem("sportify_checkout_coupon");
     window.dispatchEvent(new Event("cartUpdated"));
   } catch {
     // Ignore storage/event issues
@@ -833,7 +834,8 @@ const completeOrderNavigation = (orderPayload: any, message: string) => {
 
 const clearCartAfterOrder = async () => {
   try {
-    localStorage.removeItem("sportify_spin_coupon_v3");
+    saveSpinCoupon(null);
+    sessionStorage.removeItem("sportify_checkout_coupon");
     const token = localStorage.getItem("token");
     if (!token) return;
 
