@@ -8,7 +8,6 @@ import {
   Trash2,
   Plus,
   Minus,
-  Truck,
   Shield,
   RotateCcw,
   ArrowLeft,
@@ -631,10 +630,6 @@ export default function CartPage() {
 
               {/* Benefits */}
               <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
-                <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-                  <Truck className="w-4 h-4 text-emerald-600" />
-                  <span>Free delivery on orders above ₹999</span>
-                </div>
                 <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
                   <Shield className="w-4 h-4 text-orange-500" />
                   <span>Secure payment</span>

@@ -240,7 +240,7 @@ export default function AmazonHeroCarousel({
                   <div className="mt-4 flex flex-wrap items-center gap-2.5">
                     <Link
                       href={slide.link}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[42px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] font-extrabold text-xs sm:text-sm tracking-wide shadow-sm transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[42px] rounded-full bg-white dark:bg-white hover:bg-slate-100 dark:hover:bg-slate-100 text-[#0F172A] dark:text-[#0F172A] font-extrabold text-xs sm:text-sm tracking-wide shadow-sm transition cursor-pointer"
                     >
                       <span>{slide.ctaText}</span>
                       <ArrowRight size={14} />
@@ -283,9 +283,9 @@ export default function AmazonHeroCarousel({
                             <Link
                               key={prod._id}
                               href={`/product/${prod._id}`}
-                              className="group bg-white/95 hover:bg-white rounded-xl p-2 sm:p-2.5 shadow-md border border-white/60 flex flex-col justify-between transition hover:-translate-y-0.5"
+                              className="group bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 rounded-xl p-2 sm:p-2.5 shadow-md border border-white/60 dark:border-slate-700 flex flex-col justify-between transition hover:-translate-y-0.5"
                             >
-                              <div className="relative aspect-square w-full rounded-lg bg-[#F5F4F5] overflow-hidden mb-1.5">
+                              <div className="relative aspect-square w-full rounded-lg bg-[#F5F4F5] dark:bg-slate-800 overflow-hidden mb-1.5">
                                 <ProductImage
                                   product={prod}
                                   src={coverUrl}
@@ -301,15 +301,15 @@ export default function AmazonHeroCarousel({
                                 )}
                               </div>
                               <div>
-                                <p className="text-[11px] sm:text-xs font-semibold text-[#0F172A] line-clamp-1 group-hover:text-[#F97316]">
+                                <p className="text-[11px] sm:text-xs font-semibold text-[#0F172A] dark:text-white line-clamp-1 group-hover:text-[#F97316]">
                                   {prod.name}
                                 </p>
                                 <div className="flex items-center gap-1.5 mt-0.5">
-                                  <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                                  <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-white">
                                     ₹{pricing.finalPrice.toLocaleString("en-IN")}
                                   </span>
                                   {pricing.isDiscounted && (
-                                    <span className="hidden sm:inline text-[10px] text-slate-500 line-through">
+                                    <span className="hidden sm:inline text-[10px] text-slate-500 dark:text-slate-400 line-through">
                                       ₹{pricing.originalPrice.toLocaleString("en-IN")}
                                     </span>
                                   )}
@@ -331,7 +331,7 @@ export default function AmazonHeroCarousel({
         <button
           type="button"
           onClick={prevSlide}
-          className="hidden md:flex absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#0F172A] items-center justify-center shadow-md border border-slate-200 transition cursor-pointer"
+          className="hidden md:flex absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 text-[#0F172A] dark:text-white items-center justify-center shadow-md border border-slate-200 dark:border-slate-700 transition cursor-pointer"
           aria-label="Previous slide"
         >
           <ChevronLeft size={18} />
@@ -339,7 +339,7 @@ export default function AmazonHeroCarousel({
         <button
           type="button"
           onClick={nextSlide}
-          className="hidden md:flex absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#0F172A] items-center justify-center shadow-md border border-slate-200 transition cursor-pointer"
+          className="hidden md:flex absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 text-[#0F172A] dark:text-white items-center justify-center shadow-md border border-slate-200 dark:border-slate-700 transition cursor-pointer"
           aria-label="Next slide"
         >
           <ChevronRight size={18} />

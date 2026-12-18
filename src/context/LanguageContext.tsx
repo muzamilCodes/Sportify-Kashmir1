@@ -56,7 +56,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
 
   "hero.slide2.title": "Match-Grade Gear",
   "hero.slide2.highlight": "& Academy Kits",
-  "hero.slide2.subtitle": "Club & academy sports equipment with transparent specs and free shipping above ₹999.",
+  "hero.slide2.subtitle": "Club & academy sports equipment with transparent specs and fast dispatch.",
   "hero.slide2.badge": "Trusted by Kashmir Clubs",
   "hero.slide2.button": "Explore Sports Gear",
 
@@ -81,7 +81,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   "home.viewAll": "View All Products",
   "home.loadMore": "Load More Products",
   "home.whyChoose": "Why Shop With Sportify Kashmir",
-  "home.expressDelivery": STORE_CONFIG.shippingPromiseShort,
+  "home.expressDelivery": "Express Kashmir Dispatch",
   "home.expressDeliveryDesc": "Dispatched from Handwara, Kashmir with 1–3 business day Valley delivery.",
   "home.genuineWillow": "Handcrafted Kashmir Willow",
   "home.genuineWillowDesc": "Selected willow billets finished in Sangam & Anantnag workshops.",
@@ -91,7 +91,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   "home.authenticQualityDesc": "Real WhatsApp assistance (+91 9682645127) and easy 7-day replacement.",
 
   // Why Choose Features Grid
-  "features.fastDelivery.title": STORE_CONFIG.shippingPromiseShort,
+  "features.fastDelivery.title": "Fast Kashmir & India Delivery",
   "features.fastDelivery.desc": "Dispatched directly from Handwara, Kashmir with 1–3 day delivery across the Valley.",
   "features.genuineGear.title": "Honest Specs & Pricing",
   "features.genuineGear.desc": "Clear weights, willow grades, grain info, and transparent GST billing.",
@@ -105,7 +105,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   "product.buyNow": "Buy Now",
   "product.outOfStock": "Out of Stock",
   "product.inStock": "In Stock",
-  "product.freeDelivery": "Free Shipping ₹999+",
+  "product.freeDelivery": "Express Dispatch",
   "product.off": "OFF",
   "product.noReviews": "No reviews yet",
   "product.notifyWhatsApp": "Notify me on WhatsApp",

@@ -54,11 +54,11 @@ const statusLabels: Record<RefundItem["status"], string> = {
 };
 
 const statusStyles: Record<RefundItem["status"], string> = {
-  requested: "bg-yellow-100 text-yellow-800",
-  processing: "bg-blue-100 text-blue-800",
-  processed: "bg-green-100 text-green-800",
-  failed: "bg-red-100 text-red-800",
-  cancelled: "bg-gray-100 text-gray-800",
+  requested: "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300",
+  processing: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300",
+  processed: "bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300",
+  failed: "bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300",
+  cancelled: "bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-200",
 };
 
 const statusOptions = ["all", "requested", "processing", "processed", "failed", "cancelled"];
@@ -196,16 +196,16 @@ export default function AdminRefundsPage() {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-blue-100 bg-blue-50 p-6 shadow-sm">
-          <div className="flex items-center gap-3 text-blue-700 text-sm font-semibold uppercase tracking-[0.18em] mb-3">
+        <div className="rounded-3xl border border-blue-100 dark:border-blue-800/40 bg-blue-50 dark:bg-blue-950/30 p-6 shadow-sm">
+          <div className="flex items-center gap-3 text-blue-700 dark:text-blue-300 text-sm font-semibold uppercase tracking-[0.18em] mb-3">
             <RefreshCw className="w-4 h-4" />
             Refund Guide
           </div>
-          <h2 className="text-lg font-semibold text-slate-900 mb-3">What does refund status mean?</h2>
-          <p className="text-sm leading-6 text-slate-700">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-3">What does refund status mean?</h2>
+          <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">
             Refunds are customer requests to return the order amount. Use the status actions to track each request clearly.
           </p>
-          <ul className="mt-4 space-y-2 text-sm text-slate-700">
+          <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
             <li>• requested: customer has opened a refund request.</li>
             <li>• processing: refund is under admin review.</li>
             <li>• processed: refund completed successfully.</li>

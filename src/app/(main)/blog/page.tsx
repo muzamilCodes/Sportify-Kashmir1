@@ -145,7 +145,7 @@ export default function BlogPage() {
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 border ${
                     active
                       ? "bg-gradient-to-r from-orange-500 to-red-500 text-white border-orange-500 shadow-md shadow-orange-500/20"
-                      : "bg-gray-850 hover:bg-gray-800 text-gray-300 border-gray-700/80"
+                      : "bg-slate-800 hover:bg-slate-700 text-gray-200 border-gray-700/80"
                   }`}
                 >
                   {cat}

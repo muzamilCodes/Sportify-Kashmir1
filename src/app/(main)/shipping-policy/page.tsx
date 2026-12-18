@@ -17,18 +17,6 @@ export default function ShippingPolicyPage() {
           </div>
 
           <div className="space-y-6">
-            <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
-              <div className="flex items-start gap-3">
-                <Truck className="w-5 h-5 text-blue-500 mt-0.5" />
-                <div>
-                  <h3 className="font-semibold text-blue-800">Free Shipping</h3>
-                  <p className="text-blue-700 text-sm">
-                    Free shipping on all orders above ₹999 across Kashmir
-                  </p>
-                </div>
-              </div>
-            </div>
-
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-gray-900">Delivery Time</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -54,11 +42,11 @@ export default function ShippingPolicyPage() {
               <ul className="space-y-2">
                 <li className="flex items-start gap-2">
                   <CheckCircle className="w-4 h-4 text-green-500 mt-0.5" />
-                  <span className="text-gray-600">Orders above ₹999 — Free Shipping (Kashmir Valley 1–3 business days)</span>
+                  <span className="text-gray-600">Kashmir Valley — ₹49 standard delivery (1–3 business days)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle className="w-4 h-4 text-green-500 mt-0.5" />
-                  <span className="text-gray-600">Orders below ₹999 — ₹49 in Kashmir Valley (standard courier rates apply outside J&amp;K)</span>
+                  <span className="text-gray-600">North India &amp; Rest of India — ₹79–₹99 standard courier rates (3–7 business days)</span>
                 </li>
               </ul>
             </div>

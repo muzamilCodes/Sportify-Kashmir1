@@ -460,7 +460,7 @@ function CategoriesContent({
                           <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/20 to-transparent" />
                           <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1 z-10">
                             <span className="text-xs font-bold text-white truncate">{cat.name}</span>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/90 text-[#0F172A] shrink-0">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/90 dark:bg-slate-900/90 text-[#0F172A] dark:text-white shrink-0">
                               {meta.count}
                             </span>
                           </div>

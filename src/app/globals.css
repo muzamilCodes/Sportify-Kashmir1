@@ -384,102 +384,196 @@ body {
 /* ─── Dark Mode Auto-Fix ────────────────────────────────────────── */
 /* These overrides ensure pages that only have light-mode Tailwind classes
    still look correct in dark mode. Text, backgrounds, borders, and icons
-   are all adjusted automatically. */
+   are all adjusted automatically without clobbering explicit dark: classes. */
 
 /* Background overrides */
-.dark .bg-gray-50 {
+.dark .bg-gray-50:not([class*="dark:bg-"]),
+.dark .bg-gray-50[class*="dark:bg-gray-750"],
+.dark .bg-gray-50[class*="dark:bg-gray-850"] {
   background-color: #0f172a !important;
 }
-.dark .bg-gray-100 {
+.dark .bg-gray-100:not([class*="dark:bg-"]),
+.dark .bg-gray-100[class*="dark:bg-gray-750"],
+.dark .bg-gray-100[class*="dark:bg-gray-850"] {
   background-color: #111827 !important;
 }
-.dark .bg-white {
+.dark .bg-white:not([class*="dark:bg-"]),
+.dark .bg-white[class*="dark:bg-gray-750"],
+.dark .bg-white[class*="dark:bg-gray-850"] {
   background-color: #1e293b !important;
 }
-.dark .bg-white\/70 {
+.dark .bg-slate-50:not([class*="dark:bg-"]) {
+  background-color: #0f172a !important;
+}
+.dark .bg-slate-100:not([class*="dark:bg-"]) {
+  background-color: #1e293b !important;
+}
+.dark .bg-zinc-50:not([class*="dark:bg-"]) {
+  background-color: #0f172a !important;
+}
+.dark .bg-zinc-100:not([class*="dark:bg-"]) {
+  background-color: #1e293b !important;
+}
+.dark .bg-white\/70:not([class*="dark:bg-"]) {
   background-color: rgba(30, 41, 59, 0.7) !important;
 }
-.dark .bg-white\/80 {
+.dark .bg-white\/80:not([class*="dark:bg-"]) {
   background-color: rgba(30, 41, 59, 0.8) !important;
 }
-.dark .bg-white\/90 {
+.dark .bg-white\/90:not([class*="dark:bg-"]) {
   background-color: rgba(30, 41, 59, 0.9) !important;
 }
-.dark .bg-gray-50\/50 {
+.dark .bg-gray-50\/50:not([class*="dark:bg-"]) {
   background-color: rgba(30, 41, 59, 0.5) !important;
 }
-.dark .bg-white\/95 {
+.dark .bg-white\/95:not([class*="dark:bg-"]) {
   background-color: rgba(30, 41, 59, 0.95) !important;
 }
 
 /* Colored light backgrounds → dark versions */
-.dark .bg-blue-50 {
-  background-color: rgba(59, 130, 246, 0.1) !important;
-}
-.dark .bg-red-50 {
-  background-color: rgba(239, 68, 68, 0.1) !important;
-}
-.dark .bg-green-50 {
-  background-color: rgba(16, 185, 129, 0.1) !important;
-}
-.dark .bg-orange-50 {
-  background-color: rgba(249, 115, 22, 0.1) !important;
-}
-.dark .bg-yellow-50 {
-  background-color: rgba(245, 158, 11, 0.1) !important;
-}
-.dark .bg-purple-50 {
-  background-color: rgba(168, 85, 247, 0.1) !important;
-}
-.dark .bg-orange-100 {
-  background-color: rgba(249, 115, 22, 0.15) !important;
-}
-.dark .bg-blue-100 {
-  background-color: rgba(59, 130, 246, 0.15) !important;
-}
-.dark .bg-red-100 {
-  background-color: rgba(239, 68, 68, 0.15) !important;
-}
-.dark .bg-green-100 {
-  background-color: rgba(16, 185, 129, 0.15) !important;
-}
-.dark .bg-purple-100 {
-  background-color: rgba(168, 85, 247, 0.15) !important;
-}
-.dark .bg-yellow-100 {
-  background-color: rgba(245, 158, 11, 0.15) !important;
-}
-.dark .bg-orange-100\/80 {
-  background-color: rgba(249, 115, 22, 0.12) !important;
-}
-.dark .bg-blue-100\/80 {
+.dark .bg-blue-50:not([class*="dark:bg-"]) {
   background-color: rgba(59, 130, 246, 0.12) !important;
 }
-.dark .bg-green-100\/80 {
-  background-color: rgba(16, 185, 129, 0.12) !important;
-}
-.dark .bg-red-100\/80 {
+.dark .bg-red-50:not([class*="dark:bg-"]) {
   background-color: rgba(239, 68, 68, 0.12) !important;
 }
-.dark .bg-purple-100\/80 {
+.dark .bg-green-50:not([class*="dark:bg-"]) {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+.dark .bg-emerald-50:not([class*="dark:bg-"]) {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+.dark .bg-orange-50:not([class*="dark:bg-"]) {
+  background-color: rgba(249, 115, 22, 0.12) !important;
+}
+.dark .bg-amber-50:not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+.dark .bg-yellow-50:not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+.dark .bg-purple-50:not([class*="dark:bg-"]) {
   background-color: rgba(168, 85, 247, 0.12) !important;
+}
+.dark .bg-indigo-50:not([class*="dark:bg-"]) {
+  background-color: rgba(99, 102, 241, 0.12) !important;
+}
+.dark .bg-rose-50:not([class*="dark:bg-"]) {
+  background-color: rgba(244, 63, 94, 0.12) !important;
+}
+.dark .bg-orange-100:not([class*="dark:bg-"]) {
+  background-color: rgba(249, 115, 22, 0.16) !important;
+}
+.dark .bg-amber-100:not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+.dark .bg-blue-100:not([class*="dark:bg-"]) {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+.dark .bg-red-100:not([class*="dark:bg-"]) {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+.dark .bg-rose-100:not([class*="dark:bg-"]),
+.dark .bg-rose-200:not([class*="dark:bg-"]) {
+  background-color: rgba(244, 63, 94, 0.18) !important;
+}
+.dark .bg-green-100:not([class*="dark:bg-"]),
+.dark .bg-emerald-100:not([class*="dark:bg-"]) {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+.dark .bg-purple-100:not([class*="dark:bg-"]) {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+.dark .bg-indigo-100:not([class*="dark:bg-"]) {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+}
+.dark .bg-yellow-100:not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+.dark .bg-orange-100\/80:not([class*="dark:bg-"]) {
+  background-color: rgba(249, 115, 22, 0.14) !important;
+}
+.dark .bg-blue-100\/80:not([class*="dark:bg-"]) {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+.dark .bg-green-100\/80:not([class*="dark:bg-"]) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+.dark .bg-red-100\/80:not([class*="dark:bg-"]) {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+}
+.dark .bg-purple-100\/80:not([class*="dark:bg-"]) {
+  background-color: rgba(168, 85, 247, 0.14) !important;
 }
 
 /* Text color overrides — light to dark safe */
-.dark .text-gray-900 {
+.dark .text-gray-900:not([class*="dark:text-"]),
+.dark .text-slate-900:not([class*="dark:text-"]),
+.dark .text-zinc-900:not([class*="dark:text-"]),
+.dark .text-neutral-900:not([class*="dark:text-"]),
+.dark .text-black:not([class*="dark:text-"]) {
   color: #f1f5f9 !important;
 }
-.dark .text-gray-800 {
+.dark .text-gray-800:not([class*="dark:text-"]),
+.dark .text-slate-800:not([class*="dark:text-"]),
+.dark .text-zinc-800:not([class*="dark:text-"]),
+.dark .text-neutral-800:not([class*="dark:text-"]) {
   color: #e2e8f0 !important;
 }
-.dark .text-gray-700 {
+.dark .text-gray-700:not([class*="dark:text-"]),
+.dark .text-slate-700:not([class*="dark:text-"]),
+.dark .text-zinc-700:not([class*="dark:text-"]),
+.dark .text-neutral-700:not([class*="dark:text-"]) {
   color: #cbd5e1 !important;
 }
-.dark .text-gray-600 {
+.dark .text-gray-600:not([class*="dark:text-"]),
+.dark .text-slate-600:not([class*="dark:text-"]),
+.dark .text-zinc-600:not([class*="dark:text-"]) {
+  color: #cbd5e1 !important;
+}
+.dark .text-gray-500:not([class*="dark:text-"]),
+.dark .text-slate-500:not([class*="dark:text-"]),
+.dark .text-zinc-500:not([class*="dark:text-"]) {
   color: #94a3b8 !important;
 }
-.dark .text-gray-500 {
-  color: #64748b !important;
+
+/* Colored dark text overrides — ensure contrast on darkened tinted badges/banners */
+.dark .text-blue-700:not([class*="dark:text-"]),
+.dark .text-blue-800:not([class*="dark:text-"]),
+.dark .text-blue-900:not([class*="dark:text-"]) {
+  color: #93c5fd !important;
+}
+.dark .text-green-700:not([class*="dark:text-"]),
+.dark .text-green-800:not([class*="dark:text-"]),
+.dark .text-green-900:not([class*="dark:text-"]),
+.dark .text-emerald-700:not([class*="dark:text-"]),
+.dark .text-emerald-800:not([class*="dark:text-"]),
+.dark .text-emerald-900:not([class*="dark:text-"]) {
+  color: #6ee7b7 !important;
+}
+.dark .text-red-700:not([class*="dark:text-"]),
+.dark .text-red-800:not([class*="dark:text-"]),
+.dark .text-red-900:not([class*="dark:text-"]),
+.dark .text-rose-700:not([class*="dark:text-"]),
+.dark .text-rose-800:not([class*="dark:text-"]),
+.dark .text-rose-900:not([class*="dark:text-"]) {
+  color: #fda4af !important;
+}
+.dark .text-yellow-700:not([class*="dark:text-"]),
+.dark .text-yellow-800:not([class*="dark:text-"]),
+.dark .text-yellow-900:not([class*="dark:text-"]),
+.dark .text-amber-700:not([class*="dark:text-"]),
+.dark .text-amber-800:not([class*="dark:text-"]),
+.dark .text-amber-900:not([class*="dark:text-"]) {
+  color: #fcd34d !important;
+}
+.dark .text-purple-700:not([class*="dark:text-"]),
+.dark .text-purple-800:not([class*="dark:text-"]) {
+  color: #d8b4fe !important;
+}
+.dark .text-indigo-700:not([class*="dark:text-"]),
+.dark .text-indigo-800:not([class*="dark:text-"]) {
+  color: #a5b4fc !important;
 }
 
 /* Border overrides */
@@ -501,35 +595,46 @@ body {
 .dark .border-blue-200 {
   border-color: rgba(59, 130, 246, 0.3) !important;
 }
-.dark .border-green-200 {
+.dark .border-green-200,
+.dark .border-emerald-200 {
   border-color: rgba(16, 185, 129, 0.3) !important;
 }
-.dark .border-red-200 {
+.dark .border-red-200,
+.dark .border-rose-200 {
   border-color: rgba(239, 68, 68, 0.3) !important;
 }
 .dark .border-orange-200 {
   border-color: rgba(249, 115, 22, 0.3) !important;
 }
+.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.3) !important;
+}
 .dark .border-purple-200 {
   border-color: rgba(168, 85, 247, 0.3) !important;
 }
 
-/* Input overrides */
-.dark input,
-.dark textarea,
-.dark select {
-  background-color: #1e293b;
-  color: #f1f5f9;
-  border-color: #475569;
-}
-.dark input::placeholder,
-.dark textarea::placeholder {
-  color: #64748b;
-}
-.dark input:focus,
-.dark textarea:focus,
-.dark select:focus {
-  border-color: #f97316;
+/* Input overrides (layered so utility classes like bg-transparent and dark:bg-* work naturally) */
+@layer base {
+  .dark input,
+  .dark textarea,
+  .dark select {
+    background-color: #1e293b;
+    color: #f1f5f9;
+    border-color: #475569;
+  }
+  .dark select option {
+    background-color: #1e293b;
+    color: #f1f5f9;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #94a3b8;
+  }
+  .dark input:focus,
+  .dark textarea:focus,
+  .dark select:focus {
+    border-color: #f97316;
+  }
 }
 
 /* Shadow overrides for dark mode */

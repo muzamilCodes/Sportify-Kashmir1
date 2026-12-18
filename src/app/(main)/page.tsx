@@ -96,7 +96,7 @@ export default async function HomePage() {
   return (
     <div className="space-y-12 md:space-y-16 lg:space-y-20 pb-16">
       {/* 1. Clean Decathlon-Inspired Hero Showcase featuring live store products */}
-      <Suspense fallback={<div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4"><div className="h-[340px] sm:h-[380px] rounded-2xl bg-[#F5F4F5]" /></div>}>
+      <Suspense fallback={<div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4"><div className="h-[340px] sm:h-[380px] rounded-2xl bg-[#F5F4F5] dark:bg-slate-800" /></div>}>
         <AmazonHeroCarousel
           initialBanners={initialBanners}
           initialProducts={initialProducts}

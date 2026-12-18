@@ -33,7 +33,7 @@ export default function TermsConditionsPage() {
 
             <div>
               <h2 className="text-xl font-bold text-gray-900 mb-3">4. Shipping and Delivery</h2>
-              <p className="text-gray-600">We ship across Kashmir. Delivery times are estimates and not guaranteed. Free shipping on orders above ₹999.</p>
+              <p className="text-gray-600">We ship across Kashmir and India. Delivery times are estimates and not guaranteed.</p>
             </div>
 
             <div>

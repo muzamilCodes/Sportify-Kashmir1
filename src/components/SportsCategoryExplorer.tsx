@@ -183,7 +183,7 @@ export default function SportsCategoryExplorer({
                 {cat.name}
               </span>
               {cat.itemCount > 0 && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/90 text-[#0F172A] shrink-0">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/90 dark:bg-slate-900/90 text-[#0F172A] dark:text-white shrink-0">
                   {cat.itemCount}
                 </span>
               )}

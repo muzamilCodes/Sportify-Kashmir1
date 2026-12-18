@@ -180,7 +180,7 @@ export default function AboutPage() {
     {
       icon: <Truck className="w-7 h-7" />,
       title: "Fast Kashmir & India Delivery",
-      description: "Free shipping on orders above ₹999 with express dispatch from Handwara.",
+      description: "Express dispatch from Handwara with 1–3 day delivery across Kashmir Valley.",
       color: "from-[#0F172A] to-[#1E293B]",
       stat: "1-3 Days",
     },
@@ -279,7 +279,7 @@ export default function AboutPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-[#F97316]" />
-                <span>Free Shipping ₹999+</span>
+                <span>1–3 Day Valley Dispatch</span>
               </div>
               <div className="flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 text-[#F97316]" />
@@ -704,7 +704,7 @@ export default function AboutPage() {
               </Link>
             </div>
             <p className="text-sm text-gray-400 mt-8">
-              🔒 Secure checkout • 🚚 Free shipping on orders ₹999+ • 💯 Authentic products • 🔄 7-Day Return / Easy Returns
+              🔒 Secure checkout • 💯 Authentic products • 🔄 7-Day Return / Easy Returns
             </p>
           </div>
         </div>

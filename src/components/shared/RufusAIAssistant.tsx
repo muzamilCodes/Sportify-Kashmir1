@@ -137,9 +137,6 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
   const router = useRouter();
   const [dbProducts, setDbProducts] = useState<DbProduct[]>([]);
   const [blogGuides, setBlogGuides] = useState<BlogSummary[]>([]);
-  const [freeShippingThreshold, setFreeShippingThreshold] = useState<number>(
-    STORE_CONFIG.freeShippingThreshold
-  );
   const [codFee, setCodFee] = useState<number>(0);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -181,9 +178,6 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
         if (!active) return;
 
         if (settingRes?.success && settingRes.data) {
-          if (typeof settingRes.data.freeShippingThreshold === "number") {
-            setFreeShippingThreshold(settingRes.data.freeShippingThreshold);
-          }
           if (typeof settingRes.data.codFee === "number") {
             setCodFee(settingRes.data.codFee);
           }
@@ -632,7 +626,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           codFee > 0
             ? `Cash on Delivery (COD, ₹${codFee} handling fee)`
             : "Cash on Delivery (COD, no extra fee)";
-        replyText = `**Shipping & Payment Info (${STORE_CONFIG.dispatchOrigin}):**\n• **Kashmir Valley:** 1–3 Business Days.\n• **Jammu Region:** 2–4 Business Days.\n• **Rest of India:** 4–7 Business Days.\n• **Free Shipping:** Orders above **₹${freeShippingThreshold.toLocaleString("en-IN")}**.\n• **Payments:** ${codLine}, UPI (Google Pay, PhonePe, Paytm), Cards & Wallet.`;
+        replyText = `**Shipping & Payment Info (${STORE_CONFIG.dispatchOrigin}):**\n• **Kashmir Valley:** 1–3 Business Days.\n• **Jammu Region:** 2–4 Business Days.\n• **Rest of India:** 4–7 Business Days.\n• **Payments:** ${codLine}, UPI (Google Pay, PhonePe, Paytm), Cards & Wallet.`;
         actions = [
           { label: "View Shipping Policy", href: "/shipping-policy" },
           { label: "Go to Cart", href: "/cart" },
@@ -675,7 +669,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           { label: "Explore All Deals", href: "/sale" },
           { label: "Build Combo Bundle (10% Off)", href: "/bundles" },
         ];
-        followUps = ["Show Kashmir Willow bats", "Free shipping threshold"];
+        followUps = ["Show Kashmir Willow bats", "Delivery timelines"];
       }
       // 12. Human Support / Contact / WhatsApp
       else if (

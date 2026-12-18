@@ -533,7 +533,7 @@ export default function Header() {
                   className="h-full px-3.5 text-xs font-semibold bg-transparent appearance-none cursor-pointer outline-none pr-6 text-[#0F172A] dark:text-slate-200"
                 >
                   {visibleSearchCategories.map((c) => (
-                    <option key={c.id} value={c.id} className="text-slate-900 bg-white">
+                    <option key={c.id} value={c.id} className="text-slate-900 dark:text-white bg-white dark:bg-slate-900">
                       {c.label}
                     </option>
                   ))}
@@ -993,7 +993,7 @@ export default function Header() {
               placeholder="Search Kashmir willow bats, gear..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 min-w-0 px-1.5 text-base text-[#0F172A] placeholder-slate-500 outline-none bg-transparent"
+              className="flex-1 min-w-0 px-1.5 text-base text-[#0F172A] dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none bg-transparent"
             />
 
             <div className="flex items-center gap-0.5 pr-1 shrink-0 text-slate-600">

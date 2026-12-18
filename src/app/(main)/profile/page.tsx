@@ -1623,7 +1623,7 @@ function ProfileContent() {
                     type="button"
                     onClick={(e) => handleQuickAddToCart(prod._id, e)}
                     disabled={addingCartId === prod._id}
-                    className="mt-2.5 w-full py-2 sm:py-1.5 bg-amber-400 hover:bg-amber-500 active:scale-95 text-gray-900 rounded-xl sm:rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                    className="mt-2.5 w-full py-2 sm:py-1.5 bg-amber-400 hover:bg-amber-500 active:scale-95 text-[#0F172A] dark:text-[#0F172A] rounded-xl sm:rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
                   >
                     {addingCartId === prod._id ? (
                       <Loader2 size={13} className="animate-spin" />
