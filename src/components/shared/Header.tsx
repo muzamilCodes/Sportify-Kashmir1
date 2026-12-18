@@ -1029,6 +1029,12 @@ export default function Header() {
             <MapPin size={12} className="text-[#F97316]" />
             <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
           </button>
+          <Link
+            href="/sports"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-bold shrink-0"
+          >
+            All Sports
+          </Link>
           {(storeCategories.length > 0
             ? [...storeCategories]
                 .sort((a, b) => (categoryCounts[b.name.toLowerCase()] || 0) - (categoryCounts[a.name.toLowerCase()] || 0))
@@ -1167,136 +1173,169 @@ export default function Header() {
             aria-label="All Sports Mega Menu"
             className="absolute left-0 right-0 top-full bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 shadow-2xl z-50"
           >
-            <div className="max-w-[1400px] mx-auto px-8 py-7">
-              <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 mb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-white">
                     Explore All Sports &amp; Categories
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                     Browse all categories and subcategories stocked in Handwara &amp; Sangam
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Link
+                    href="/sports"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] hover:opacity-90 text-xs font-bold transition whitespace-nowrap"
+                  >
+                    All Sports
+                  </Link>
                   <Link
                     href="/products"
                     onClick={() => setIsMenuOpen(false)}
-                    className="px-4 py-2 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold transition"
+                    className="px-3.5 py-1.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold transition whitespace-nowrap"
                   >
                     Shop All Products
                   </Link>
                   <Link
                     href="/categories"
                     onClick={() => setIsMenuOpen(false)}
-                    className="px-4 py-2 rounded-full bg-[#F5F4F5] dark:bg-slate-800 hover:bg-slate-200 text-[#0F172A] dark:text-white text-xs font-bold transition"
+                    className="px-3.5 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#0F172A] dark:text-white text-xs font-bold transition whitespace-nowrap"
                   >
-                    All Categories Page
+                    All Categories
                   </Link>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-7 max-h-[62vh] overflow-y-auto pr-1">
-                {storeCategories.map((cat) => {
-                  const count = categoryCounts[cat.name.toLowerCase()] || 0;
-                  const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
-                  return (
-                    <div key={cat._id} className="space-y-2.5">
-                      <Link
-                        href={`/products?category=${encodeURIComponent(cat.name)}`}
-                        onClick={() => setIsMenuOpen(false)}
-                        className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800 group"
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          {cat.image && (
-                            <span className="w-7 h-7 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-slate-100">
-                              <ProductImage
-                                product={cat.image}
-                                alt={cat.name}
-                                fill
-                                sizes="28px"
-                                className="w-full h-full object-cover"
-                              />
-                            </span>
-                          )}
-                          <span className="text-sm font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate">
-                            {cat.name}
-                          </span>
-                        </span>
-                        {count > 0 && (
-                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5F4F5] dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                            {count}
-                          </span>
-                        )}
-                      </Link>
-                      {subs.length > 0 ? (
-                        <ul className="space-y-1.5">
-                          {subs.map((sub) => (
-                            <li key={sub}>
-                              <Link
-                                href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
-                                onClick={() => setIsMenuOpen(false)}
-                                className="text-xs text-slate-600 dark:text-slate-300 hover:text-[#F97316] transition block py-0.5"
-                              >
-                                {sub}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <Link
-                          href={`/products?category=${encodeURIComponent(cat.name)}`}
-                          onClick={() => setIsMenuOpen(false)}
-                          className="text-xs text-slate-500 hover:text-[#F97316] transition block"
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 max-h-[72vh] overflow-y-auto pr-1">
+                {storeCategories.length > 0 ? (
+                  [...storeCategories]
+                    .sort((a, b) => {
+                      const diff =
+                        (categoryCounts[b.name.toLowerCase()] || 0) -
+                        (categoryCounts[a.name.toLowerCase()] || 0);
+                      return diff !== 0 ? diff : a.name.localeCompare(b.name);
+                    })
+                    .map((cat) => {
+                      const count = categoryCounts[cat.name.toLowerCase()] || 0;
+                      const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+                      return (
+                        <div
+                          key={cat._id}
+                          className="rounded-xl bg-[#F8FAFC] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 hover:border-[#F97316]/50 p-2.5 transition flex flex-col justify-between gap-2"
                         >
-                          Browse all {cat.name} →
-                        </Link>
-                      )}
+                          <Link
+                            href={`/products?category=${encodeURIComponent(cat.name)}`}
+                            onClick={() => setIsMenuOpen(false)}
+                            className="flex items-center justify-between gap-2 group"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              {cat.image && (
+                                <span className="w-6 h-6 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-slate-100 dark:bg-slate-800">
+                                  <ProductImage
+                                    product={cat.image}
+                                    alt={cat.name}
+                                    fill
+                                    sizes="24px"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </span>
+                              )}
+                              <span className="text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate">
+                                {cat.name}
+                              </span>
+                            </span>
+                            {count > 0 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700 shrink-0">
+                                {count}
+                              </span>
+                            )}
+                          </Link>
+                          {subs.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {subs.map((sub) => (
+                                <Link
+                                  key={sub}
+                                  href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
+                                  onClick={() => setIsMenuOpen(false)}
+                                  className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-[#F97316] hover:text-white hover:border-[#F97316] transition"
+                                >
+                                  {sub}
+                                </Link>
+                              ))}
+                            </div>
+                          ) : (
+                            <Link
+                              href={`/products?category=${encodeURIComponent(cat.name)}`}
+                              onClick={() => setIsMenuOpen(false)}
+                              className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-[#F97316] transition block"
+                            >
+                              Browse all {cat.name} →
+                            </Link>
+                          )}
+                        </div>
+                      );
+                    })
+                ) : (
+                  [
+                    { label: "Cricket Willow & Bats", href: "/products?search=cricket" },
+                    { label: "Football & Team Gear", href: "/products?search=football" },
+                    { label: "Badminton & Rackets", href: "/products?search=badminton" },
+                    { label: "Gym & Fitness", href: "/products?search=gym" },
+                    { label: "Running & Footwear", href: "/products?search=running" },
+                    { label: "Sports Wear & Kits", href: "/products?search=wear" },
+                  ].map((fallback) => (
+                    <div
+                      key={fallback.label}
+                      className="rounded-xl bg-[#F8FAFC] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-2.5 space-y-1"
+                    >
+                      <Link
+                        href={fallback.href}
+                        onClick={() => setIsMenuOpen(false)}
+                        className="block text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-white hover:text-[#F97316] transition"
+                      >
+                        {fallback.label}
+                      </Link>
+                      <Link
+                        href={fallback.href}
+                        onClick={() => setIsMenuOpen(false)}
+                        className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-[#F97316] transition block"
+                      >
+                        Browse gear →
+                      </Link>
                     </div>
-                  );
-                })}
+                  ))
+                )}
 
-                {/* Store Quick Links & Collections Column */}
-                <div className="space-y-2.5">
-                  <p className="text-sm font-bold text-[#0F172A] dark:text-white pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                {/* Store Quick Links & Collections Card */}
+                <div className="rounded-xl bg-orange-50/70 dark:bg-[#131C2E] border border-orange-200/70 dark:border-[#F97316]/30 p-2.5 space-y-1.5">
+                  <p className="text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-white">
                     In The Spotlight
                   </p>
-                  <ul className="space-y-1.5 text-xs">
-                    <li>
-                      <Link href="/sale" onClick={() => setIsMenuOpen(false)} className="font-semibold text-[#EA580C] hover:underline block py-0.5">
-                        Special Deals &amp; Offers
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/new-arrivals" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
-                        New Arrivals
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/bat-finder" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
-                        Find My Perfect Bat Quiz
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/bundles" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
-                        Combo Match Kit Bundles
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/wholesale" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
-                        Academy &amp; School Wholesale
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/about" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
-                        Sangam Workshop Story
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="/blog" onClick={() => setIsMenuOpen(false)} className="text-slate-600 dark:text-slate-300 hover:text-[#F97316] block py-0.5">
-                        Bat Care &amp; Guides
-                      </Link>
-                    </li>
-                  </ul>
+                  <div className="flex flex-wrap gap-1">
+                    <Link href="/sale" onClick={() => setIsMenuOpen(false)} className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F97316] text-white hover:bg-[#EA580C] transition">
+                      Deals &amp; Offers
+                    </Link>
+                    <Link href="/new-arrivals" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
+                      New Arrivals
+                    </Link>
+                    <Link href="/bat-finder" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
+                      Bat Finder
+                    </Link>
+                    <Link href="/bundles" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
+                      Combo Bundles
+                    </Link>
+                    <Link href="/wholesale" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
+                      Wholesale
+                    </Link>
+                    <Link href="/about" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
+                      Workshop Story
+                    </Link>
+                    <Link href="/blog" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
+                      Care Guides
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

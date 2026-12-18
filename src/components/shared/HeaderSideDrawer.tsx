@@ -208,8 +208,17 @@ export default function HeaderSideDrawer({
           </div>
 
           <div className="py-2">
-            <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-              Shop by Sport &amp; All Categories
+            <div className="px-5 py-1 flex items-center justify-between">
+              <span className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
+                Shop by Sport &amp; All Categories
+              </span>
+              <Link
+                href="/sports"
+                onClick={onClose}
+                className="text-[11px] font-bold text-[#F97316] hover:underline"
+              >
+                All Sports →
+              </Link>
             </div>
             {storeCategories.length > 0 ? (
               storeCategories.map((cat) => (
