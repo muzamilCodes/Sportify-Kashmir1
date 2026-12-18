@@ -765,7 +765,9 @@ exports.verifyAdmin = async (req, res) => {
     if (!userId) return res.status(401).json({ success: false, message: "User ID missing" });
     const user = await User.findById(userId).select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
-    if (user.isAdmin === true) return res.status(200).json({ success: true, message: "Admin Verified", payload: user });
+    if (user.isAdmin === true || String(user.isAdmin) === "true") {
+      return res.status(200).json({ success: true, message: "Admin Verified", payload: user, user });
+    }
     return res.status(403).json({ success: false, message: "Only admin can access" });
   } catch (error) {
     console.error(error);

@@ -89,11 +89,25 @@ exports.getAllContacts = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const [total, unread, read, replied, resolved, archived, last7Days] = await Promise.all([
+      Contact.countDocuments(),
+      Contact.countDocuments({ status: "unread" }),
+      Contact.countDocuments({ status: "read" }),
+      Contact.countDocuments({ status: "replied" }),
+      Contact.countDocuments({ status: "resolved" }),
+      Contact.countDocuments({ status: "archived" }),
+      Contact.countDocuments({ createdAt: { $gte: sevenDaysAgo } }),
+    ]);
+
     const stats = {
-      total: await Contact.countDocuments(),
-      unread: await Contact.countDocuments({ status: "unread" }),
-      replied: await Contact.countDocuments({ status: "replied" }),
-      resolved: await Contact.countDocuments({ status: "resolved" }),
+      total,
+      unread,
+      read,
+      replied,
+      resolved,
+      archived,
+      last7Days,
     };
 
     return res.status(200).json({
@@ -104,6 +118,35 @@ exports.getAllContacts = async (req, res) => {
   } catch (error) {
     console.error("Get contacts error:", error);
     return resHandler(res, 500, "Failed to fetch inquiries");
+  }
+};
+
+// 3b. Admin: Get Contact / Support Ticket Stats
+exports.getContactStats = async (req, res) => {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const [total, unread, read, replied, resolved, archived, last7Days] = await Promise.all([
+      Contact.countDocuments(),
+      Contact.countDocuments({ status: "unread" }),
+      Contact.countDocuments({ status: "read" }),
+      Contact.countDocuments({ status: "replied" }),
+      Contact.countDocuments({ status: "resolved" }),
+      Contact.countDocuments({ status: "archived" }),
+      Contact.countDocuments({ createdAt: { $gte: sevenDaysAgo } }),
+    ]);
+
+    return resHandler(res, 200, "Contact stats fetched", {
+      total,
+      unread,
+      read,
+      replied,
+      resolved,
+      archived,
+      last7Days,
+    });
+  } catch (error) {
+    console.error("Get contact stats error:", error);
+    return resHandler(res, 500, "Failed to fetch contact stats");
   }
 };
 
