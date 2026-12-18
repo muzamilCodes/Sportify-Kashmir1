@@ -29,6 +29,7 @@ export default function AddProductPage() {
     isAvailable: true,
     isArchived: false,
     onSale: false,
+    saleEndsAt: "",
   });
 
   const [colors, setColors] = useState<string[]>([]);
@@ -218,6 +219,10 @@ export default function AddProductPage() {
       data.append("subcategory", formData.subcategory || "");
       data.append("stock", formData.stock || "0");
       data.append("onSale", formData.onSale.toString());
+      data.append(
+        "saleEndsAt",
+        formData.onSale && formData.saleEndsAt ? new Date(formData.saleEndsAt).toISOString() : ""
+      );
       
       if (formData.brand) {
         data.append("brand", formData.brand);
@@ -411,9 +416,50 @@ export default function AddProductPage() {
 
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" name="onSale" checked={formData.onSale} onChange={handleChange} className="w-4 h-4 text-orange-600 rounded" />
-                  <span className="text-sm text-orange-600 font-medium">Mark as on sale</span>
+                  <span className="text-sm text-orange-600 font-medium">Include in Flash Deals</span>
                 </label>
               </div>
+
+              {formData.onSale && (
+                <div className="mt-3 p-3.5 rounded-xl bg-orange-50 border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-orange-800">
+                      Flash Deal End Time (Optional)
+                    </label>
+                    <p className="text-xs text-orange-700 mt-0.5">
+                      Automatically hides from homepage &amp; Flash Deals when time expires.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="datetime-local"
+                      name="saleEndsAt"
+                      value={formData.saleEndsAt}
+                      onChange={handleChange}
+                      className="px-3 py-1.5 bg-white border border-orange-300 rounded-lg text-xs font-medium text-gray-900 focus:ring-2 focus:ring-orange-500"
+                    />
+                    {[
+                      { label: "+6h", hrs: 6 },
+                      { label: "+24h", hrs: 24 },
+                      { label: "+3d", hrs: 72 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          const d = new Date(Date.now() + preset.hrs * 3600 * 1000);
+                          const pad = (n: number) => String(n).padStart(2, "0");
+                          const val = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                          setFormData((prev) => ({ ...prev, saleEndsAt: val }));
+                        }}
+                        className="px-2 py-1 rounded-md bg-white border border-orange-200 hover:bg-orange-100 text-[11px] font-semibold text-orange-700"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

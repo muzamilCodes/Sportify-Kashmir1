@@ -66,6 +66,7 @@ export default async function HomePage() {
     brand: p.brand,
     batSpecs: p.batSpecs,
     onSale: p.onSale,
+    saleEndsAt: p.saleEndsAt ? String(p.saleEndsAt) : null,
     createdAt: p.createdAt,
   }));
 

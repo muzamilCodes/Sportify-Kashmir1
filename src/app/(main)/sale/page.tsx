@@ -77,7 +77,7 @@ export default function SalePage() {
       // Try dedicated /product/sale endpoint, fallback to /product/getAll
       let rawList: any[] = [];
       try {
-        const res = await fetch(`${API_URL}/product/sale`);
+        const res = await fetch(`${API_URL}/product/sale?_t=${Date.now()}`, { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
           if (json.success && json.data) {
@@ -89,22 +89,20 @@ export default function SalePage() {
       }
 
       if (rawList.length === 0) {
-        const allRes = await fetch(`${API_URL}/product/getAll`);
+        const allRes = await fetch(`${API_URL}/product/getAll?_t=${Date.now()}`, { cache: "no-store" });
         if (allRes.ok) {
           const allJson = await allRes.json();
           if (allJson.success && allJson.data) {
             const allItems = Array.isArray(allJson.data) ? allJson.data : allJson.data?.items || [];
+            const nowMs = Date.now();
             rawList = allItems.filter(
               (p: any) =>
                 p.isAvailable !== false &&
                 !p.isArchived &&
                 Number(p.stock ?? 0) > 0 &&
-                (p.onSale === true || (p.discount && p.discount > 0))
+                p.onSale === true &&
+                (!p.saleEndsAt || new Date(p.saleEndsAt).getTime() > nowMs)
             );
-            // If still empty, show all available products
-            if (rawList.length === 0) {
-              rawList = allItems.filter((p: any) => p.isAvailable !== false && !p.isArchived);
-            }
           }
         }
       }

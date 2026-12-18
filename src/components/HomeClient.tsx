@@ -15,6 +15,7 @@ import {
 import toast from "react-hot-toast";
 import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
+import FlashDealsMarquee from "@/components/FlashDealsMarquee";
 import { ProductGridSkeleton } from "@/components/shared/SkeletonLoaders";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
@@ -39,7 +40,15 @@ export interface HomeProduct {
   brand?: { _id: string; name: string } | string;
   batSpecs?: Record<string, string>;
   onSale?: boolean;
+  saleEndsAt?: string | null;
   createdAt: string;
+}
+
+export function isActiveFlashDeal(product: Pick<HomeProduct, "onSale" | "saleEndsAt">, nowMs = Date.now()) {
+  if (product.onSale !== true) return false;
+  if (!product.saleEndsAt) return true;
+  const endsAtMs = new Date(product.saleEndsAt).getTime();
+  return Number.isFinite(endsAtMs) && endsAtMs > nowMs;
 }
 
 interface HomeBrand {
@@ -67,16 +76,22 @@ function deriveSections(rawList: HomeProduct[]) {
     return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
   });
 
-  // Reserve up to 5 discounted products for Deals when enough items exist
-  const allDiscounted = sortedByPopularity.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
+  // Strict Flash Deals: ONLY products explicitly enabled via onSale === true with unexpired timer
+  const nowMs = Date.now();
+  const flashDealProducts = sortedByPopularity
+    .filter((p) => isActiveFlashDeal(p, nowMs))
+    .sort((a, b) => Number(b.discount || 0) - Number(a.discount || 0))
+    .slice(0, 12);
+
+  // Reserve up to 5 deals from Featured Pool when plenty of catalog items exist
   const reservedDealIds = new Set(
-    allDiscounted.length >= 4 && sortedByPopularity.length >= 12
-      ? allDiscounted.slice(0, 5).map((p) => p._id)
+    flashDealProducts.length >= 4 && sortedByPopularity.length >= 12
+      ? flashDealProducts.slice(0, 5).map((p) => p._id)
       : []
   );
   const featuredPool = sortedByPopularity.filter((p) => !reservedDealIds.has(p._id));
 
-  // Round-robin across sports categories so Best-Selling / Featured shows diverse items (up to 8 for balanced 4-col rows)
+  // Round-robin across sports categories so Best-Selling / Featured shows diverse items (up to 5 for balanced 5-col rows)
   const byCategory = new Map<string, HomeProduct[]>();
   for (const item of featuredPool) {
     const catName = (typeof item.category === "object" ? item.category?.name : item.category) || "Sports";
@@ -110,17 +125,11 @@ function deriveSections(rawList: HomeProduct[]) {
   const distinctLatest = latestPool.filter((p) => !featuredIds.has(p._id));
   const proGearProducts = (distinctLatest.length >= 3 ? distinctLatest : latestPool).slice(0, 5);
 
-  // Deals & Special Offers (fallback to discounted items rather than disappearing cleanly)
-  const disjointPool = sortedByPopularity.filter((p) => !featuredIds.has(p._id));
-  const discountedDisjoint = disjointPool.filter((p) => p.onSale === true || (p.discount ?? 0) > 0);
-  const dealSource = discountedDisjoint.length >= 2 ? discountedDisjoint : allDiscounted;
-  const saleProducts = dealSource.slice(0, 5);
-
   return {
     availableProducts,
     featuredProducts,
     proGearProducts,
-    saleProducts,
+    saleProducts: flashDealProducts,
   };
 }
 
@@ -211,6 +220,19 @@ export default function HomeClient({
           setCachedJson(`${API_URL}/posts/getAll`, { success: true, posts: initialPosts }, 60_000);
         }
       }, 1500);
+
+      // Sync active Flash Deals directly so admin changes & expirations reflect immediately
+      fetch(`${API_URL}/product/sale?_t=${Date.now()}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json?.success && Array.isArray(json.data)) {
+            const active = json.data.filter(
+              (p: HomeProduct) => isProductInStock(p) && isActiveFlashDeal(p)
+            );
+            setSaleProducts(active);
+          }
+        })
+        .catch(() => {});
     } else {
       void fetchProducts();
     }
@@ -311,6 +333,14 @@ export default function HomeClient({
 
   return (
     <div className="space-y-9 sm:space-y-14 md:space-y-16 lg:space-y-20">
+      {/* Moving Flash Deals Strip */}
+      {!loading && saleProducts.length > 0 && (
+        <FlashDealsMarquee
+          products={saleProducts}
+          handleAddToCart={handleAddToCart}
+        />
+      )}
+
       {/* 3. Featured Sports Gear (Clean 4-Column Decathlon/Nike Grid) */}
       <section aria-labelledby="featured-bats-heading" className="cv-auto">
           <div className="flex justify-between items-end mb-6 gap-4">
@@ -477,12 +507,12 @@ export default function HomeClient({
           </section>
         )}
 
-        {/* 6. Special Offers & Combo Deals */}
+        {/* 6. Combo Kit Builder Promo */}
         {(saleProducts.length > 0 || proGearProducts.length > 0) && (
-          <section aria-labelledby="deals-heading" className="cv-auto space-y-8">
+          <section aria-labelledby="deals-heading" className="cv-auto">
             <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border border-slate-200 dark:border-slate-800">
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#EA580C] dark:text-[#F97316] flex items-center gap-1.5">
+                <p id="deals-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-[#EA580C] dark:text-[#F97316] flex items-center gap-1.5">
                   <Package size={13} />
                   <span>Combo Kit Builder</span>
                 </p>
@@ -501,45 +531,6 @@ export default function HomeClient({
                 <ChevronRight size={15} />
               </Link>
             </div>
-
-            {saleProducts.length > 0 && (
-              <div>
-                <div className="flex justify-between items-end mb-6 gap-4">
-                  <h2 id="deals-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-white">
-                    {t("home.specialDeals", "Special Offers & Deals")}
-                  </h2>
-                  <Link
-                    href="/sale"
-                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:underline group shrink-0"
-                  >
-                    <span>Explore All Deals</span>
-                    <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
-                  </Link>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
-                  {saleProducts.map((product) => {
-                    const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
-                    const hasDiscount = (product.discount ?? 0) > 0;
-
-                    return (
-                      <ProductCard
-                        key={product._id}
-                        product={product}
-                        showBuyNow={false}
-                        discountedPrice={discountedPrice}
-                        hasDiscount={hasDiscount}
-                        wishlist={wishlist}
-                        getImageUrl={getImageUrl}
-                        handleAddToCart={handleAddToCart}
-                        handleBuyNow={handleBuyNow}
-                        toggleWishlist={toggleWishlist}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </section>
         )}
 
