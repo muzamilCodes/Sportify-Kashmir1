@@ -172,10 +172,22 @@ export default function LiveSalesPopup() {
     } catch {}
   };
 
-  if (pathname?.startsWith("/admin") || isDismissed || !currentNotification || !isVisible) return null;
+  if (
+    pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/checkout") ||
+    isDismissed ||
+    !currentNotification ||
+    !isVisible
+  ) {
+    return null;
+  }
 
   return (
-    <div className="fixed bottom-36 md:bottom-20 left-4 z-40 max-w-[330px] animate-in fade-in slide-in-from-bottom-5 duration-300">
+    <div
+      className={`fixed bottom-36 md:bottom-20 left-3 right-3 sm:left-4 sm:right-auto sm:w-[330px] z-35 animate-in fade-in slide-in-from-bottom-5 duration-300 ${
+        pathname?.startsWith("/product/") ? "hidden md:block" : ""
+      }`}
+    >
       <div className="relative bg-white/95 dark:bg-gray-900/95 rounded-2xl p-3 shadow-2xl border border-gray-200/90 dark:border-gray-800 flex items-center gap-3 backdrop-blur-md">
         {/* Close Button */}
         <button

@@ -389,14 +389,14 @@ export default function CartPage() {
               <ArrowLeft className="w-5 h-5" />
               <span className="hidden sm:inline">Continue Shopping</span>
             </Link>
-            <h1 className="font-display text-xl font-bold text-zinc-900 dark:text-white">Shopping Cart ({cartItems.length})</h1>
-            <div className="w-20"></div>
+            <h1 className="font-display text-lg sm:text-xl font-bold text-zinc-900 dark:text-white">Shopping Cart ({cartItems.length})</h1>
+            <div className="w-8 sm:w-20"></div>
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="container mx-auto px-3 sm:px-4 py-5 sm:py-8 pb-24 md:pb-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-8">
           {/* Cart Items */}
           <div className="lg:col-span-2 space-y-4">
             {cartItems.map((item, idx) => {
@@ -412,19 +412,19 @@ export default function CartPage() {
                   key={prodId}
                   className="bg-white dark:bg-zinc-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-zinc-100 dark:border-zinc-800 hover:shadow-md hover:border-orange-300/50 transition"
                 >
-                  <div className="flex gap-4 sm:gap-6">
+                  <div className="flex gap-3 sm:gap-6">
                     {/* Product Image */}
-                    <div className="relative w-24 h-24 sm:w-32 sm:h-32 bg-gray-50 dark:bg-gray-800/80 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center border border-gray-100 dark:border-gray-700">
+                    <div className="relative w-20 h-20 sm:w-32 sm:h-32 bg-gray-50 dark:bg-gray-800/80 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center border border-gray-100 dark:border-gray-700">
                       <ProductImage
                         product={product || item}
                         alt={prodName}
-                        sizes="(max-width: 640px) 96px, 128px"
+                        sizes="(max-width: 640px) 80px, 128px"
                         className="object-contain p-2 transition-transform duration-200 hover:scale-105"
                       />
                     </div>
 
                     {/* Product Details */}
-                    <div className="flex-1 flex flex-col justify-between">
+                    <div className="flex-1 min-w-0 flex flex-col justify-between">
                       <div>
                         <div className="flex justify-between items-start">
                           <Link href={`/product/${product?._id || ""}`}>
@@ -475,7 +475,7 @@ export default function CartPage() {
                       </div>
 
                       {/* Quantity Controls */}
-                      <div className="flex items-center justify-between mt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
                         <div className="flex items-center border border-gray-200 rounded-xl bg-gray-50">
                           <button
                             onClick={() => updateQuantity(product._id, item.quantity - 1)}

@@ -94,7 +94,7 @@ export default async function HomePage() {
   const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
 
   return (
-    <div className="space-y-12 md:space-y-16 lg:space-y-20 pb-16">
+    <div className="space-y-8 sm:space-y-12 md:space-y-16 lg:space-y-20 pb-10 sm:pb-16">
       {/* 1. Clean Decathlon-Inspired Hero Showcase featuring live store products */}
       <Suspense fallback={<div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4"><div className="h-[340px] sm:h-[380px] rounded-2xl bg-[#F5F4F5] dark:bg-slate-800" /></div>}>
         <AmazonHeroCarousel
@@ -103,7 +103,7 @@ export default async function HomePage() {
         />
       </Suspense>
 
-      <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-14 md:space-y-16 lg:space-y-20">
+      <div className="container max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8 space-y-9 sm:space-y-14 md:space-y-16 lg:space-y-20">
         {/* 2. Categories (populated sports only) */}
         <Suspense fallback={<div className="min-h-[96px]" />}>
           <SportsCategoryExplorer

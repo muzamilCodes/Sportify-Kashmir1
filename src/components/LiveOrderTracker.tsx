@@ -331,9 +331,9 @@ export default function LiveOrderTracker({
                 const isDone = idx <= activeStepIndex;
                 const isCurrent = idx === activeStepIndex;
                 return (
-                  <div key={step.key} className="flex flex-col items-center text-center">
+                  <div key={step.key} className="flex flex-col items-center text-center min-w-0">
                     <div
-                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
+                      className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 shrink-0 ${
                         isCurrent
                           ? "bg-orange-500 border-orange-500 text-white ring-4 ring-orange-500/20 shadow-md"
                           : isDone
@@ -341,9 +341,9 @@ export default function LiveOrderTracker({
                           : "bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-700 text-zinc-400"
                       }`}
                     >
-                      {isDone && !isCurrent ? <Check className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+                      {isDone && !isCurrent ? <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
                     </div>
-                    <p className={`text-[11px] sm:text-xs font-bold mt-2 leading-tight ${isDone ? "text-zinc-900 dark:text-white" : "text-zinc-400 dark:text-zinc-500"}`}>
+                    <p className={`text-[10px] sm:text-xs font-bold mt-1.5 sm:mt-2 leading-tight break-words w-full ${isDone ? "text-zinc-900 dark:text-white" : "text-zinc-400 dark:text-zinc-500"}`}>
                       {step.label}
                     </p>
                     <p className="hidden sm:block text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">

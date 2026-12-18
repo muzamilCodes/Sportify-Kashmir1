@@ -692,7 +692,7 @@ function ProductsContent() {
 
   return (
     <div className="sk-page-shell bg-[#FAFAF9] dark:bg-[#0B1120] min-h-screen">
-      <div className="container max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="container max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8">
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* ─── Left Categories Sidebar (Matches clean white shop layout) ─── */}
           <aside
@@ -748,7 +748,7 @@ function ProductsContent() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Inline Quick Search */}
-                  <div className="relative flex-1 sm:w-56 min-w-[180px]">
+                  <div className="relative flex-1 sm:w-56 min-w-[140px]">
                     <label htmlFor="products-search-input" className="sr-only">
                       Search products
                     </label>
@@ -762,7 +762,7 @@ function ProductsContent() {
                       placeholder="Search bats, balls, gear..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 text-xs sm:text-sm bg-[#F5F4F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#F97316] text-[#0F172A] dark:text-white outline-none"
+                      className="w-full pl-8 pr-3 py-2 text-base sm:text-sm bg-[#F5F4F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#F97316] text-[#0F172A] dark:text-white outline-none"
                     />
                     {suggestions.length > 0 && (
                       <div className="absolute left-0 right-0 top-full mt-2 z-30 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl divide-y divide-slate-100 dark:divide-slate-700">
@@ -1049,7 +1049,7 @@ function ProductsContent() {
 
             {/* Product Grid / Empty / Loading */}
             {loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                 {[...Array(8)].map((_, i) => (
                   <div
                     key={i}
@@ -1104,7 +1104,7 @@ function ProductsContent() {
                 </div>
               </div>
             ) : viewMode === "grid" ? (
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 items-stretch">
                 {paginatedProducts.map((product, index) => {
                   const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
                   const hasDiscount = Boolean(product.discount && product.discount > 0);

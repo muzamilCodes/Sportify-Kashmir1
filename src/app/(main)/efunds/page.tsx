@@ -158,7 +158,7 @@ export default function EFundsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-white/20 text-xs">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-6 pt-5 border-t border-white/20 text-[11px] sm:text-xs">
               <div>
                 <p className="text-orange-100">Saved Cards</p>
                 <p className="text-lg font-extrabold">{savedCardsCount}</p>

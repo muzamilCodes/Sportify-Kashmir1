@@ -39,7 +39,7 @@ export default function FloatingWhatsApp() {
     >
       {/* Quick Questions Popup Menu */}
       {isOpen && (
-        <div className="mb-3 w-72 sm:w-80 rounded-2xl bg-white dark:bg-[#131C2E] shadow-xl border border-slate-200 dark:border-slate-800 p-4 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="mb-3 w-[min(calc(100vw-1.5rem),20rem)] rounded-2xl bg-white dark:bg-[#131C2E] shadow-xl border border-slate-200 dark:border-slate-800 p-4 animate-in fade-in slide-in-from-bottom-3 duration-200">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2.5">

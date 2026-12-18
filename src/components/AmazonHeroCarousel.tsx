@@ -275,7 +275,7 @@ export default function AmazonHeroCarousel({
                       <p className="text-[11px] font-bold uppercase tracking-wider text-white/90 mb-2">
                         In Stock Now • Ready for Dispatch
                       </p>
-                      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                      <div className="flex sm:grid sm:grid-cols-3 gap-2.5 sm:gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory pb-1 sm:pb-0">
                         {slide.products.map((prod) => {
                           const pricing = calculateProductPricing(prod.price, prod.discount);
                           const coverUrl = resolveProductImage(prod);
@@ -283,7 +283,7 @@ export default function AmazonHeroCarousel({
                             <Link
                               key={prod._id}
                               href={`/product/${prod._id}`}
-                              className="group bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 rounded-xl p-2 sm:p-2.5 shadow-md border border-white/60 dark:border-slate-700 flex flex-col justify-between transition hover:-translate-y-0.5"
+                              className="group min-w-[136px] flex-1 sm:min-w-0 shrink-0 snap-start bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 rounded-xl p-2 sm:p-2.5 shadow-md border border-white/60 dark:border-slate-700 flex flex-col justify-between transition hover:-translate-y-0.5"
                             >
                               <div className="relative aspect-square w-full rounded-lg bg-[#F5F4F5] dark:bg-slate-800 overflow-hidden mb-1.5">
                                 <ProductImage

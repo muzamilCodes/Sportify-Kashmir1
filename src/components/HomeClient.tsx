@@ -310,7 +310,7 @@ export default function HomeClient({
   };
 
   return (
-    <div className="space-y-14 md:space-y-16 lg:space-y-20">
+    <div className="space-y-9 sm:space-y-14 md:space-y-16 lg:space-y-20">
       {/* 3. Featured Sports Gear (Clean 4-Column Decathlon/Nike Grid) */}
       <section aria-labelledby="featured-bats-heading" className="cv-auto">
           <div className="flex justify-between items-end mb-6 gap-4">

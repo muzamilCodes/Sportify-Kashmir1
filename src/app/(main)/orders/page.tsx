@@ -222,10 +222,10 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-10 px-4 sm:px-6">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-6 sm:py-10 pb-24 md:pb-10 px-3 sm:px-6">
       <div className="max-w-5xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-800 flex items-center gap-2">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-800 flex items-center gap-2">
             📦 My Orders
           </h1>
           <p className="text-gray-500 mt-1">Track and manage all your orders & download tax invoices</p>
@@ -280,7 +280,7 @@ export default function OrdersPage() {
                         className="w-full h-full object-contain p-1"
                       />
                     </div>
-                    <div className="flex-1 min-w-[200px]">
+                    <div className="flex-1 min-w-0">
                       <p className="font-medium text-gray-800 truncate">{productName}</p>
                       <p className="text-sm text-gray-500">{order.products?.length || 1} item(s)</p>
                       {(order.trackingId || order.trackingLocation) && (
@@ -290,7 +290,7 @@ export default function OrdersPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 ml-auto flex-wrap">
+                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 flex-wrap">
                       <button
                         type="button"
                         onClick={(e) => handleDeleteOrder(order._id, e)}

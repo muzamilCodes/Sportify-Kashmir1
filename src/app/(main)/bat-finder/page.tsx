@@ -83,8 +83,8 @@ export default function BatFinderPage() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#0F172A] py-8 sm:py-12 px-4">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-6 sm:p-10 border border-slate-200 dark:border-slate-800">
+      <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
+        <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-5 sm:p-10 border border-slate-200 dark:border-slate-800">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#F97316]/20 border border-slate-200 dark:border-transparent text-[#EA580C] dark:text-[#F5E9D3] text-xs font-bold mb-3">
             <Compass size={14} className="text-[#F97316]" />
             <span>Sangam &amp; Handwara Bat Sizing Guide</span>
@@ -97,13 +97,13 @@ export default function BatFinderPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 p-6 sm:p-8 space-y-6 shadow-sm">
+        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 p-4 sm:p-8 space-y-6 shadow-sm">
           {/* Q1 Age */}
           <div>
             <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] mb-2.5">
               1. Player Age Group
             </h2>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {[
                 { id: "under-10", label: "Under 10 yrs" },
                 { id: "11-14", label: "11 – 14 yrs" },
@@ -158,7 +158,7 @@ export default function BatFinderPage() {
             <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] mb-2.5">
               3. Preferred Ball Type
             </h2>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {[
                 { id: "Leather", label: "Leather Ball" },
                 { id: "Tennis", label: "Heavy Tennis Ball" },
@@ -185,7 +185,7 @@ export default function BatFinderPage() {
             <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] mb-2.5">
               4. Budget Range
             </h2>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {[
                 { id: "budget", label: "Under ₹1,500" },
                 { id: "mid", label: "₹1,500 – ₹3,500" },

@@ -825,11 +825,11 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <div className="sk-page-shell">
+    <div className="sk-page-shell pb-24 md:pb-0">
       {/* Breadcrumb */}
       <div className="bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 backdrop-blur-md">
         <div className="container mx-auto px-4 py-3">
-          <div className="flex items-center gap-2 text-sm text-gray-500">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 overflow-x-auto whitespace-nowrap scrollbar-none">
             <Link href="/" className="hover:text-orange-500">Home</Link>
             <ChevronRight className="w-4 h-4" />
             <Link href="/products" className="hover:text-orange-500">Products</Link>
@@ -1946,7 +1946,7 @@ export default function ProductDetailPage() {
         {/* Size Guide Modal */}
         {showSizeGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
-            <div className="relative bg-white dark:bg-gray-900 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-gray-200 dark:border-gray-800 p-6 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+            <div className="relative bg-white dark:bg-gray-900 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-6 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
               <button
                 type="button"
                 onClick={() => setShowSizeGuide(false)}
@@ -1966,7 +1966,7 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Tabs */}
-              <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-4 text-xs font-bold">
+              <div className="flex gap-1.5 sm:gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-4 text-[11px] sm:text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setSizeGuideTab("bats")}
@@ -2005,7 +2005,8 @@ export default function ProductDetailPage() {
               {/* Tab 1: Bats */}
               {sizeGuideTab === "bats" && (
                 <div className="space-y-3 text-xs">
-                  <table className="w-full text-left border-collapse">
+                  <div className="overflow-x-auto">
+                  <table className="w-full min-w-[300px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400 text-[11px]">
                         <th className="py-2">Bat Size</th>
@@ -2046,6 +2047,7 @@ export default function ProductDetailPage() {
                       </tr>
                     </tbody>
                   </table>
+                  </div>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2">
                     💡 <strong>Pro Tip:</strong> Full Size (SH) Short Handle is standard for 95% of adult cricketers in Kashmir and worldwide.
                   </p>
@@ -2054,8 +2056,8 @@ export default function ProductDetailPage() {
 
               {/* Tab 2: Shoes */}
               {sizeGuideTab === "shoes" && (
-                <div className="space-y-3 text-xs">
-                  <table className="w-full text-left border-collapse">
+                <div className="space-y-3 text-xs overflow-x-auto">
+                  <table className="w-full min-w-[300px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400 text-[11px]">
                         <th className="py-2">UK / India</th>
@@ -2078,8 +2080,8 @@ export default function ProductDetailPage() {
 
               {/* Tab 3: Apparel */}
               {sizeGuideTab === "apparel" && (
-                <div className="space-y-3 text-xs">
-                  <table className="w-full text-left border-collapse">
+                <div className="space-y-3 text-xs overflow-x-auto">
+                  <table className="w-full min-w-[320px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400 text-[11px]">
                         <th className="py-2">Size</th>

@@ -1305,17 +1305,17 @@ return (
             <h1 className="font-display text-xl font-bold text-zinc-900 dark:text-white">Checkout</h1>
             <p className="text-xs text-zinc-500">Complete your purchase</p>
           </div>
-          <div className="w-20"></div>
+          <div className="w-8 sm:w-20"></div>
         </div>
       </div>
     </div>
 
-    <div className="container mx-auto px-4 py-8 pb-28 md:pb-8 max-w-7xl">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div className="container mx-auto px-3 sm:px-4 py-5 sm:py-8 pb-28 md:pb-8 max-w-7xl">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-8">
         {/* Left Column */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-5 sm:space-y-6">
           {/* Delivery Address Section */}
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-6">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-4 sm:p-6">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-orange-500" />
@@ -1332,8 +1332,8 @@ return (
 
             {selectedAddress ? (
               <div className="bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-500/10 dark:to-red-500/10 rounded-xl p-4 border border-orange-200 dark:border-orange-500/25">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       {selectedAddress.addressType === "home" ? (
                         <Home className="w-4 h-4 text-orange-500" />
