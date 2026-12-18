@@ -55,6 +55,15 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    flashSaleEndsAt: {
+      type: Date,
+      default: null,
+    },
+    flashSaleDurationHours: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
   },
   { timestamps: true }
 );

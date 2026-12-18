@@ -592,6 +592,14 @@ exports.getStoreSettings = async (req, res) => {
       setting.announcementText = "";
       await setting.save();
     }
+
+    if (setting.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) <= new Date()) {
+      setting.flashSaleEndsAt = null;
+      setting.flashSaleDurationHours = null;
+      await setting.save();
+      await Product.updateMany({ onSale: true }, { $set: { onSale: false, saleEndsAt: null } });
+    }
+
     return res.status(200).json({
       success: true,
       data: setting,
@@ -622,6 +630,8 @@ exports.updateStoreSettings = async (req, res) => {
       bannerUrl,
       faviconUrl,
       announcementText,
+      flashSaleEndsAt,
+      flashSaleDurationHours,
     } = req.body;
 
     let setting = await Setting.findOne();
@@ -642,6 +652,42 @@ exports.updateStoreSettings = async (req, res) => {
     if (logoUrl !== undefined) setting.logoUrl = logoUrl;
     if (bannerUrl !== undefined) setting.bannerUrl = bannerUrl;
     if (faviconUrl !== undefined) setting.faviconUrl = faviconUrl;
+
+    if (flashSaleEndsAt !== undefined || flashSaleDurationHours !== undefined) {
+      if (flashSaleEndsAt === null || flashSaleEndsAt === "" || flashSaleEndsAt === "null") {
+        setting.flashSaleEndsAt = null;
+        setting.flashSaleDurationHours = null;
+      } else if (flashSaleEndsAt) {
+        const parsedEnd = new Date(flashSaleEndsAt);
+        if (Number.isNaN(parsedEnd.getTime()) || parsedEnd <= new Date()) {
+          return res.status(400).json({
+            success: false,
+            message: "Flash Deal end date & time must be in the future",
+          });
+        }
+        setting.flashSaleEndsAt = parsedEnd;
+        const hrs =
+          flashSaleDurationHours !== undefined && flashSaleDurationHours !== null && flashSaleDurationHours !== ""
+            ? Math.max(0, Number(flashSaleDurationHours) || 0)
+            : Math.round(((parsedEnd.getTime() - Date.now()) / 3600000) * 100) / 100;
+        setting.flashSaleDurationHours = hrs;
+      } else if (flashSaleDurationHours !== undefined && flashSaleDurationHours !== null && flashSaleDurationHours !== "") {
+        const hrs = Number(flashSaleDurationHours);
+        if (!Number.isFinite(hrs) || hrs <= 0) {
+          setting.flashSaleEndsAt = null;
+          setting.flashSaleDurationHours = null;
+        } else {
+          setting.flashSaleDurationHours = hrs;
+          setting.flashSaleEndsAt = new Date(Date.now() + hrs * 3600000);
+        }
+      }
+
+      // Sync unified Flash Deal end time across all active onSale products
+      await Product.updateMany(
+        { onSale: true },
+        { $set: { saleEndsAt: setting.flashSaleEndsAt || null } }
+      );
+    }
 
     // Check if multipart files were uploaded
     if (req.files) {

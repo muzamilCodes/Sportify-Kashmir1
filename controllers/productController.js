@@ -133,9 +133,46 @@ function extractBatSpecs(body) {
   return hasAny ? result : undefined;
 }
 
+function parseSaleEndsAt(raw) {
+  if (raw === undefined) return undefined;
+  if (raw === null || raw === "" || raw === "null") return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+async function expireFinishedFlashSales() {
+  const Setting = require("../models/settingModel");
+  const now = new Date();
+  const setting = await Setting.findOne();
+
+  // If the single global Flash Deal schedule has expired, turn off ALL active Flash Deals cleanly
+  if (setting?.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) <= now) {
+    setting.flashSaleEndsAt = null;
+    setting.flashSaleDurationHours = null;
+    await setting.save();
+    await Product.updateMany(
+      { onSale: true },
+      { $set: { onSale: false, saleEndsAt: null } }
+    );
+    return { now, globalEndsAt: null };
+  }
+
+  await Product.updateMany(
+    { onSale: true, saleEndsAt: { $ne: null, $lte: now } },
+    { $set: { onSale: false, saleEndsAt: null } }
+  );
+
+  const globalEndsAt =
+    setting?.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) > now
+      ? new Date(setting.flashSaleEndsAt)
+      : null;
+
+  return { now, globalEndsAt };
+}
+
 exports.addProduct = async (req, res) => {
   try {
-    const { name, description, price, discount, colors, sizes, tags, category, subcategory, brand, stock, onSale } = req.body;
+    const { name, description, price, discount, colors, sizes, tags, category, subcategory, brand, stock, onSale, saleEndsAt } = req.body;
 
     let colorsARR = colors ? (Array.isArray(colors) ? colors : colors.split(",").map(s => s.trim().toLowerCase()).filter(Boolean)) : [];
     let sizesARR = sizes ? (Array.isArray(sizes) ? sizes : sizes.split(",").map(s => s.trim().toUpperCase()).filter(Boolean)) : [];
@@ -208,6 +245,16 @@ exports.addProduct = async (req, res) => {
       return resHandler(res, 400, "At least 1 product image is required (3 recommended)");
     }
 
+    const Setting = require("../models/settingModel");
+    const isMarkedOnSale = req.body.onSale !== undefined ? (req.body.onSale === "true" || req.body.onSale === true) : false;
+    let resolvedSaleEnd = parseSaleEndsAt(saleEndsAt) ?? null;
+    if (isMarkedOnSale && !resolvedSaleEnd) {
+      const setting = await Setting.findOne().select("flashSaleEndsAt").lean();
+      if (setting?.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) > new Date()) {
+        resolvedSaleEnd = new Date(setting.flashSaleEndsAt);
+      }
+    }
+
     let product = await Product.create({
       name: name.trim(),
       description: description ? description.trim() : "",
@@ -223,7 +270,8 @@ exports.addProduct = async (req, res) => {
       isAvailable: req.body.isAvailable !== undefined ? (req.body.isAvailable === "true" || req.body.isAvailable === true) : true,
       isArchived: req.body.isArchived !== undefined ? (req.body.isArchived === "true" || req.body.isArchived === true) : false,
       stock: stock !== undefined && stock !== "" ? Math.max(0, Number(stock) || 0) : 0,
-      onSale: req.body.onSale !== undefined ? (req.body.onSale === "true" || req.body.onSale === true) : false,
+      onSale: isMarkedOnSale,
+      saleEndsAt: isMarkedOnSale ? resolvedSaleEnd : null,
       ...(extractBatSpecs(req.body) ? { batSpecs: extractBatSpecs(req.body) } : {}),
     });
 
@@ -237,7 +285,7 @@ exports.addProduct = async (req, res) => {
 
 exports.editProduct = async (req, res) => {
   try {
-    const { name, description, price, discount, colors, sizes, tags, category, subcategory, brand, stock, onSale, existingImages, productImgUrls, imageUrls, galleryManifest } = req.body;
+    const { name, description, price, discount, colors, sizes, tags, category, subcategory, brand, stock, onSale, saleEndsAt, existingImages, productImgUrls, imageUrls, galleryManifest } = req.body;
     const { productId } = req.params;
 
     let product = await Product.findById(productId);
@@ -401,9 +449,23 @@ exports.editProduct = async (req, res) => {
       }
     }
 
-    // 8. Booleans
+    // 8. Booleans & Flash Deal expiry (inherits active global schedule when enabled without custom override)
     if (onSale !== undefined) {
       product.onSale = onSale === "true" || onSale === true;
+    }
+    if (product.onSale === false) {
+      product.saleEndsAt = null;
+    } else if (saleEndsAt !== undefined) {
+      const parsedEnd = parseSaleEndsAt(saleEndsAt);
+      if (parsedEnd !== undefined) {
+        product.saleEndsAt = parsedEnd;
+      }
+    } else if (!product.saleEndsAt) {
+      const Setting = require("../models/settingModel");
+      const setting = await Setting.findOne().select("flashSaleEndsAt").lean();
+      if (setting?.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) > new Date()) {
+        product.saleEndsAt = new Date(setting.flashSaleEndsAt);
+      }
     }
     if (req.body.isAvailable !== undefined) {
       product.isAvailable = req.body.isAvailable === "true" || req.body.isAvailable === true;
@@ -477,6 +539,7 @@ exports.isAvailOrNot = async (req, res) => {
 
 exports.getAllProducts = async (req, res) => {
   try {
+    await expireFinishedFlashSales();
     const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
     const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
@@ -579,27 +642,36 @@ exports.getProductsByCategory = async (req, res) => {
 
 exports.getSaleProducts = async (req, res) => {
   try {
+    const { now, globalEndsAt } = await expireFinishedFlashSales();
     const rawSaleProducts = await Product.find({
-      $or: [
-        { onSale: true },
-        { discount: { $gt: 0 } },
-      ],
+      onSale: true,
       isAvailable: true,
       isArchived: false,
       stock: { $gt: 0 },
+      $or: [
+        { saleEndsAt: null },
+        { saleEndsAt: { $exists: false } },
+        { saleEndsAt: { $gt: now } },
+      ],
     })
       .populate("category", "name")
       .populate("brand", "name")
       .sort({ discount: -1, createdAt: -1 })
       .lean();
 
-    const products = await attachReviewStats(rawSaleProducts);
-    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-    if (products.length > 0) {
-      resHandler(res, 200, "Sale Products Found", products);
-    } else {
-      resHandler(res, 200, "No sale products found", []);
-    }
+    const productsWithEnd = rawSaleProducts.map((p) => ({
+      ...p,
+      saleEndsAt: globalEndsAt || p.saleEndsAt || null,
+    }));
+
+    const products = await attachReviewStats(productsWithEnd);
+    res.set("Cache-Control", "public, max-age=5, stale-while-revalidate=15");
+    return res.status(200).json({
+      success: true,
+      message: products.length > 0 ? "Sale Products Found" : "No sale products found",
+      data: products,
+      flashSaleEndsAt: globalEndsAt,
+    });
   } catch (error) {
     console.error(error);
     resHandler(res, 500, "Server Error!");

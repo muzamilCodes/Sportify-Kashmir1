@@ -34,6 +34,7 @@ const productSchema = new mongoose.Schema(
     isArchived: { type: Boolean, default: false },
     stock: { type: Number, min: 0, default: 0 },
     onSale: { type: Boolean, default: false },
+    saleEndsAt: { type: Date, default: null },
     batSpecs: {
       weightRange: { type: String, default: "", trim: true },
       willowGrade: { type: String, default: "", trim: true },
