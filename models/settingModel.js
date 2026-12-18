@@ -64,6 +64,10 @@ const settingSchema = new mongoose.Schema(
       default: null,
       min: 0,
     },
+    flashSaleLastNotifiedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

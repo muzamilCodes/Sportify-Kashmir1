@@ -5,6 +5,7 @@ const { Category } = require("../models/categoryModel");
 const Setting = require("../models/settingModel");
 const InventoryHistory = require("../models/inventoryHistoryModel");
 const StockNotification = require("../models/stockNotificationModel");
+const { sendFlashSaleAnnouncement } = require("../utilities/notificationService");
 
 function buildStatusCountQuery(statuses) {
   return Array.isArray(statuses) ? { $in: statuses } : statuses;
@@ -709,9 +710,48 @@ exports.updateStoreSettings = async (req, res) => {
 
     await setting.save();
 
+    // Notify all users when a new/active Flash Deal timer is set and Flash Deal products exist
+    const shouldNotify =
+      req.body.notifyUsers !== false &&
+      req.body.notifyUsers !== "false" &&
+      setting.flashSaleEndsAt &&
+      new Date(setting.flashSaleEndsAt) > new Date();
+
+    let notifiedAllUsers = false;
+    if (shouldNotify) {
+      const activeFlashDeals = await Product.find({
+        onSale: true,
+        isArchived: false,
+        isAvailable: { $ne: false },
+        stock: { $gt: 0 },
+      })
+        .select("name discount")
+        .sort({ discount: -1, updatedAt: -1 })
+        .lean();
+
+      if (activeFlashDeals.length > 0) {
+        const lastNotifMs = setting.flashSaleLastNotifiedAt
+          ? new Date(setting.flashSaleLastNotifiedAt).getTime()
+          : 0;
+        const recentlyNotified = Date.now() - lastNotifMs < 60 * 1000;
+        if (!recentlyNotified || req.body.forceNotify === true) {
+          void sendFlashSaleAnnouncement({
+            endsAt: setting.flashSaleEndsAt,
+            activeCount: activeFlashDeals.length,
+            featuredProduct: activeFlashDeals[0],
+            sendEmailBlast: true,
+          });
+          setting.flashSaleLastNotifiedAt = new Date();
+          await setting.save();
+          notifiedAllUsers = true;
+        }
+      }
+    }
+
     return res.status(200).json({
       success: true,
       message: "Settings saved successfully",
+      notifiedAllUsers,
       data: setting,
     });
   } catch (error) {
@@ -719,6 +759,64 @@ exports.updateStoreSettings = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message
+    });
+  }
+};
+
+// Manual / explicit broadcast alert to all users for active Flash Deals
+exports.notifyFlashSaleUsers = async (req, res) => {
+  try {
+    const now = new Date();
+    let setting = await Setting.findOne();
+    if (!setting) setting = await Setting.create({});
+
+    const activeFlashDeals = await Product.find({
+      onSale: true,
+      isArchived: false,
+      isAvailable: { $ne: false },
+      stock: { $gt: 0 },
+      $or: [
+        { saleEndsAt: null },
+        { saleEndsAt: { $exists: false } },
+        { saleEndsAt: { $gt: now } },
+      ],
+    })
+      .select("name discount saleEndsAt")
+      .sort({ discount: -1, updatedAt: -1 })
+      .lean();
+
+    if (activeFlashDeals.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Turn ON at least one in-stock product in Flash Deals before sending an alert.",
+      });
+    }
+
+    const endsAt =
+      setting.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) > now
+        ? setting.flashSaleEndsAt
+        : activeFlashDeals[0].saleEndsAt || null;
+
+    await sendFlashSaleAnnouncement({
+      endsAt,
+      activeCount: activeFlashDeals.length,
+      featuredProduct: activeFlashDeals[0],
+      sendEmailBlast: true,
+    });
+
+    setting.flashSaleLastNotifiedAt = new Date();
+    await setting.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Flash Sale notification & email sent to all users (${activeFlashDeals.length} active deal${activeFlashDeals.length === 1 ? "" : "s"}).`,
+      activeCount: activeFlashDeals.length,
+    });
+  } catch (error) {
+    console.error("Notify flash sale users error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to send Flash Sale notification",
     });
   }
 };

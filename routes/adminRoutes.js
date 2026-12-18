@@ -22,5 +22,6 @@ router.get("/reports/export-csv", authorize, admin, adminController.exportSalesC
 router.get("/public/settings", adminController.getStoreSettings);
 router.get("/settings", authorize, admin, adminController.getStoreSettings);
 router.post("/settings", authorize, admin, upload.any(), adminController.updateStoreSettings);
+router.post("/flash-sale/notify", authorize, admin, adminController.notifyFlashSaleUsers);
 
 module.exports = router;

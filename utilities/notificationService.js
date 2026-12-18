@@ -382,6 +382,101 @@ async function broadcastAnnouncement({
   }
 }
 
+/**
+ * 7. Flash Sale Broadcast Notification to ALL Users (In-App + Email)
+ */
+async function sendFlashSaleAnnouncement({
+  endsAt = null,
+  activeCount = 1,
+  featuredProduct = null,
+  sendEmailBlast = true,
+} = {}) {
+  try {
+    const endDateText = endsAt
+      ? new Date(endsAt).toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : null;
+
+    const highlightPart = featuredProduct?.name
+      ? `${featuredProduct.name}${
+          Number(featuredProduct.discount || 0) > 0
+            ? ` (${featuredProduct.discount}% OFF)`
+            : ""
+        }`
+      : `${activeCount} sports item${activeCount === 1 ? "" : "s"}`;
+
+    const title = "⚡ Flash Sale is LIVE Now!";
+    const message = endDateText
+      ? `Hurry! ${highlightPart}${
+          activeCount > 1 && featuredProduct?.name
+            ? ` & ${activeCount - 1} more item(s)`
+            : ""
+        } on limited-time Flash Sale until ${endDateText}. Grab yours before time runs out!`
+      : `Hurry! ${highlightPart}${
+          activeCount > 1 && featuredProduct?.name
+            ? ` & ${activeCount - 1} more item(s)`
+            : ""
+        } on limited-time Flash Sale right now!`;
+
+    const frontendUrl = process.env.FRONTEND_URL || "https://sportify-kashmir1.vercel.app";
+    const link = "/sale";
+
+    // 1. Broadcast In-App Notification to ALL Users
+    const notification = await createNotification({
+      recipientType: "all",
+      title,
+      message,
+      type: "promo",
+      link,
+      data: {
+        flashSale: true,
+        endsAt: endsAt || null,
+        activeCount,
+        broadcast: true,
+        broadcastedAt: new Date(),
+      },
+    });
+
+    // 2. Email Blast to ALL active users
+    if (sendEmailBlast) {
+      try {
+        const users = await User.find({
+          isActive: { $ne: false },
+          email: { $exists: true, $ne: "" },
+        })
+          .select("email")
+          .lean();
+
+        const emailSubject = `${title} — Sportify Kashmir`;
+        const emailHtml = sendEmail.getWebsiteUpdateTemplate(
+          title,
+          message,
+          `${frontendUrl}${link}`
+        );
+
+        for (const u of users) {
+          if (u.email) {
+            sendEmail(u.email, emailSubject, emailHtml).catch(() => {});
+          }
+        }
+      } catch (err) {
+        console.warn("[notificationService] Flash Sale email blast error:", err.message);
+      }
+    }
+
+    console.log(`✅ [NOTIF] Flash Sale broadcast sent to all users (${activeCount} active items)`);
+    return notification;
+  } catch (error) {
+    console.error("[notificationService] sendFlashSaleAnnouncement error:", error.message);
+    return null;
+  }
+}
+
 module.exports = {
   createNotification,
   sendAdminNewUserNotification,
@@ -390,5 +485,6 @@ module.exports = {
   sendUserOrderStatusNotification,
   sendUserWelcomeNotification,
   broadcastAnnouncement,
+  sendFlashSaleAnnouncement,
   getAdminEmails,
 };

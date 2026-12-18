@@ -275,6 +275,32 @@ exports.addProduct = async (req, res) => {
       ...(extractBatSpecs(req.body) ? { batSpecs: extractBatSpecs(req.body) } : {}),
     });
 
+    if (isMarkedOnSale && product.isAvailable !== false && !product.isArchived && product.stock > 0) {
+      const settingDoc = await Setting.findOne();
+      const lastNotifMs = settingDoc?.flashSaleLastNotifiedAt
+        ? new Date(settingDoc.flashSaleLastNotifiedAt).getTime()
+        : 0;
+      if (Date.now() - lastNotifMs > 5 * 60 * 1000) {
+        const { sendFlashSaleAnnouncement } = require("../utilities/notificationService");
+        const activeCount = await Product.countDocuments({
+          onSale: true,
+          isArchived: false,
+          isAvailable: { $ne: false },
+          stock: { $gt: 0 },
+        });
+        void sendFlashSaleAnnouncement({
+          endsAt: resolvedSaleEnd,
+          activeCount: Math.max(1, activeCount),
+          featuredProduct: product,
+          sendEmailBlast: true,
+        });
+        if (settingDoc) {
+          settingDoc.flashSaleLastNotifiedAt = new Date();
+          await settingDoc.save().catch(() => {});
+        }
+      }
+    }
+
     return resHandler(res, 201, "Product created successfully", product);
   } catch (error) {
     console.error("Error in addProduct:", error);
@@ -292,6 +318,7 @@ exports.editProduct = async (req, res) => {
     if (!product) {
       return resHandler(res, 404, "Product not found!");
     }
+    const wasOnSale = product.onSale === true;
 
     const isValidObjectId = (id) => typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id);
 
@@ -483,6 +510,34 @@ exports.editProduct = async (req, res) => {
     }
 
     await product.save();
+
+    if (!wasOnSale && product.onSale === true && product.isAvailable !== false && !product.isArchived && product.stock > 0) {
+      const Setting = require("../models/settingModel");
+      const settingDoc = await Setting.findOne();
+      const lastNotifMs = settingDoc?.flashSaleLastNotifiedAt
+        ? new Date(settingDoc.flashSaleLastNotifiedAt).getTime()
+        : 0;
+      if (Date.now() - lastNotifMs > 5 * 60 * 1000) {
+        const { sendFlashSaleAnnouncement } = require("../utilities/notificationService");
+        const activeCount = await Product.countDocuments({
+          onSale: true,
+          isArchived: false,
+          isAvailable: { $ne: false },
+          stock: { $gt: 0 },
+        });
+        void sendFlashSaleAnnouncement({
+          endsAt: product.saleEndsAt || settingDoc?.flashSaleEndsAt || null,
+          activeCount: Math.max(1, activeCount),
+          featuredProduct: product,
+          sendEmailBlast: true,
+        });
+        if (settingDoc) {
+          settingDoc.flashSaleLastNotifiedAt = new Date();
+          await settingDoc.save().catch(() => {});
+        }
+      }
+    }
+
     return resHandler(res, 200, "Product updated successfully!", product);
   } catch (error) {
     console.error("Error in editProduct:", error);
@@ -539,7 +594,7 @@ exports.isAvailOrNot = async (req, res) => {
 
 exports.getAllProducts = async (req, res) => {
   try {
-    await expireFinishedFlashSales();
+    const { globalEndsAt } = await expireFinishedFlashSales();
     const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
     const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 24, 1), 100);
@@ -556,7 +611,11 @@ exports.getAllProducts = async (req, res) => {
     let productsQuery = Product.find(query).populate('category', 'name').populate('brand', 'name').sort({ createdAt: -1 });
     if (hasPagination) productsQuery = productsQuery.skip(skip).limit(limit);
     const rawProducts = await productsQuery.lean();
-    const products = await attachReviewStats(rawProducts);
+    const syncedProducts = rawProducts.map((p) => ({
+      ...p,
+      saleEndsAt: p.onSale ? (globalEndsAt || p.saleEndsAt || null) : null,
+    }));
+    const products = await attachReviewStats(syncedProducts);
     const total = hasPagination && req.query.includeTotal !== "false" ? await Product.countDocuments(query) : products.length;
 
     res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
