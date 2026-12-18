@@ -54,7 +54,7 @@ export default function AdminReviewsPage() {
     setBusyId(review._id);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/reviews/admin/${review._id}/approve`, {
+      const res = await fetch(`${API_URL}/reviews/admin/${review._id}/approval`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

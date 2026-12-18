@@ -215,7 +215,8 @@ export default function AddProductPage() {
       images.forEach((image) => data.append("images", image));
 
       const token = localStorage.getItem("token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/product/add`, {
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${apiUrl}/product/add`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: data,

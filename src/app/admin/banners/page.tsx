@@ -443,7 +443,7 @@ export default function AdminBannersPage() {
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="e.g. Authentic Kashmir"
-                    className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-orange-500"
+                    className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
 
@@ -456,7 +456,7 @@ export default function AdminBannersPage() {
                     value={form.titleHighlight}
                     onChange={(e) => setForm({ ...form, titleHighlight: e.target.value })}
                     placeholder="e.g. Willow Cricket Bats"
-                    className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-orange-500 text-orange-600"
+                    className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-orange-500 text-orange-600"
                   />
                 </div>
               </div>
@@ -471,7 +471,7 @@ export default function AdminBannersPage() {
                   value={form.subtitle}
                   onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
                   placeholder="e.g. Direct from Sangam & Anantnag workshops. Premium clefts with thick edges & explosive stroke."
-                  className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-normal outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-normal outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 
@@ -486,7 +486,7 @@ export default function AdminBannersPage() {
                     value={form.badge}
                     onChange={(e) => setForm({ ...form, badge: e.target.value })}
                     placeholder="e.g. 🏏 100% Genuine Handcrafted Willow"
-                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
                   />
                 </div>
 
@@ -499,7 +499,7 @@ export default function AdminBannersPage() {
                     value={form.buttonText}
                     onChange={(e) => setForm({ ...form, buttonText: e.target.value })}
                     placeholder="e.g. Shop Cricket Bats"
-                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
                   />
                 </div>
               </div>
@@ -516,7 +516,7 @@ export default function AdminBannersPage() {
                     value={form.link}
                     onChange={(e) => setForm({ ...form, link: e.target.value })}
                     placeholder="e.g. /products?search=cricket"
-                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
                   />
                 </div>
 
@@ -529,7 +529,7 @@ export default function AdminBannersPage() {
                     min={1}
                     value={form.order}
                     onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-medium outline-none"
                   />
                 </div>
               </div>

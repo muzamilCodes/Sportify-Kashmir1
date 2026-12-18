@@ -1,41 +1,58 @@
 "use client";
 
+import React, { useEffect, useState, useCallback } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
 import {
-  Award,
-  FileText,
-  Folder,
   LayoutDashboard,
+  Package,
+  Folder,
+  ShoppingBag,
+  Users,
+  BarChart,
+  Settings,
   LogOut,
   Menu,
-  Package,
-  RefreshCw,
-  Settings,
-  ShoppingBag,
-  Tag,
-  Users,
   X,
-  Mail,
-  Box,
-  Ticket,
-  BarChart,
   User,
-  ExternalLink,
-  Shield,
-  Edit3,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  Image as ImageIcon,
-  Megaphone,
   Home,
+  Tag,
+  Award,
+  FileText,
+  Box,
+  RefreshCw,
+  Mail,
+  Ticket,
+  Image as ImageIcon,
   Star,
+  Megaphone,
+  Flame,
+  ChevronRight,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import LoadingSpinner from "@/components/shared/LoadingSpinner";
+import toast from "react-hot-toast";
 import AdminNotificationCenter from "@/components/admin/AdminNotificationCenter";
 import ProfileAvatar from "@/components/shared/ProfileAvatar";
+import ThemeToggle from "@/components/shared/ThemeToggle";
+
+interface AdminUser {
+  id: string;
+  username: string;
+  email: string;
+  profileImg?: string;
+  isAdmin: boolean;
+}
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
 
 export default function AdminLayout({
   children,
@@ -44,489 +61,502 @@ export default function AdminLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [isMobile, setIsMobile] = useState(false);
-  const [userName, setUserName] = useState("");
-  const [userProfilePic, setUserProfilePic] = useState<string | null>(null);
-  const [picError, setPicError] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  const resolvePic = (pic?: string) => {
-    if (!pic) return null;
-    const clean = pic.trim().replace(/\\/g, "/");
-    if (!clean) return null;
-    if (clean.startsWith("http") || clean.startsWith("data:") || clean.startsWith("blob:")) return clean;
+  const getAvatarUrl = (path?: string) => {
+    if (!path) return null;
+    if (path.startsWith("http") || path.startsWith("data:")) return path;
+    const clean = path.replace(/\\/g, "/");
     if (clean.startsWith("/uploads/")) return `${API_URL}${clean}`;
     if (clean.startsWith("uploads/")) return `${API_URL}/${clean}`;
     return `${API_URL}/uploads/${clean.replace(/^\/+/, "")}`;
   };
 
-  useEffect(() => {
-    setPicError(false);
-  }, [userProfilePic]);
-
-  const loadLocalUser = () => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const userObj = JSON.parse(userStr);
-        setUserName(userObj.username || "Admin");
-        setUserProfilePic(resolvePic(userObj.profilePic));
-      } catch {}
+  const fetchUnreadCount = useCallback(async (tokenOverride?: string) => {
+    try {
+      const token = tokenOverride || localStorage.getItem("token");
+      if (!token) return;
+      const response = await fetch(`${API_URL}/contact/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (result.success && result.data) {
+        setUnreadCount(result.data.unread || 0);
+      }
+    } catch {
+      // ignore unread poll failure
     }
-  };
+  }, [API_URL]);
 
   useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 1024;
+      setIsMobile(mobile);
+      if (!mobile) setSidebarOpen(false);
+    };
+
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+
     const token = localStorage.getItem("token");
     if (!token) {
+      toast.error("Please login to access admin panel");
       router.push("/login");
       return;
     }
 
-    loadLocalUser();
-
-    // Verify admin status
     const verifyAdmin = async () => {
       try {
         const response = await fetch(`${API_URL}/user/verify/admin`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const result = await response.json();
-
-        if (result.success && result.payload?.isAdmin === true) {
-          setLoading(false);
-          setUserName(result.payload.username || "Admin");
-          setUserProfilePic(resolvePic(result.payload.profilePic));
-          localStorage.setItem("user", JSON.stringify(result.payload));
+        const data = await response.json();
+        const verifiedUser = data.payload || data.user || data.data;
+        if (
+          response.ok &&
+          data.success &&
+          verifiedUser &&
+          (verifiedUser.isAdmin === true || String(verifiedUser.isAdmin) === "true")
+        ) {
+          setAdminUser(verifiedUser);
+          localStorage.setItem("user", JSON.stringify(verifiedUser));
+        } else if (response.status === 401) {
+          toast.error("Session expired. Please login again.");
+          router.push("/login");
         } else {
+          toast.error(data.message || "Admin privileges required");
           router.push("/");
         }
       } catch (error) {
         console.error("Admin verification error:", error);
+        toast.error("Authentication failed");
         router.push("/");
+      } finally {
+        setLoading(false);
       }
     };
 
     verifyAdmin();
 
     const handleAuthUpdated = () => {
-      loadLocalUser();
-      verifyAdmin();
+      const storedUser = localStorage.getItem("user");
+      if (storedUser) {
+        try {
+          setAdminUser(JSON.parse(storedUser));
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const handleContactUpdated = () => {
+      fetchUnreadCount();
     };
 
     window.addEventListener("authUpdated", handleAuthUpdated);
     window.addEventListener("userUpdated", handleAuthUpdated);
+    window.addEventListener("contactUpdated", handleContactUpdated);
 
-    // Initial check for mobile
-    const checkMobile = () => {
-      const mobile = window.innerWidth < 1024;
-      setIsMobile(mobile);
-      if (mobile) {
-        setSidebarOpen(false);
-      } else {
-        setSidebarOpen(true);
-      }
-    };
-
-    if (typeof window !== "undefined") {
-      checkMobile();
-      window.addEventListener("resize", checkMobile);
-    }
-
-    // Fetch unread count
-    const fetchUnreadCount = async () => {
-      try {
-        const response = await fetch(`${API_URL}/contact/stats`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const result = await response.json();
-        if (result.success && result.data) {
-          setUnreadCount(result.data.unread || 0);
-        }
-      } catch (error) {
-        console.error("Error fetching unread count:", error);
-      }
-    };
-
-    fetchUnreadCount();
+    fetchUnreadCount(token);
 
     return () => {
       window.removeEventListener("authUpdated", handleAuthUpdated);
-      if (typeof window !== "undefined") {
-        window.removeEventListener("resize", checkMobile);
-      }
+      window.removeEventListener("userUpdated", handleAuthUpdated);
+      window.removeEventListener("contactUpdated", handleContactUpdated);
+      window.removeEventListener("resize", checkMobile);
     };
-  }, [router]);
+  }, [router, API_URL, fetchUnreadCount]);
 
-  const navItems = [
-    { href: "/admin", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
-    { href: "/admin/products", label: "Products", icon: <Package size={18} /> },
-    { href: "/admin/inventory", label: "Inventory", icon: <Box size={18} /> },
-    { href: "/admin/categories", label: "Categories", icon: <Folder size={18} /> },
-    { href: "/admin/brands", label: "Brands", icon: <Award size={18} /> },
-    { href: "/admin/orders", label: "Orders", icon: <ShoppingBag size={18} /> },
-    { href: "/admin/users", label: "Users", icon: <Users size={18} /> },
-    { href: "/admin/coupons", label: "Coupons", icon: <Ticket size={18} /> },
-    { href: "/admin/reviews", label: "Reviews", icon: <Star size={18} /> },
-    { href: "/admin/reports", label: "Reports", icon: <BarChart size={18} /> },
-    { href: "/admin/refunds", label: "Refunds", icon: <RefreshCw size={18} /> },
-    { href: "/admin/posts", label: "Blog Posts", icon: <FileText size={18} /> },
-    { href: "/admin/contacts", label: "Contact Messages", icon: <Mail size={18} />, badge: unreadCount },
-    { href: "/admin/banners", label: "Hero Banners", icon: <ImageIcon size={18} /> },
-    { href: "/admin/notifications", label: "Broadcast & Alerts", icon: <Megaphone size={18} /> },
-    { href: "/admin/settings", label: "Store Settings", icon: <Settings size={18} /> },
-    { href: "/admin/profile", label: "Admin Profile", icon: <User size={18} /> },
-  ];
-
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch(`${API_URL}/user/logout`, { method: "POST" });
+    } catch {
+      // continue cleanup
+    }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     window.dispatchEvent(new Event("authUpdated"));
+    toast.success("Logged out successfully");
     router.push("/login");
   };
 
+  const navGroups: NavGroup[] = [
+    {
+      title: "Overview",
+      items: [
+        { href: "/admin", label: "Dashboard", icon: <LayoutDashboard size={17} /> },
+        { href: "/admin/reports", label: "Reports & Analytics", icon: <BarChart size={17} /> },
+      ],
+    },
+    {
+      title: "Catalog",
+      items: [
+        { href: "/admin/products", label: "Products", icon: <Package size={17} /> },
+        { href: "/admin/inventory", label: "Inventory", icon: <Box size={17} /> },
+        { href: "/admin/categories", label: "Categories", icon: <Folder size={17} /> },
+        { href: "/admin/brands", label: "Brands", icon: <Award size={17} /> },
+      ],
+    },
+    {
+      title: "Sales & Promotions",
+      items: [
+        { href: "/admin/orders", label: "Orders", icon: <ShoppingBag size={17} /> },
+        { href: "/admin/refunds", label: "Refunds", icon: <RefreshCw size={17} /> },
+        { href: "/admin/sale", label: "Flash Deals", icon: <Flame size={17} /> },
+        { href: "/admin/coupons", label: "Coupons", icon: <Ticket size={17} /> },
+        { href: "/admin/banners", label: "Hero Banners", icon: <ImageIcon size={17} /> },
+      ],
+    },
+    {
+      title: "Customers & Content",
+      items: [
+        { href: "/admin/users", label: "Users", icon: <Users size={17} /> },
+        { href: "/admin/reviews", label: "Reviews", icon: <Star size={17} /> },
+        { href: "/admin/contacts", label: "Messages", icon: <Mail size={17} />, badge: unreadCount },
+        { href: "/admin/posts", label: "Blog Posts", icon: <FileText size={17} /> },
+        { href: "/admin/notifications", label: "Broadcasts", icon: <Megaphone size={17} /> },
+      ],
+    },
+    {
+      title: "System",
+      items: [
+        { href: "/admin/settings", label: "Store Settings", icon: <Settings size={17} /> },
+        { href: "/admin/profile", label: "Admin Profile", icon: <User size={17} /> },
+      ],
+    },
+  ];
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
+
+  const isNavActive = (href: string) => {
+    if (href === "/admin") return pathname === "/admin";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  const currentNav =
+    allNavItems.find((item) => isNavActive(item.href)) || {
+      label: "Admin Workspace",
+      href: "/admin",
+    };
+
   if (loading) {
-    return <LoadingSpinner />;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B1120]">
+        <div className="text-center">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-orange-500/25">
+            <span className="text-white font-black text-xl">S</span>
+          </div>
+          <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-orange-500 mx-auto" />
+          <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-400">
+            Verifying admin session...
+          </p>
+        </div>
+      </div>
+    );
   }
 
+  const avatarUrl = getAvatarUrl(adminUser?.profileImg);
+
+  const mobileQuickLinks = [
+    { href: "/admin", label: "Home", icon: <LayoutDashboard size={19} /> },
+    { href: "/admin/orders", label: "Orders", icon: <ShoppingBag size={19} /> },
+    { href: "/admin/products", label: "Products", icon: <Package size={19} /> },
+    { href: "/admin/contacts", label: "Inbox", icon: <Mail size={19} />, badge: unreadCount },
+  ];
+
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white">
-      {/* ── Mobile Top Header Bar ── */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xs">
-        <div className="flex items-center justify-between px-3 py-2.5">
-          {/* Toggle / Cross Button on Mobile */}
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
+      {/* Mobile Header */}
+      <header className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[#0F172A] text-white z-40 px-3.5 flex items-center justify-between border-b border-slate-800 shadow-md">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
-            type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className={`p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
-              sidebarOpen
-                ? "bg-red-500 text-white shadow-md hover:bg-red-600"
-                : "bg-orange-50 dark:bg-gray-700 text-orange-600 dark:text-orange-400 hover:bg-orange-100"
-            }`}
-            aria-label={sidebarOpen ? "Close sidebar menu" : "Open sidebar menu"}
+            className="p-2 rounded-xl hover:bg-slate-800 text-slate-200 transition"
+            aria-label="Toggle Menu"
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-
-          <div className="flex items-center gap-2">
-            <span className="font-black text-sm bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent">
-              Sportify Admin
-            </span>
-          </div>
-
-          {/* Mobile Right: Home Page Button, Notification Bell & Quick Profile Icon */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Link
-              href="/"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white text-xs font-bold shadow-xs active:scale-95 transition"
-              title="Go to Home Page"
-            >
-              <Home size={14} />
-              <span>Home</span>
-            </Link>
-            <AdminNotificationCenter />
-            <Link
-              href="/admin/profile"
-              className="flex items-center gap-1.5 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition"
-            >
-              {userProfilePic ? (
-                <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-orange-500 shrink-0 flex items-center justify-center">
-                  <ProfileAvatar
-                    src={userProfilePic}
-                    alt={userName || "Admin"}
-                    apiUrl={API_URL}
-                    className="w-full h-full object-cover"
-                    fallback={
-                      <div className="w-full h-full bg-orange-500 flex items-center justify-center text-white text-[11px] font-bold">
-                        {userName.charAt(0).toUpperCase() || "A"}
-                      </div>
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-orange-500 flex items-center justify-center text-white text-[11px] font-bold">
-                  {userName.charAt(0).toUpperCase() || "A"}
-                </div>
-              )}
-            </Link>
-          </div>
+          <Link href="/admin" className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shrink-0">
+              <span className="text-white font-black text-sm">S</span>
+            </div>
+            <span className="font-bold text-sm truncate">{currentNav.label}</span>
+          </Link>
         </div>
-      </div>
 
-      {/* ── Mobile Bottom Navigation Bar ── */}
-      {isMobile && !sidebarOpen && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-lg">
-          <div className="flex justify-around items-center py-2">
-            {navItems.slice(0, 5).map((item) => (
+        <div className="flex items-center gap-1.5">
+          <ThemeToggle className="!text-slate-200 hover:!bg-slate-800 [&_svg]:!text-orange-400" />
+          <AdminNotificationCenter />
+          <Link
+            href="/admin/profile"
+            className="w-8 h-8 rounded-full overflow-hidden border border-orange-500/60 bg-slate-800 flex items-center justify-center shrink-0"
+          >
+            <ProfileAvatar
+              src={adminUser?.profileImg || avatarUrl}
+              alt={adminUser?.username || "Admin"}
+              apiUrl={API_URL}
+              className="w-full h-full object-cover"
+              fallback={
+                <span className="text-orange-400 font-bold text-xs">
+                  {adminUser?.username?.charAt(0).toUpperCase() || "A"}
+                </span>
+              }
+            />
+          </Link>
+        </div>
+      </header>
+
+      {/* Mobile Bottom Quick Nav */}
+      {isMobile && (
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 z-30 px-2 py-1.5 flex items-center justify-around">
+          {mobileQuickLinks.map((item) => {
+            const active = isNavActive(item.href);
+            return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center px-3 py-1.5 rounded-lg transition-colors ${
-                  pathname === item.href
-                    ? "text-orange-600 dark:text-orange-400 font-bold"
-                    : "text-gray-600 dark:text-gray-400 hover:text-orange-500"
+                className={`relative flex flex-col items-center px-3 py-1.5 rounded-xl transition ${
+                  active
+                    ? "text-orange-500"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 {item.icon}
-                <span className="text-[10px] mt-0.5">{item.label}</span>
+                <span className="text-[10px] font-semibold mt-0.5">{item.label}</span>
+                {item.badge && item.badge > 0 ? (
+                  <span className="absolute top-1 right-2 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
+                    {item.badge > 99 ? "99+" : item.badge}
+                  </span>
+                ) : null}
               </Link>
-            ))}
-          </div>
-        </div>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
+          >
+            <Menu size={19} />
+            <span className="text-[10px] font-semibold mt-0.5">More</span>
+          </button>
+        </nav>
       )}
 
-      <div className="flex">
-        {/* ── Backdrop Overlay for Mobile / Tablet ── */}
-        {sidebarOpen && isMobile && (
-          <div
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs transition-opacity duration-300 lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close menu"
-          />
-        )}
+      {/* Mobile Sidebar Overlay */}
+      {isMobile && sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-        {/* ── Sidebar ── */}
-        <aside
-          className={`
-            fixed top-0 bottom-0 left-0 z-50
-            w-72 sm:w-80 lg:w-64
-            bg-gradient-to-b from-gray-950 via-gray-900 to-gray-900
-            text-white transition-transform duration-300 ease-in-out
-            overflow-y-auto shadow-2xl flex flex-col justify-between
-            ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-          `}
-        >
-          <div>
-            {/* Sidebar Header with Prominent [X] Close Button */}
-            <div className="sticky top-0 bg-gray-950/95 backdrop-blur-sm z-10 p-4 border-b border-gray-800 flex items-center justify-between">
-              <Link href="/admin" className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 flex items-center justify-center shadow-md">
-                  <LayoutDashboard size={18} className="text-white" />
-                </div>
-                <div>
-                  <h1 className="text-sm font-extrabold tracking-tight bg-gradient-to-r from-orange-400 to-red-400 bg-clip-text text-transparent">
-                    Sportify Kashmir
-                  </h1>
-                  <p className="text-[10px] text-gray-400 font-medium">Administration</p>
-                </div>
-              </Link>
-
-              {/* ❌ PROMINENT CROSS (CLOSE) BUTTON ❌ */}
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(false)}
-                className="p-1.5 rounded-xl bg-gray-800 hover:bg-red-500 hover:text-white text-gray-300 transition-all cursor-pointer shadow-sm flex items-center justify-center group"
-                title="Close Sidebar [X]"
-                aria-label="Close sidebar menu"
-              >
-                <X size={18} className="group-hover:rotate-90 transition-transform duration-200" />
-              </button>
+      {/* Sidebar */}
+      <aside
+        className={`fixed top-0 left-0 h-screen bg-[#0F172A] text-white z-50 transition-transform duration-300 w-64 flex flex-col border-r border-slate-800/90 ${
+          isMobile
+            ? sidebarOpen
+              ? "translate-x-0 shadow-2xl"
+              : "-translate-x-full"
+            : "translate-x-0"
+        }`}
+      >
+        {/* Sidebar Header */}
+        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <Link href="/admin" className="flex items-center gap-2.5 group">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-md shadow-orange-500/25">
+              <span className="text-white font-black text-lg">S</span>
             </div>
-
-            {/* Navigation Menu */}
-            <nav className="p-3 space-y-1">
-              {/* Dedicated Quick Action: Go to Home Page */}
-              <Link
-                href="/"
-                className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-r from-orange-500/20 via-red-500/15 to-orange-500/10 hover:from-orange-500 hover:to-red-500 text-orange-400 hover:text-white border border-orange-500/30 hover:border-transparent transition-all duration-200 group text-xs font-bold shadow-xs mb-2.5 cursor-pointer"
-                title="Go to Home Page"
-                onClick={() => {
-                  if (isMobile) {
-                    setSidebarOpen(false);
-                  }
-                }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Home size={18} className="text-orange-400 group-hover:text-white transition-colors" />
-                  <span>Go to Home Page</span>
-                </div>
-                <ExternalLink size={13} className="text-orange-400 group-hover:text-white opacity-70 group-hover:opacity-100 transition-opacity" />
-              </Link>
-              {navItems.map((item) => {
-                const isActive = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
-                return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`
-                    flex items-center justify-between px-3 py-2.5 rounded-xl
-                    transition-all duration-200 group text-xs font-semibold
-                    ${
-                      isActive
-                        ? "bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md shadow-orange-500/20"
-                        : "text-gray-300 hover:bg-gray-800/80 hover:text-white"
-                    }
-                  `}
-                  onClick={() => {
-                    if (isMobile) {
-                      setSidebarOpen(false);
-                    }
-                  }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className={isActive ? "text-white" : "text-gray-400 group-hover:text-white"}>
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
-                  </div>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full animate-pulse">
-                      {item.badge > 99 ? "99+" : item.badge}
-                    </span>
-                  )}
-                </Link>
-              );})}
-            </nav>
-          </div>
-
-          {/* User Profile & Edit Option Card (Fixed Bottom of Sidebar) */}
-          <div className="sticky bottom-0 bg-gray-950/95 backdrop-blur-sm border-t border-gray-800 p-3">
-            <Link
-              href="/admin/profile"
-              className="flex items-center justify-between p-2.5 bg-gray-850 hover:bg-gray-800 rounded-2xl border border-gray-750 transition group cursor-pointer mb-2"
-              title="Click to view & edit admin profile"
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-white leading-none">
+                Sportify<span className="text-orange-400">.admin</span>
+              </h2>
+              <p className="text-[10px] font-medium text-slate-400 mt-1">
+                Kashmir Store Ops
+              </p>
+            </div>
+          </Link>
+          {isMobile && (
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="relative shrink-0">
-                  {userProfilePic && !picError ? (
-                    <img
-                      src={userProfilePic}
-                      alt="Admin"
-                      className="w-9 h-9 rounded-full object-cover border-2 border-orange-500"
-                      onError={() => setPicError(true)}
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">
-                      {userName.charAt(0).toUpperCase() || "A"}
-                    </div>
-                  )}
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border border-gray-900 rounded-full" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-white truncate group-hover:text-orange-400 transition">
-                    {userName || "Administrator"}
-                  </p>
-                  <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                    <Shield size={10} className="text-orange-400" />
-                    <span>Super Admin</span>
-                  </span>
-                </div>
-              </div>
-              <span className="p-1.5 bg-orange-500/10 text-orange-400 group-hover:bg-orange-500 group-hover:text-white rounded-lg transition text-[11px] font-semibold">
-                <Edit3 size={13} />
-              </span>
-            </Link>
+              <X size={18} />
+            </button>
+          )}
+        </div>
 
+        {/* Navigation Groups */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin">
+          {navGroups.map((group) => (
+            <div key={group.title}>
+              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                {group.title}
+              </p>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isNavActive(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={() => isMobile && setSidebarOpen(false)}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                          active
+                            ? "bg-orange-500 text-white shadow-md shadow-orange-500/20 font-semibold"
+                            : "text-slate-300 hover:text-white hover:bg-slate-800/80"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className={active ? "text-white" : "text-slate-400"}>
+                            {item.icon}
+                          </span>
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge !== undefined && item.badge > 0 && (
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center ${
+                              active ? "bg-white text-orange-600" : "bg-red-500 text-white"
+                            }`}
+                          >
+                            {item.badge > 99 ? "99+" : item.badge}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        {/* Sidebar Footer */}
+        <div className="p-3 border-t border-slate-800 space-y-2 shrink-0 bg-[#0B1220]">
+          <Link
+            href="/admin/profile"
+            onClick={() => isMobile && setSidebarOpen(false)}
+            className="flex items-center justify-between p-2 bg-slate-800/70 hover:bg-slate-800 rounded-xl border border-slate-700/70 transition group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full overflow-hidden border border-orange-500/50 bg-slate-900 flex items-center justify-center shrink-0">
+                <ProfileAvatar
+                  src={adminUser?.profileImg || avatarUrl}
+                  alt={adminUser?.username || "Admin"}
+                  apiUrl={API_URL}
+                  className="w-full h-full object-cover"
+                  fallback={
+                    <span className="text-orange-400 font-bold text-xs">
+                      {adminUser?.username?.charAt(0).toUpperCase() || "A"}
+                    </span>
+                  }
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-white truncate">
+                  {adminUser?.username || "Administrator"}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  {adminUser?.email}
+                </p>
+              </div>
+            </div>
+            <ChevronRight size={14} className="text-slate-500 group-hover:text-orange-400 shrink-0" />
+          </Link>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              href="/"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-xs font-medium transition"
+            >
+              <Home size={14} />
+              Store
+            </Link>
             <button
               onClick={handleLogout}
-              className="flex items-center justify-center gap-2 px-3 py-2 text-red-400 hover:text-white hover:bg-red-950/40 rounded-xl w-full transition-all text-xs font-bold border border-transparent hover:border-red-800/40 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-medium transition"
             >
               <LogOut size={14} />
-              <span>Sign Out Admin</span>
+              Logout
             </button>
           </div>
-        </aside>
+        </div>
+      </aside>
 
-        {/* ── Main Content Area (Expands when sidebar is closed) ── */}
-        <main
-          className={`flex-1 min-h-screen w-full transition-all duration-300 flex flex-col ${
-            sidebarOpen ? "lg:ml-64" : "lg:ml-0"
-          }`}
-        >
-          {/* Desktop Top Header Bar with Toggle & Quick Profile Actions */}
-          <header className="hidden lg:flex items-center justify-between px-6 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-30 shadow-xs">
-            <div className="flex items-center gap-3">
-              {/* Desktop Toggle / Cross Button */}
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                className={`p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
-                  sidebarOpen
-                    ? "bg-gray-100 dark:bg-gray-700 hover:bg-red-500 hover:text-white text-gray-600 dark:text-gray-300"
-                    : "bg-orange-500 text-white shadow-md hover:bg-orange-600"
-                }`}
-                title={sidebarOpen ? "Collapse Sidebar [X]" : "Expand Sidebar [☰]"}
-                aria-label={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
-              >
-                {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
-              </button>
-
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-bold text-gray-400 uppercase tracking-wider">
-                  Admin Workspace
-                </span>
-                <span className="text-gray-300 dark:text-gray-600">/</span>
-                <span className="font-extrabold text-orange-600 dark:text-orange-400 capitalize">
-                  {pathname.replace("/admin", "").replace("/", "") || "Dashboard"}
-                </span>
-              </div>
+      {/* Main Content */}
+      <main
+        className={`transition-all duration-300 ${
+          isMobile ? "pt-14 pb-20" : "lg:ml-64"
+        } min-h-screen flex flex-col`}
+      >
+        {/* Desktop Top Bar */}
+        <header className="hidden lg:flex sticky top-0 z-30 h-16 bg-white/90 dark:bg-[#0F172A]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>Admin</span>
+              <ChevronRight size={13} />
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {currentNav.label}
+              </span>
             </div>
-
-            <div className="flex items-center gap-3">
-              {/* Go to Home Page Button */}
-              <Link
-                href="/"
-                className="flex items-center gap-2 px-3.5 py-1.5 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-md transition active:scale-95 cursor-pointer"
-                title="Go to Home Page"
-              >
-                <Home size={15} />
-                <span>Go to Home Page</span>
-              </Link>
-
-              {/* Notification Center */}
-              <AdminNotificationCenter />
-
-              {/* Admin Profile Chip */}
-              <Link
-                href="/admin/profile"
-                className="flex items-center gap-2.5 p-1.5 pr-3.5 bg-gray-50 dark:bg-gray-750 hover:bg-orange-50 dark:hover:bg-gray-700 rounded-full border border-gray-200 dark:border-gray-600 transition group"
-              >
-                {userProfilePic ? (
-                  <div className="w-7 h-7 rounded-full overflow-hidden border border-orange-500 shrink-0 flex items-center justify-center">
-                    <ProfileAvatar
-                      src={userProfilePic}
-                      alt={userName || "Admin"}
-                      apiUrl={API_URL}
-                      className="w-full h-full object-cover"
-                      fallback={
-                        <div className="w-full h-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">
-                          {userName.charAt(0).toUpperCase() || "A"}
-                        </div>
-                      }
-                    />
-                  </div>
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs font-black">
-                    {userName.charAt(0).toUpperCase() || "A"}
-                  </div>
-                )}
-                <div className="text-left">
-                  <p className="text-xs font-bold text-gray-900 dark:text-white leading-tight group-hover:text-orange-600 transition">
-                    {userName || "Admin"}
-                  </p>
-                  <span className="text-[10px] text-orange-600 dark:text-orange-400 font-semibold block leading-none">
-                    Edit Profile ›
-                  </span>
-                </div>
-              </Link>
-            </div>
-          </header>
-
-          {/* Spacer for mobile header */}
-          <div className="lg:hidden h-14"></div>
-
-          {/* Page Content */}
-          <div className="p-4 sm:p-6 flex-1">
-            {children}
+            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live Store
+            </span>
           </div>
 
-          {/* Spacer for mobile bottom nav */}
-          {isMobile && !sidebarOpen && <div className="lg:hidden h-16"></div>}
-        </main>
-      </div>
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/admin/products/new"
+              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm shadow-orange-500/20 transition"
+            >
+              <Tag size={13} />
+              Add Product
+            </Link>
+
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition"
+            >
+              <Home size={14} />
+              Storefront
+            </Link>
+
+            <ThemeToggle />
+
+            <AdminNotificationCenter />
+
+            <Link
+              href="/admin/profile"
+              className="flex items-center gap-2 pl-1.5 pr-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded-full border border-slate-200 dark:border-slate-700 transition"
+            >
+              <div className="w-7 h-7 rounded-full overflow-hidden border border-orange-500/60 bg-white dark:bg-slate-900 flex items-center justify-center">
+                <ProfileAvatar
+                  src={adminUser?.profileImg || avatarUrl}
+                  alt={adminUser?.username || "Admin"}
+                  apiUrl={API_URL}
+                  className="w-full h-full object-cover"
+                  fallback={
+                    <span className="text-orange-600 font-bold text-xs">
+                      {adminUser?.username?.charAt(0).toUpperCase() || "A"}
+                    </span>
+                  }
+                />
+              </div>
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                {adminUser?.username || "Admin"}
+              </span>
+            </Link>
+          </div>
+        </header>
+
+        <div className="p-4 sm:p-6 lg:p-8 flex-1">{children}</div>
+      </main>
     </div>
   );
 }

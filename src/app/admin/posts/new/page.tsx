@@ -113,7 +113,7 @@ export default function NewPostPage() {
             name="postTitle"
             value={formData.postTitle}
             onChange={handleChange}
-            className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white font-medium"
+            className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white font-medium"
             placeholder="e.g. Master Guide to Kashmir Willow Bat Knocking"
             required
           />
@@ -129,7 +129,7 @@ export default function NewPostPage() {
             value={formData.shortDesc}
             onChange={handleChange}
             rows={3}
-            className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white"
+            className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white"
             placeholder="Brief summary of your post for preview cards..."
           />
         </div>
@@ -144,7 +144,7 @@ export default function NewPostPage() {
             value={formData.postDesc}
             onChange={handleChange}
             rows={12}
-            className="w-full p-3.5 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white font-mono text-xs leading-relaxed"
+            className="w-full p-3.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white font-mono text-xs leading-relaxed"
             placeholder="Write your article content here (you can use ### Headings, bullet points, etc.)..."
             required
           />
@@ -171,7 +171,7 @@ export default function NewPostPage() {
               </button>
             </div>
           ) : (
-            <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-2xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-750 transition">
+            <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-2xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
               <Upload className="w-8 h-8 text-gray-400 mb-2" />
               <p className="text-xs font-bold text-gray-700 dark:text-gray-300">
                 Click to upload cover image
@@ -199,7 +199,7 @@ export default function NewPostPage() {
           </button>
           <Link
             href="/admin/posts"
-            className="px-6 py-3.5 bg-gray-100 dark:bg-gray-750 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-bold rounded-xl transition text-center"
+            className="px-6 py-3.5 bg-gray-100 dark:bg-gray-900/60 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-bold rounded-xl transition text-center"
           >
             Cancel
           </Link>

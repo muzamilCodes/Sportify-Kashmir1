@@ -270,7 +270,7 @@ export default function AdminSettingsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* 1. Store Logo */}
-            <div className="p-4 bg-gray-50 dark:bg-gray-750 rounded-2xl border border-gray-200 dark:border-gray-700 flex flex-col justify-between">
+            <div className="p-4 bg-gray-50 dark:bg-gray-900/60 rounded-2xl border border-gray-200 dark:border-gray-700 flex flex-col justify-between">
               <div>
                 <label className="block text-xs font-bold uppercase text-gray-700 dark:text-gray-300 mb-1">
                   Store Logo
@@ -309,7 +309,7 @@ export default function AdminSettingsPage() {
             </div>
 
             {/* 2. Favicon / PWA Icon */}
-            <div className="p-4 bg-gray-50 dark:bg-gray-750 rounded-2xl border border-gray-200 dark:border-gray-700 flex flex-col justify-between">
+            <div className="p-4 bg-gray-50 dark:bg-gray-900/60 rounded-2xl border border-gray-200 dark:border-gray-700 flex flex-col justify-between">
               <div>
                 <label className="block text-xs font-bold uppercase text-gray-700 dark:text-gray-300 mb-1">
                   Favicon &amp; App Icon
@@ -487,7 +487,7 @@ export default function AdminSettingsPage() {
               value={settings.announcementText || ""}
               onChange={handleChange}
               placeholder="Optional announcement banner text (leave empty to hide)"
-              className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-medium text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+              className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-medium text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
             />
           </div>
         </div>
@@ -518,7 +518,7 @@ export default function AdminSettingsPage() {
                 name="siteName"
                 value={settings.siteName}
                 onChange={handleChange}
-                className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
                 required
               />
             </div>
@@ -529,7 +529,7 @@ export default function AdminSettingsPage() {
                 name="siteEmail"
                 value={settings.siteEmail}
                 onChange={handleChange}
-                className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
                 required
               />
             </div>
@@ -540,7 +540,7 @@ export default function AdminSettingsPage() {
                 name="sitePhone"
                 value={settings.sitePhone}
                 onChange={handleChange}
-                className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
               />
             </div>
             <div>
@@ -549,7 +549,7 @@ export default function AdminSettingsPage() {
                 name="currency"
                 value={settings.currency}
                 onChange={handleChange}
-                className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
               >
                 <option value="INR">INR (₹) — Indian Rupee</option>
                 <option value="USD">USD ($) — US Dollar</option>
@@ -562,7 +562,7 @@ export default function AdminSettingsPage() {
                 name="siteAddress"
                 value={settings.siteAddress}
                 onChange={handleChange}
-                className="w-full p-3 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+                className="w-full p-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
               />
             </div>
           </div>
@@ -589,7 +589,7 @@ export default function AdminSettingsPage() {
           <label className={`flex items-start gap-3.5 cursor-pointer p-4 rounded-2xl border transition-all ${
             settings.maintenanceMode
               ? "bg-amber-50 dark:bg-amber-950/30 border-amber-400"
-              : "bg-gray-50 dark:bg-gray-750 border-gray-200 dark:border-gray-700 hover:bg-gray-100"
+              : "bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 hover:bg-gray-100"
           }`}>
             <input
               type="checkbox"

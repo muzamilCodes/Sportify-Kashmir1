@@ -155,7 +155,7 @@ export default function AdminPostsPage() {
             placeholder="Search blog posts by title or summary..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-750 border border-gray-300 dark:border-gray-600 rounded-xl text-xs sm:text-sm outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white"
+            className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 rounded-xl text-xs sm:text-sm outline-none focus:ring-2 focus:ring-orange-500 text-gray-900 dark:text-white"
           />
         </div>
       </div>
@@ -183,7 +183,7 @@ export default function AdminPostsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-gray-50 dark:bg-gray-750 text-gray-600 dark:text-gray-300 font-bold uppercase text-[11px] border-b border-gray-200 dark:border-gray-700">
+              <thead className="bg-gray-50 dark:bg-gray-900/60 text-gray-600 dark:text-gray-300 font-bold uppercase text-[11px] border-b border-gray-200 dark:border-gray-700">
                 <tr>
                   <th className="p-4">Cover</th>
                   <th className="p-4">Article Title</th>
@@ -196,7 +196,7 @@ export default function AdminPostsPage() {
                 {filteredPosts.map((post) => (
                   <tr
                     key={post._id}
-                    className="hover:bg-gray-50 dark:hover:bg-gray-750/50 transition"
+                    className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
                   >
                     <td className="p-4">
                       {(() => {

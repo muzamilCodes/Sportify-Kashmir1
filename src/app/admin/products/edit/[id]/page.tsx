@@ -69,7 +69,8 @@ export default function EditProductPage() {
   const fetchProduct = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/product/get/${productId}?_t=${Date.now()}`, {
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${apiUrl}/product/get/${productId}?_t=${Date.now()}`, {
         cache: "no-store",
       });
       const result = await response.json();
@@ -141,7 +142,8 @@ export default function EditProductPage() {
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/category/all`);
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${apiUrl}/category/all`);
       const result = await response.json();
       if (result.success && result.data) {
         setCategories(result.data);
@@ -153,7 +155,8 @@ export default function EditProductPage() {
 
   const fetchBrands = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/brand/all`);
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+      const response = await fetch(`${apiUrl}/brand/all`);
       const result = await response.json();
       if (result.success && result.data) {
         setBrands(result.data);
@@ -328,8 +331,9 @@ export default function EditProductPage() {
       newFiles.forEach((file) => data.append("images", file));
 
       const token = localStorage.getItem("token");
-      
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/product/edit/${productId}`, {
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+      const response = await fetch(`${apiUrl}/product/edit/${productId}`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
