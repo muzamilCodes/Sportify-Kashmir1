@@ -29,7 +29,7 @@ export default async function HomePage() {
       : "http://localhost:4000")
   ).replace(/\/$/, "");
 
-  const [prodRes, catRes, reviewRes, brandRes, postRes, bannerRes] = await Promise.all([
+  const [prodRes, catRes, reviewRes, brandRes, postRes, bannerRes, publicSettingsRes] = await Promise.all([
     safeServerFetch<{ success: boolean; data?: HomeProduct[] | { items?: HomeProduct[] } }>(
       `${apiUrl}/product/getAll`
     ),
@@ -40,6 +40,9 @@ export default async function HomePage() {
     safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/brand/all`),
     safeServerFetch<{ success: boolean; posts?: any[]; data?: any[] }>(`${apiUrl}/posts/getAll`),
     safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/banners/public`),
+    safeServerFetch<{ success: boolean; data?: { flashSaleEndsAt?: string | null } }>(
+      `${apiUrl}/admin/public/settings`
+    ),
   ]);
 
   const rawProducts: HomeProduct[] = Array.isArray(prodRes?.data)
@@ -94,6 +97,10 @@ export default async function HomePage() {
 
   const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
 
+  const initialFlashSaleEndsAt = publicSettingsRes?.data?.flashSaleEndsAt
+    ? String(publicSettingsRes.data.flashSaleEndsAt)
+    : null;
+
   return (
     <div className="space-y-8 sm:space-y-12 md:space-y-16 lg:space-y-20 pb-10 sm:pb-16">
       {/* 1. Clean Decathlon-Inspired Hero Showcase featuring live store products */}
@@ -119,6 +126,7 @@ export default async function HomePage() {
             initialProducts={initialProducts}
             initialCategories={initialCategories}
             initialBrands={initialBrands}
+            initialFlashSaleEndsAt={initialFlashSaleEndsAt}
           />
         </Suspense>
 

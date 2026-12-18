@@ -17,6 +17,7 @@ import { calculateProductPricing } from "@/lib/storeConfig";
 
 interface FlashDealsMarqueeProps {
   products: HomeProduct[];
+  flashSaleEndsAt?: string | null;
   handleAddToCart: (productId: string, e: React.MouseEvent) => void;
 }
 
@@ -28,13 +29,14 @@ function formatRemaining(msLeft: number | null): string {
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
   if (days > 0) {
-    return `${days}d ${String(hrs).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m`;
+    return `${days}d ${String(hrs).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
   }
   return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export default function FlashDealsMarquee({
   products,
+  flashSaleEndsAt = null,
   handleAddToCart,
 }: FlashDealsMarqueeProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -52,13 +54,31 @@ export default function FlashDealsMarquee({
     return () => clearInterval(interval);
   }, []);
 
-  // Filter live: once a deal's saleEndsAt passes nowMs, drop it immediately
+  // Determine the single unified Flash Deal expiry timestamp
+  const sharedEndMs = useMemo(() => {
+    if (flashSaleEndsAt) {
+      const parsed = new Date(flashSaleEndsAt).getTime();
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    const productEnd = products.find((p) => p.saleEndsAt)?.saleEndsAt;
+    if (productEnd) {
+      const parsed = new Date(productEnd).getTime();
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return null;
+  }, [flashSaleEndsAt, products]);
+
+  // If the single shared Flash Deal timer has ended, ALL Flash Deals vanish immediately
+  const isGlobalExpired =
+    sharedEndMs !== null && nowMs !== null && sharedEndMs <= nowMs;
+
   const activeProducts = useMemo(() => {
+    if (isGlobalExpired) return [];
     if (nowMs === null) {
       return products.filter((p) => p.onSale === true);
     }
     return products.filter((p) => isActiveFlashDeal(p, nowMs));
-  }, [products, nowMs]);
+  }, [products, nowMs, isGlobalExpired]);
 
   const shouldLoop = activeProducts.length >= 2;
   const chunkRepeats = shouldLoop ? Math.max(1, Math.ceil(8 / activeProducts.length)) : 1;
@@ -66,14 +86,6 @@ export default function FlashDealsMarquee({
     ? Array.from({ length: chunkRepeats }, () => activeProducts).flat()
     : activeProducts;
   const marqueeItems = shouldLoop ? [...chunk, ...chunk] : activeProducts;
-
-  // Earliest active expiry timestamp across timed Flash Deals
-  const nearestEndMs = useMemo(() => {
-    const ends = activeProducts
-      .map((p) => (p.saleEndsAt ? new Date(p.saleEndsAt).getTime() : NaN))
-      .filter((t) => Number.isFinite(t));
-    return ends.length > 0 ? Math.min(...ends) : null;
-  }, [activeProducts]);
 
   useEffect(() => {
     if (!shouldLoop) return;
@@ -123,8 +135,8 @@ export default function FlashDealsMarquee({
   if (activeProducts.length === 0) return null;
 
   const headerCountdown =
-    nearestEndMs !== null && nowMs !== null
-      ? formatRemaining(Math.max(0, nearestEndMs - nowMs))
+    sharedEndMs !== null && nowMs !== null
+      ? formatRemaining(Math.max(0, sharedEndMs - nowMs))
       : null;
 
   const handleStepScroll = (direction: "left" | "right") => {
@@ -164,6 +176,7 @@ export default function FlashDealsMarquee({
           {headerCountdown && (
             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0F172A] dark:bg-slate-900 text-white text-[10px] font-semibold border border-slate-800">
               <Clock size={11} className="text-orange-400 shrink-0" />
+              <span className="text-slate-300 hidden xs:inline">Ends in</span>
               <span className="font-mono font-bold text-orange-400 tracking-wider">
                 {headerCountdown}
               </span>
@@ -227,11 +240,6 @@ export default function FlashDealsMarquee({
           const pricing = calculateProductPricing(product.price, product.discount);
           const discountPercent = Number(product.discount || 0);
           const isClone = index >= activeProducts.length;
-          const itemEndMs = product.saleEndsAt ? new Date(product.saleEndsAt).getTime() : NaN;
-          const itemTimeLabel =
-            nowMs !== null && Number.isFinite(itemEndMs) && itemEndMs > nowMs
-              ? formatRemaining(itemEndMs - nowMs)
-              : null;
 
           return (
             <div
@@ -251,11 +259,6 @@ export default function FlashDealsMarquee({
                   {discountPercent > 0 && (
                     <span className="absolute top-1.5 left-1.5 bg-[#F97316] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none">
                       -{discountPercent}%
-                    </span>
-                  )}
-                  {itemTimeLabel && (
-                    <span className="absolute bottom-1.5 right-1.5 bg-[#0F172A]/85 text-orange-300 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded leading-none">
-                      {itemTimeLabel}
                     </span>
                   )}
                 </div>

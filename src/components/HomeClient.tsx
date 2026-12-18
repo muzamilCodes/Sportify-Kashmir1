@@ -64,6 +64,7 @@ interface HomeClientProps {
   initialCategories?: any[];
   initialPosts?: any[];
   initialBrands?: HomeBrand[];
+  initialFlashSaleEndsAt?: string | null;
 }
 
 function deriveSections(rawList: HomeProduct[]) {
@@ -138,6 +139,7 @@ export default function HomeClient({
   initialCategories = [],
   initialPosts = [],
   initialBrands = [],
+  initialFlashSaleEndsAt = null,
 }: HomeClientProps) {
   const router = useRouter();
   const { t } = useLanguage();
@@ -148,6 +150,7 @@ export default function HomeClient({
   const [featuredProducts, setFeaturedProducts] = useState<HomeProduct[]>(initialSections.featuredProducts);
   const [proGearProducts, setProGearProducts] = useState<HomeProduct[]>(initialSections.proGearProducts);
   const [saleProducts, setSaleProducts] = useState<HomeProduct[]>(initialSections.saleProducts);
+  const [flashSaleEndsAt, setFlashSaleEndsAt] = useState<string | null>(initialFlashSaleEndsAt);
   const [brands, setBrands] = useState<HomeBrand[]>(initialBrands);
   const [loading, setLoading] = useState<boolean>(initialProducts.length === 0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -221,11 +224,14 @@ export default function HomeClient({
         }
       }, 1500);
 
-      // Sync active Flash Deals directly so admin changes & expirations reflect immediately
+      // Sync active Flash Deals & shared timer directly so admin changes reflect immediately
       fetch(`${API_URL}/product/sale?_t=${Date.now()}`, { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
           if (json?.success && Array.isArray(json.data)) {
+            if ("flashSaleEndsAt" in json) {
+              setFlashSaleEndsAt(json.flashSaleEndsAt ? String(json.flashSaleEndsAt) : null);
+            }
             const active = json.data.filter(
               (p: HomeProduct) => isProductInStock(p) && isActiveFlashDeal(p)
             );
@@ -337,6 +343,7 @@ export default function HomeClient({
       {!loading && saleProducts.length > 0 && (
         <FlashDealsMarquee
           products={saleProducts}
+          flashSaleEndsAt={flashSaleEndsAt}
           handleAddToCart={handleAddToCart}
         />
       )}

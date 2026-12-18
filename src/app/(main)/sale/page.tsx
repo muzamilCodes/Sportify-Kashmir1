@@ -41,6 +41,8 @@ export default function SalePage() {
   const [priceRange, setPriceRange] = useState({ min: 0, max: 50000 });
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [flashSaleEndsAt, setFlashSaleEndsAt] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -58,6 +60,23 @@ export default function SalePage() {
     if (!discount || discount <= 0) return price;
     return price - (price * discount) / 100;
   };
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!flashSaleEndsAt || nowMs === null) return;
+    if (new Date(flashSaleEndsAt).getTime() <= nowMs) {
+      setProducts([]);
+      setFilteredProducts([]);
+      setFlashSaleEndsAt(null);
+    }
+  }, [flashSaleEndsAt, nowMs]);
 
   useEffect(() => {
     fetchSaleProducts();
@@ -82,6 +101,9 @@ export default function SalePage() {
           const json = await res.json();
           if (json.success && json.data) {
             rawList = Array.isArray(json.data) ? json.data : json.data?.items || [];
+            if (json.flashSaleEndsAt) {
+              setFlashSaleEndsAt(String(json.flashSaleEndsAt));
+            }
           }
         }
       } catch (err) {
@@ -238,6 +260,23 @@ export default function SalePage() {
           <p className="text-[14px] sm:text-[16px] text-red-100 max-w-xl mx-auto">
             Save up to 50% on authentic sports gear with Kashmir-wide express delivery
           </p>
+          {flashSaleEndsAt && nowMs !== null && new Date(flashSaleEndsAt).getTime() > nowMs && (() => {
+            const totalSec = Math.floor((new Date(flashSaleEndsAt).getTime() - nowMs) / 1000);
+            const days = Math.floor(totalSec / 86400);
+            const hrs = Math.floor((totalSec % 86400) / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            const timeText = days > 0
+              ? `${days}d ${String(hrs).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`
+              : `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+            return (
+              <div className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/75 text-white text-xs sm:text-sm font-bold border border-white/20">
+                <Clock size={14} className="text-orange-300" />
+                <span>Ends in</span>
+                <span className="font-mono text-orange-300">{timeText}</span>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
