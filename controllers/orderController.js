@@ -12,6 +12,7 @@ const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNo
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
 const { calculateCouponDiscount, markCouponUsed, calculateShippingCharge } = require("../utilities/couponHelper");
+const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const {
   generateTrackingMetadata,
   getDefaultLocationForStatus,
@@ -258,11 +259,11 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       });
     }
 
-    // 🔒 Permanent Lock: Status of delivered and cancelled orders cannot be modified!
+    // 🔒 Delivered orders can only be cancelled via 4-digit OTP verification
     if (currentStatus === "delivered") {
       return res.status(400).json({
         success: false,
-        message: "This order is already delivered. Its status cannot be changed.",
+        message: "Please verify the 4-digit OTP to cancel a delivered order.",
       });
     }
 
@@ -1035,8 +1036,26 @@ function maskEmail(email) {
   return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
 }
 
+function validatePostDeliveryOtpCancellation(order, actingUser) {
+  if (actingUser?.isAdmin) return null;
+  const policy = getReturnPolicyEligibility(order);
+  if (!policy.isWithinReturnWindow) {
+    return `Your 7-day cancellation & return window expired on ${
+      policy.returnDeadline ? policy.returnDeadline.toLocaleDateString("en-IN") : "an earlier date"
+    }. This order can no longer be cancelled.`;
+  }
+  const hasReturnableItem =
+    !Array.isArray(order.products) ||
+    order.products.length === 0 ||
+    order.products.some((item) => item?.productId?.returnPolicy !== "not_returnable");
+  if (!hasReturnableItem) {
+    return "Items in this order are marked under Not Return Policy and cannot be cancelled after delivery.";
+  }
+  return null;
+}
+
 /**
- * 4-Digit Delivery Rejection OTP System (Flipkart Style)
+ * 4-Digit Delivery Rejection / Post-Delivery Cancellation OTP System (Flipkart Style)
  * 1. Generate & send 4-digit OTP to customer's registered email
  */
 exports.sendDeliveryRejectionOtp = async (req, res) => {
@@ -1048,7 +1067,8 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
 
     const order = await Order.findById(orderId)
       .populate("userId", "username email mobile")
-      .populate("shippingAddress", "firstName lastName email mobile");
+      .populate("shippingAddress", "firstName lastName email mobile")
+      .populate("products.productId", "name returnPolicy");
 
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
@@ -1061,11 +1081,15 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
     }
 
     const currentStatus = normalizeOrderStatus(order.orderStatus);
-    if (currentStatus === "delivered") {
-      return res.status(400).json({ success: false, message: "Cannot reject an order that has already been delivered" });
+    const isPostDelivery = currentStatus === "delivered";
+    if (currentStatus === "cancelled") {
+      return res.status(400).json({ success: false, message: "Order is already cancelled" });
     }
-    if (currentStatus === "cancelled" && order.rejectionDetails?.isRejected) {
-      return res.status(400).json({ success: false, message: "Order is already rejected" });
+    if (isPostDelivery) {
+      const restrictionMsg = validatePostDeliveryOtpCancellation(order, actingUser);
+      if (restrictionMsg) {
+        return res.status(400).json({ success: false, message: restrictionMsg });
+      }
     }
 
     // Generate cryptographically secure 4-digit numeric OTP (1000 - 9999)
@@ -1078,7 +1102,11 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
       attempts: 0,
       isUsed: false,
       requestedAt: new Date(),
-      reason: reason || "Customer declined delivery at doorstep",
+      reason:
+        reason ||
+        (isPostDelivery
+          ? "Customer requested cancellation after delivery"
+          : "Customer declined delivery at doorstep"),
     };
 
     await order.save();
@@ -1098,7 +1126,7 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
     if (!customerEmail) {
       return res.status(400).json({
         success: false,
-        message: "No customer email found for this order to send the rejection OTP",
+        message: "No customer email found for this order to send the cancellation OTP",
       });
     }
 
@@ -1109,16 +1137,19 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
       order.rejectionOtp.reason
     );
 
+    const subjectLabel = isPostDelivery ? "Order Cancellation OTP" : "Delivery Rejection OTP";
     const emailSent = await sendEmail(
       customerEmail,
-      `🔐 Delivery Rejection OTP (${rejectionCode}) for Order #${order._id.toString().slice(-8)}`,
+      `🔐 ${subjectLabel} (${rejectionCode}) for Order #${order._id.toString().slice(-8)}`,
       emailHtml,
       { priority: "high" }
     );
 
     return res.status(200).json({
       success: true,
-      message: "4-digit rejection OTP sent successfully to customer's email",
+      message: isPostDelivery
+        ? "4-digit cancellation OTP sent successfully to customer's email"
+        : "4-digit rejection OTP sent successfully to customer's email",
       expiresAt: expiresAt,
       maskedEmail: maskEmail(customerEmail),
       emailDelivered: Boolean(emailSent),
@@ -1130,8 +1161,8 @@ exports.sendDeliveryRejectionOtp = async (req, res) => {
 };
 
 /**
- * 4-Digit Delivery Rejection OTP System (Flipkart Style)
- * 2. Verify 4-digit OTP provided by customer to delivery partner
+ * 4-Digit Delivery Rejection / Post-Delivery Cancellation OTP System (Flipkart Style)
+ * 2. Verify 4-digit OTP to confirm cancellation or doorstep rejection
  */
 exports.verifyDeliveryRejectionOtp = async (req, res) => {
   try {
@@ -1145,7 +1176,8 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
 
     const order = await Order.findById(orderId)
       .populate("userId", "username email mobile")
-      .populate("shippingAddress", "firstName lastName email mobile");
+      .populate("shippingAddress", "firstName lastName email mobile")
+      .populate("products.productId", "name returnPolicy");
 
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
@@ -1158,21 +1190,28 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
     }
 
     const currentStatus = normalizeOrderStatus(order.orderStatus);
-    if (currentStatus === "delivered") {
-      return res.status(400).json({ success: false, message: "Cannot reject an order that has already been delivered" });
+    const isPostDelivery = currentStatus === "delivered";
+    if (currentStatus === "cancelled") {
+      return res.status(400).json({ success: false, message: "Order is already cancelled" });
+    }
+    if (isPostDelivery) {
+      const restrictionMsg = validatePostDeliveryOtpCancellation(order, actingUser);
+      if (restrictionMsg) {
+        return res.status(400).json({ success: false, message: restrictionMsg });
+      }
     }
 
     if (!order.rejectionOtp || !order.rejectionOtp.code) {
       return res.status(400).json({
         success: false,
-        message: "No rejection OTP has been requested for this order. Please request an OTP first.",
+        message: "No cancellation OTP has been requested for this order. Please request an OTP first.",
       });
     }
 
     if (order.rejectionOtp.isUsed) {
       return res.status(400).json({
         success: false,
-        message: "This rejection OTP has already been used. Please request a new OTP if needed.",
+        message: "This OTP has already been used. Please request a new OTP if needed.",
       });
     }
 
@@ -1180,7 +1219,7 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
     if (new Date() > new Date(order.rejectionOtp.expiresAt)) {
       return res.status(400).json({
         success: false,
-        message: "Rejection OTP has expired (5-minute limit). Please generate a new OTP.",
+        message: "OTP has expired (5-minute limit). Please generate a new OTP.",
         expired: true,
       });
     }
@@ -1221,23 +1260,27 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
     const finalReason =
       rejectionReason ||
       order.rejectionOtp.reason ||
-      "Customer refused delivery at doorstep";
+      (isPostDelivery
+        ? "Customer cancelled order after delivery"
+        : "Customer refused delivery at doorstep");
 
     order.rejectionDetails = {
       isRejected: true,
       rejectedAt: new Date(),
       reason: finalReason,
       rejectedWithOtp: true,
-      rejectedByRole: "delivery_partner",
+      rejectedByRole: actingUser?.isAdmin ? "delivery_partner" : "customer",
     };
 
     order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
     order.statusHistory.push({
       status: "cancelled",
       changedAt: new Date(),
-      changedByRole: "admin",
+      changedByRole: actingUser?.isAdmin ? "admin" : "customer",
       changedByUser: req.userId,
-      note: `Rejected at Delivery: ${finalReason} (Verified with 4-digit Customer OTP)`,
+      note: isPostDelivery
+        ? `Cancelled after delivery: ${finalReason} (Verified with 4-digit Customer OTP)`
+        : `Rejected at Delivery: ${finalReason} (Verified with 4-digit Customer OTP)`,
     });
 
     // Release reserved inventory
@@ -1246,7 +1289,7 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
     await order.save();
     void publishOrderUpdate(Order, order._id);
 
-    // Send Rejection Confirmation Email to customer (non-blocking)
+    // Send Cancellation/Rejection Confirmation Email to customer (non-blocking)
     const customerEmail =
       order.shippingAddress?.email ||
       order.guestAddress?.email ||
@@ -1266,20 +1309,24 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
             customerName,
             finalReason
           );
-          await sendEmail(
-            customerEmail,
-            `❌ Order #${order._id.toString().slice(-8)} Marked as Rejected at Delivery`,
-            confirmHtml
-          );
+          const confirmSubject = isPostDelivery
+            ? `❌ Order #${order._id.toString().slice(-8)} Cancelled After Delivery (OTP Verified)`
+            : `❌ Order #${order._id.toString().slice(-8)} Marked as Rejected at Delivery`;
+          await sendEmail(customerEmail, confirmSubject, confirmHtml);
         } catch (e) {
           console.warn("Failed to send rejection confirmation email:", e.message);
         }
       });
     }
 
+    const isPaidPrepaid = order.paymentMethod !== "cod" && order.paymentStatus === "paid";
     return res.status(200).json({
       success: true,
-      message: "Order successfully rejected and cancelled with verified 4-digit OTP",
+      message: isPostDelivery
+        ? `Order cancelled after delivery with verified 4-digit OTP.${
+            isPaidPrepaid ? " Please wait 24 hours — we will send the refund to your account." : ""
+          }`
+        : "Order successfully rejected and cancelled with verified 4-digit OTP",
       order,
     });
   } catch (error) {

@@ -2,7 +2,7 @@ const Return = require("../models/returnModel");
 const { Refund } = require("../models/refundModel");
 const { Payment } = require("../models/paymentModel");
 const Order = require("../models/orderModel");
-const { createNotification } = require("../utilities/notificationService");
+const { createNotification, sendUserRefundNotification } = require("../utilities/notificationService");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const { publishOrderUpdate } = require("../utilities/orderLiveHub");
 
@@ -119,9 +119,10 @@ exports.requestReturn = async (req, res) => {
       refundAmount: normalizedType === "replacement" ? 0 : computedRefundAmount,
     });
 
+    let createdRefundDoc = null;
     if (normalizedType !== "replacement") {
       const paymentDoc = await Payment.findOne({ orderId: order._id }).select("_id").lean().catch(() => null);
-      const refundDoc = await Refund.create({
+      createdRefundDoc = await Refund.create({
         orderId: order._id,
         orderNumber: order.orderId || order._id.toString().slice(-8),
         returnId: newReturn._id,
@@ -134,7 +135,7 @@ exports.requestReturn = async (req, res) => {
         reason: String(reason).trim(),
         notes: description ? String(description).trim() : `${normalizedType} requested within 7-day policy`,
       });
-      newReturn.refundId = refundDoc._id;
+      newReturn.refundId = createdRefundDoc._id;
       await newReturn.save();
 
       order.refundStatus = "requested";
@@ -160,9 +161,22 @@ exports.requestReturn = async (req, res) => {
       data: { returnId: newReturn._id, orderId: order._id },
     }).catch(() => {});
 
+    if (normalizedType !== "replacement") {
+      void sendUserRefundNotification({
+        userId,
+        order,
+        refund: createdRefundDoc,
+        returnDoc: newReturn,
+        status: "requested",
+      });
+    }
+
     return res.status(201).json({
       success: true,
-      message: `${label} request submitted successfully within your 7-day return window. Our team will review it within 24 hours.`,
+      message:
+        normalizedType === "replacement"
+          ? `${label} request submitted successfully within your 7-day return window. Our team will review it within 24 hours.`
+          : `${label} request submitted! Please wait 24 hours — we have emailed your confirmation and will send the refund to your account.`,
       data: newReturn,
     });
   } catch (error) {
@@ -254,6 +268,7 @@ exports.updateReturnStatus = async (req, res) => {
     await returnDoc.save();
 
     // Sync linked Refund record & Order refund status
+    let syncedRefund = null;
     if (returnDoc.type !== "replacement") {
       const linkedRefund =
         (returnDoc.refundId && (await Refund.findById(returnDoc.refundId))) ||
@@ -276,6 +291,7 @@ exports.updateReturnStatus = async (req, res) => {
         if (adminNote !== undefined) linkedRefund.notes = String(adminNote).trim();
         if (refundAmount !== undefined) linkedRefund.amount = Number(refundAmount);
         await linkedRefund.save();
+        syncedRefund = linkedRefund;
       }
 
       if (returnDoc.orderId) {
@@ -316,28 +332,37 @@ exports.updateReturnStatus = async (req, res) => {
       }
     }
 
-    // Notify Customer in-app
+    // Notify Customer (In-App + Email for refund statuses)
     if (returnDoc.userId) {
-      const statusTitle =
-        status === "approved"
-          ? "✅ Return Request Approved"
-          : status === "rejected"
-          ? "❌ Return Request Rejected"
-          : status === "refunded"
-          ? "💳 Refund Processed"
-          : status === "replaced"
-          ? "📦 Replacement Dispatched"
-          : `Return Status: ${status}`;
+      if (returnDoc.type !== "replacement" && status !== "replaced") {
+        void sendUserRefundNotification({
+          userId: returnDoc.userId._id || returnDoc.userId,
+          user: typeof returnDoc.userId === "object" ? returnDoc.userId : null,
+          refund: syncedRefund,
+          returnDoc,
+          status: status || returnDoc.status,
+          note: adminNote,
+        });
+      } else {
+        const statusTitle =
+          status === "approved"
+            ? "✅ Return Request Approved"
+            : status === "rejected"
+            ? "❌ Return Request Rejected"
+            : status === "replaced"
+            ? "📦 Replacement Dispatched"
+            : `Return Status: ${status}`;
 
-      await createNotification({
-        recipientType: "user",
-        userId: returnDoc.userId._id || returnDoc.userId,
-        title: statusTitle,
-        message: `Your ${returnDoc.type} for order #${returnDoc.orderNumber} is now: ${status}. ${adminNote ? "Note: " + adminNote : ""}`,
-        type: "order_status",
-        link: `/orders/${returnDoc.orderId}`,
-        data: { orderId: returnDoc.orderId, returnId: returnDoc._id, status },
-      }).catch(() => {});
+        await createNotification({
+          recipientType: "user",
+          userId: returnDoc.userId._id || returnDoc.userId,
+          title: statusTitle,
+          message: `Your ${returnDoc.type} for order #${returnDoc.orderNumber} is now: ${status}. ${adminNote ? "Note: " + adminNote : ""}`,
+          type: "order_status",
+          link: `/orders/${returnDoc.orderId}`,
+          data: { orderId: returnDoc.orderId, returnId: returnDoc._id, status },
+        }).catch(() => {});
+      }
     }
 
     return res.status(200).json({

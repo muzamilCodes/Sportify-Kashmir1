@@ -243,7 +243,10 @@ async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus) {
       },
       cancelled: {
         title: `❌ Order Cancelled (#${orderId})`,
-        message: `Order #${orderId} has been cancelled. Contact support if you need help.`,
+        message:
+          order.paymentMethod !== "cod" && order.paymentStatus === "paid"
+            ? `Order #${orderId} has been cancelled. Since this was a prepaid order, please wait 24 hours — we will send the refund to your account.`
+            : `Order #${orderId} has been cancelled. Contact support if you need help.`,
         subject: `Order #${orderId} Cancelled - Sportify Kashmir`,
       },
     };
@@ -477,6 +480,181 @@ async function sendFlashSaleAnnouncement({
   }
 }
 
+/**
+ * 8. User Refund Notification (In-App + Branded Email with 24-hour refund guidance)
+ */
+const REFUND_NOTIFICATION_TEMPLATES = {
+  requested: {
+    subjectPrefix: "Refund Request Received - Wait 24 Hours",
+    title: "⏳ Refund Request Received",
+    calloutTitle: "Wait 24 Hours — Refund Request Received",
+    buildMessage: ({ amountText, orderNumber }) =>
+      `We have received your refund request of ₹${amountText} for order #${orderNumber}. Please wait 24 hours — we will send the refund to your account.`,
+    buildCallout: ({ amountText }) =>
+      `Wait 24 hours, we will send the refund of ₹${amountText} to your account after quick verification.`,
+  },
+  processing: {
+    subjectPrefix: "Refund Approved & In Progress - Wait 24 Hours",
+    title: "⏳ Refund Approved & In Progress",
+    calloutTitle: "Wait 24 Hours — Refund On The Way",
+    buildMessage: ({ amountText, orderNumber }) =>
+      `Your refund of ₹${amountText} for order #${orderNumber} has been approved and is processing. Please wait 24 hours — we will send the refund to your account.`,
+    buildCallout: ({ amountText }) =>
+      `Wait 24 hours, we will send the refund of ₹${amountText} directly to your account.`,
+  },
+  processed: {
+    subjectPrefix: "Refund Sent to Your Account",
+    title: "💳 Refund Completed",
+    calloutTitle: "✅ Refund Sent",
+    buildMessage: ({ amountText, orderNumber }) =>
+      `Your refund of ₹${amountText} for order #${orderNumber} has been processed and sent to your account.`,
+    buildCallout: ({ amountText }) =>
+      `₹${amountText} has been sent to your account. If it has not appeared yet, please allow a few hours for your bank/UPI app to update.`,
+  },
+  failed: {
+    subjectPrefix: "Refund Delayed",
+    title: "⚠️ Refund Processing Delayed",
+    calloutTitle: "Support Reviewing Refund",
+    buildMessage: ({ amountText, orderNumber }) =>
+      `There was a temporary issue sending your refund of ₹${amountText} for order #${orderNumber}. Please wait 24 hours while our team resolves it or contact +91 9682645127.`,
+    buildCallout: () =>
+      `Our finance team has been alerted and will retry sending the refund to your account.`,
+  },
+  cancelled: {
+    subjectPrefix: "Refund Request Cancelled",
+    title: "❌ Refund Request Cancelled",
+    calloutTitle: "Refund Request Closed",
+    buildMessage: ({ amountText, orderNumber, noteText }) =>
+      `Your refund request of ₹${amountText} for order #${orderNumber} was cancelled.${noteText ? ` Reason: ${noteText}` : ""}`,
+    buildCallout: ({ noteText }) =>
+      noteText ? `Note: ${noteText}` : `Please contact support at +91 9682645127 if you have questions.`,
+  },
+};
+
+function normalizeRefundEmailStatus(rawStatus) {
+  const s = String(rawStatus || "requested").trim().toLowerCase();
+  if (["approved", "picked_up", "received", "processing"].includes(s)) return "processing";
+  if (["refunded", "processed"].includes(s)) return "processed";
+  if (["rejected", "cancelled"].includes(s)) return "cancelled";
+  if (s === "failed") return "failed";
+  return "requested";
+}
+
+async function sendUserRefundNotification({
+  userId = null,
+  user = null,
+  order = null,
+  refund = null,
+  returnDoc = null,
+  status = "requested",
+  note = "",
+} = {}) {
+  try {
+    const normalizedStatus = normalizeRefundEmailStatus(status || refund?.status || returnDoc?.status);
+    const resolvedOrderId = order?._id || refund?.orderId?._id || refund?.orderId || returnDoc?.orderId?._id || returnDoc?.orderId;
+    const resolvedUserId =
+      user?._id ||
+      (typeof userId === "object" && userId?._id ? userId._id : userId) ||
+      order?.userId?._id ||
+      (typeof order?.userId === "string" || order?.userId?.toString ? order?.userId : null) ||
+      refund?.userId?._id ||
+      refund?.userId ||
+      returnDoc?.userId?._id ||
+      returnDoc?.userId;
+
+    let resolvedOrder = order;
+    if (resolvedOrderId && (!resolvedOrder || !resolvedOrder.shippingAddress || !resolvedOrder.userId?.email)) {
+      const fetchedOrder = await Order.findById(resolvedOrderId)
+        .populate("userId", "username email")
+        .populate("shippingAddress", "email firstName")
+        .lean()
+        .catch(() => null);
+      if (fetchedOrder) resolvedOrder = fetchedOrder;
+    }
+
+    let resolvedUser = typeof user === "object" && user?.email ? user : resolvedOrder?.userId;
+    if ((!resolvedUser || !resolvedUser.email) && resolvedUserId) {
+      resolvedUser = await User.findById(resolvedUserId).select("username email").lean().catch(() => null);
+    }
+
+    const recipientEmail =
+      resolvedUser?.email ||
+      resolvedOrder?.shippingAddress?.email ||
+      resolvedOrder?.guestAddress?.email ||
+      "";
+    const customerName =
+      resolvedUser?.username ||
+      resolvedOrder?.shippingAddress?.firstName ||
+      resolvedOrder?.guestAddress?.fullName ||
+      "Customer";
+    const orderNumber =
+      refund?.orderNumber ||
+      returnDoc?.orderNumber ||
+      resolvedOrder?.orderId ||
+      (resolvedOrderId ? String(resolvedOrderId).slice(-8) : "N/A");
+    const rawAmount = Number(
+      refund?.amount ?? returnDoc?.refundAmount ?? resolvedOrder?.refundAmount ?? resolvedOrder?.orderValue ?? 0
+    );
+    const amountText = rawAmount.toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const noteText = String(note || refund?.notes || returnDoc?.adminNote || "").trim();
+
+    const copy = REFUND_NOTIFICATION_TEMPLATES[normalizedStatus] || REFUND_NOTIFICATION_TEMPLATES.requested;
+    const message = copy.buildMessage({ amountText, orderNumber, noteText });
+    const calloutText = copy.buildCallout({ amountText, orderNumber, noteText });
+
+    if (resolvedUserId) {
+      await createNotification({
+        recipientType: "user",
+        userId: resolvedUserId,
+        title: `${copy.title} (#${orderNumber})`,
+        message,
+        type: "order_status",
+        link: resolvedOrderId ? `/orders/${resolvedOrderId}` : "/orders",
+        data: {
+          orderId: resolvedOrderId,
+          refundId: refund?._id,
+          returnId: returnDoc?._id,
+          status: normalizedStatus,
+        },
+      }).catch(() => {});
+    }
+
+    let emailSent = false;
+    if (recipientEmail) {
+      const subject = `${copy.subjectPrefix} (#${orderNumber}) - Sportify Kashmir`;
+      const emailHtml = sendEmail.getRefundStatusTemplate({
+        orderNumber,
+        orderDbId: resolvedOrderId ? String(resolvedOrderId) : "",
+        customerName,
+        amount: rawAmount,
+        status: normalizedStatus,
+        title: copy.title,
+        message,
+        calloutTitle: copy.calloutTitle,
+        calloutText,
+        productName: returnDoc?.productName || "",
+        reason: refund?.reason || returnDoc?.reason || "",
+        note: noteText,
+      });
+
+      emailSent = await sendEmail(recipientEmail, subject, emailHtml).catch((err) => {
+        console.warn(`[notificationService] Refund email failed (${recipientEmail}):`, err.message);
+        return false;
+      });
+    } else {
+      console.warn(`[notificationService] Refund email skipped: no email for order #${orderNumber}`);
+    }
+
+    return { emailSent, recipientEmail, status: normalizedStatus };
+  } catch (error) {
+    console.error("[notificationService] sendUserRefundNotification error:", error.message);
+    return { emailSent: false, error: error.message };
+  }
+}
+
 module.exports = {
   createNotification,
   sendAdminNewUserNotification,
@@ -486,5 +664,6 @@ module.exports = {
   sendUserWelcomeNotification,
   broadcastAnnouncement,
   sendFlashSaleAnnouncement,
+  sendUserRefundNotification,
   getAdminEmails,
 };

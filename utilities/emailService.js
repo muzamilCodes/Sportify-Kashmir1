@@ -528,8 +528,8 @@ class EnhancedEmailService {
                     <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; border-radius: 8px; padding: 12px 16px; margin: 0 auto 24px auto; text-align: left;">
                       <p style="color: #991b1b; font-size: 13px; font-weight: 600; margin: 0 0 4px 0;">⏰ Valid for 5 Minutes Only</p>
                       <p style="color: #7f1d1d; font-size: 12px; margin: 0; line-height: 1.5;">
-                        • Share this 4-digit code with the delivery executive <strong>ONLY</strong> if you want to decline/reject this order.<br>
-                        • If you did <strong>NOT</strong> request to reject this delivery, do not share this code and accept your package normally.
+                        • Enter this 4-digit code yourself or share it with the delivery executive <strong>ONLY</strong> if you want to cancel/reject this order.<br>
+                        • If you did <strong>NOT</strong> request to cancel this order, do not share this code.
                       </p>
                     </div>
 
@@ -617,7 +617,7 @@ class EnhancedEmailService {
                     <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 14px; margin-bottom: 24px;">
                       <p style="color: #065f46; font-size: 13px; font-weight: 600; margin: 0 0 4px 0;">💳 Prepaid Refund Notice</p>
                       <p style="color: #047857; font-size: 12px; margin: 0; line-height: 1.5;">
-                        Since this was a prepaid order, our finance team will initiate your refund to the original payment method within 3-5 business days.
+                        Since this was a prepaid order, please wait 24 hours — we will send the refund to your account.
                       </p>
                     </div>
                     ` : ''}
@@ -999,6 +999,134 @@ class EnhancedEmailService {
       </html>
     `;
   }
+
+  /**
+   * Customer Refund Status / 24-Hour Refund Timeline Email Template
+   */
+  getRefundStatusTemplate(details = {}) {
+    const esc = (val) =>
+      String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const {
+      orderNumber = "N/A",
+      orderDbId = "",
+      customerName = "Customer",
+      amount = 0,
+      status = "requested",
+      title = "Refund Request Received",
+      message = "Wait 24 hours — we will send the refund to your account.",
+      calloutTitle = "Wait 24 Hours",
+      calloutText = "Please wait 24 hours, we will send the refund directly to your account.",
+      productName = "",
+      reason = "",
+      note = "",
+    } = details;
+
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    const orderUrl = `${frontendUrl}/orders/${orderDbId || ""}`;
+    const amountFormatted = Number(amount || 0).toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const isRejectedOrCancelled = ["cancelled", "rejected", "failed"].includes(status);
+    const isCompleted = ["processed", "refunded"].includes(status);
+    const calloutBg = isRejectedOrCancelled
+      ? "#fef2f2"
+      : isCompleted
+      ? "#ecfdf5"
+      : "#fff7ed";
+    const calloutBorder = isRejectedOrCancelled
+      ? "#fecaca"
+      : isCompleted
+      ? "#a7f3d0"
+      : "#fed7aa";
+    const calloutTextColor = isRejectedOrCancelled
+      ? "#991b1b"
+      : isCompleted
+      ? "#065f46"
+      : "#9a3412";
+
+    return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${esc(title)} - Sportify Kashmir</title>
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; padding: 30px 10px;">
+          <tr>
+            <td align="center">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0;">
+                <tr>
+                  <td style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); padding: 28px 24px; text-align: center;">
+                    <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800;">Sportify Kashmir</h1>
+                    <p style="color: rgba(255,255,255,0.92); margin: 6px 0 0 0; font-size: 13px;">Refund &amp; Return Update</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 30px 26px;">
+                    <p style="color: #334155; font-size: 15px; margin: 0 0 10px 0;">Hello <strong>${esc(customerName)}</strong>,</p>
+                    <h2 style="color: #0f172a; margin: 0 0 12px 0; font-size: 20px; font-weight: 800;">${esc(title)}</h2>
+                    <p style="color: #475569; margin: 0 0 20px 0; font-size: 15px; line-height: 1.6;">${esc(message)}</p>
+
+                    <div style="background-color: ${calloutBg}; border: 1px solid ${calloutBorder}; border-radius: 12px; padding: 16px 18px; margin-bottom: 22px;">
+                      <p style="color: ${calloutTextColor}; font-size: 14px; font-weight: 800; margin: 0 0 4px 0;">${esc(calloutTitle)}</p>
+                      <p style="color: ${calloutTextColor}; font-size: 13px; margin: 0; line-height: 1.5;">${esc(calloutText)}</p>
+                    </div>
+
+                    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 24px;">
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Order ID:</td>
+                          <td align="right" style="padding: 6px 0; color: #0f172a; font-weight: 700; font-size: 13px;">#${esc(orderNumber)}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Refund Amount:</td>
+                          <td align="right" style="padding: 6px 0; color: #ea580c; font-weight: 800; font-size: 15px;">₹${amountFormatted}</td>
+                        </tr>
+                        ${productName ? `
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Item:</td>
+                          <td align="right" style="padding: 6px 0; color: #0f172a; font-size: 13px;">${esc(productName)}</td>
+                        </tr>` : ""}
+                        ${reason ? `
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Reason:</td>
+                          <td align="right" style="padding: 6px 0; color: #334155; font-size: 13px;">${esc(reason)}</td>
+                        </tr>` : ""}
+                        ${note ? `
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Update Note:</td>
+                          <td align="right" style="padding: 6px 0; color: #334155; font-size: 13px;">${esc(note)}</td>
+                        </tr>` : ""}
+                      </table>
+                    </div>
+
+                    <div style="text-align: center; margin-bottom: 10px;">
+                      <a href="${orderUrl}" style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: #ffffff; text-decoration: none; padding: 13px 30px; border-radius: 8px; font-weight: 700; font-size: 14px; display: inline-block;">View Refund Status</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color: #f1f5f9; padding: 18px; text-align: center; border-top: 1px solid #e2e8f0;">
+                    <p style="color: #64748b; font-size: 12px; margin: 0;">Sportify Kashmir • Handwara, Qalamabad • Support: +91 9682645127</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+  }
 }
 
 const serviceInstance = new EnhancedEmailService();
@@ -1018,6 +1146,7 @@ sendEmail.getAdminNewOrderAlertTemplate = (order, user, address) => serviceInsta
 sendEmail.getUserWelcomeTemplate = (user) => serviceInstance.getUserWelcomeTemplate(user);
 sendEmail.getUserOrderPlacedTemplate = (order, user, address) => serviceInstance.getUserOrderPlacedTemplate(order, user, address);
 sendEmail.getWebsiteUpdateTemplate = (title, message, link) => serviceInstance.getWebsiteUpdateTemplate(title, message, link);
+sendEmail.getRefundStatusTemplate = (details) => serviceInstance.getRefundStatusTemplate(details);
 sendEmail.getConfig = () => ({
   providersConfigured: serviceInstance.transporters.map((t) => t.name),
   sesConfigured: Boolean(process.env.AWS_SES_ACCESS_KEY && process.env.AWS_SES_SECRET_KEY),

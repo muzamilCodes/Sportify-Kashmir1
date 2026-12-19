@@ -3,7 +3,7 @@ const { Payment } = require("../models/paymentModel");
 const Return = require("../models/returnModel");
 const Order = require("../models/orderModel");
 const { resHandler } = require("../utilities/resHandler");
-const { createNotification } = require("../utilities/notificationService");
+const { createNotification, sendUserRefundNotification } = require("../utilities/notificationService");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const { publishOrderUpdate } = require("../utilities/orderLiveHub");
 
@@ -148,9 +148,16 @@ exports.requestRefund = async (req, res) => {
       data: { refundId: refund._id, orderId: order._id },
     }).catch(() => {});
 
+    void sendUserRefundNotification({
+      userId,
+      order,
+      refund,
+      status: "requested",
+    });
+
     return res.status(201).json({
       success: true,
-      message: "Refund request submitted successfully within your 7-day return policy.",
+      message: "Refund request submitted! Please wait 24 hours — we have emailed your confirmation and will send the refund to your account.",
       data: refund,
     });
   } catch (error) {
@@ -242,24 +249,12 @@ exports.updateRefundStatus = async (req, res) => {
     }
 
     if (refund.userId) {
-      await createNotification({
-        recipientType: "user",
+      void sendUserRefundNotification({
         userId: refund.userId,
-        title:
-          status === "processed"
-            ? "💳 Refund Completed"
-            : status === "processing"
-            ? "⏳ Refund In Progress"
-            : status === "cancelled"
-            ? "❌ Refund Request Cancelled"
-            : `Refund Status: ${status}`,
-        message: `Your refund request of ₹${Number(refund.amount || 0).toLocaleString("en-IN")} for order #${
-          refund.orderNumber || String(refund.orderId).slice(-8)
-        } is now ${status}.`,
-        type: "order_status",
-        link: `/orders/${refund.orderId}`,
-        data: { orderId: refund.orderId, refundId: refund._id, status },
-      }).catch(() => {});
+        refund,
+        status,
+        note: notes,
+      });
     }
 
     const populatedRefund = await Refund.findById(refundId)
