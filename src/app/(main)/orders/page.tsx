@@ -3,15 +3,19 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package, Loader2, Calendar, IndianRupee, Truck, Clock, CheckCircle, XCircle, ChevronRight, Download, Trash2 } from "lucide-react";
+import { Package, Loader2, Calendar, IndianRupee, Truck, Clock, CheckCircle, XCircle, ChevronRight, Download, Trash2, RotateCcw, Star, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson } from "@/lib/clientCache";
+import { getOrderReturnPolicy } from "@/lib/returnPolicy";
+import RefundReturnModal from "@/components/RefundReturnModal";
 
 interface Order {
   _id: string;
+  orderId?: string;
+  invoiceNumber?: string;
   trackingId?: string;
   trackingLocation?: string;
   courierPartner?: string;
@@ -19,18 +23,46 @@ interface Order {
     productId?: any;
     quantity: number;
     price?: number;
+    size?: string;
+    color?: string;
+    customName?: string;
+    customizationFee?: number;
   }>;
   orderValue: number;
+  subtotal?: number;
+  discount?: number;
+  couponCode?: string;
+  shippingCharge?: number;
+  codFee?: number;
+  tax?: number;
+  totalAmount?: number;
   orderStatus: string;
   paymentMethod?: string;
+  paymentStatus?: string;
+  refundStatus?: string;
+  refundAmount?: number;
+  deliveredAt?: string;
+  statusHistory?: Array<{ status?: string; changedAt?: string }>;
   shippingAddress?: any;
   guestAddress?: any;
   createdAt: string;
+  updatedAt?: string;
+}
+
+interface MyReturnSummary {
+  _id: string;
+  orderId?: { _id?: string } | string;
+  type: string;
+  status: string;
+  refundAmount?: number;
+  productName?: string;
 }
 
 export default function OrdersPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [returnsByOrder, setReturnsByOrder] = useState<Record<string, MyReturnSummary[]>>({});
+  const [refundOrder, setRefundOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -42,10 +74,29 @@ export default function OrdersPage() {
       return;
     }
     try {
-      const res = await fetch(`${API_URL}/orders/user-orders`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const [res, returnsRes] = await Promise.all([
+        fetch(`${API_URL}/orders/user-orders`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_URL}/returns/my-returns`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => null),
+      ]);
       const data = await res.json();
+      if (returnsRes && returnsRes.ok) {
+        const returnsJson = await returnsRes.json().catch(() => null);
+        if (returnsJson?.success && Array.isArray(returnsJson.data)) {
+          const grouped: Record<string, MyReturnSummary[]> = {};
+          returnsJson.data.forEach((item: MyReturnSummary) => {
+            const oid = typeof item.orderId === "object" ? item.orderId?._id : item.orderId;
+            if (!oid) return;
+            const key = String(oid);
+            if (!grouped[key]) grouped[key] = [];
+            grouped[key].push(item);
+          });
+          setReturnsByOrder(grouped);
+        }
+      }
       if (data.success && Array.isArray(data.data)) {
         let rawOrders = data.data;
 
@@ -240,6 +291,11 @@ export default function OrdersPage() {
             const productObj = firstProduct?.productId;
             const productImage = resolveProductImage(productObj);
             const productName = typeof productObj === "object" ? productObj?.name || "Product" : "Product";
+            const firstProductId = typeof productObj === "object" ? productObj?._id : typeof productObj === "string" ? productObj : "";
+            const returnPolicy = getOrderReturnPolicy(order);
+            const orderReturns = returnsByOrder[order._id] || [];
+            const activeReturn = orderReturns.find((r) => r.status !== "rejected") || orderReturns[0];
+            const canRequestRefund = returnPolicy.isEligible && !orderReturns.some((r) => r.status !== "rejected");
 
             return (
               <div key={order._id} className="group bg-white rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 overflow-hidden">
@@ -291,6 +347,44 @@ export default function OrdersPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 flex-wrap">
+                      {activeReturn ? (
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border ${
+                            activeReturn.status === "refunded" || activeReturn.status === "replaced"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : activeReturn.status === "rejected"
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span className="capitalize">
+                            {activeReturn.type}: {activeReturn.status.replace(/_/g, " ")}
+                          </span>
+                        </span>
+                      ) : canRequestRefund ? (
+                        <button
+                          type="button"
+                          onClick={() => setRefundOrder(order)}
+                          className="flex items-center gap-1 text-xs font-semibold bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white px-3 py-2 rounded-full transition border border-emerald-200 cursor-pointer"
+                          title={`7-Day Return Policy Active (${returnPolicy.remainingDays} days left)`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Refund / Return ({returnPolicy.remainingDays}d left)</span>
+                        </button>
+                      ) : null}
+
+                      {normalizeStatus(order.orderStatus) === "delivered" && firstProductId && (
+                        <Link
+                          href={`/product/${firstProductId}#product-reviews`}
+                          className="flex items-center gap-1 text-xs font-semibold bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white px-3 py-2 rounded-full transition border border-amber-200"
+                          title="Write a review for this product"
+                        >
+                          <Star className="w-3.5 h-3.5" />
+                          <span>Review</span>
+                        </Link>
+                      )}
+
                       <button
                         type="button"
                         onClick={(e) => handleDeleteOrder(order._id, e)}
@@ -326,6 +420,15 @@ export default function OrdersPage() {
           })}
         </div>
       </div>
+
+      <RefundReturnModal
+        isOpen={Boolean(refundOrder)}
+        onClose={() => setRefundOrder(null)}
+        order={refundOrder}
+        onSuccess={() => {
+          void fetchOrders();
+        }}
+      />
     </div>
   );
 }

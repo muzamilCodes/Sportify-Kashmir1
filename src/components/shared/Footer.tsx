@@ -33,6 +33,7 @@ export default function Footer() {
 
   const quickLinks = [
     { name: "Shop All", link: "/products" },
+    { name: "Website Reviews", link: "/reviews" },
     { name: "Bat Finder Quiz", link: "/bat-finder" },
     { name: "Combo Bundles", link: "/bundles" },
     { name: "Workshop Story", link: "/about" },

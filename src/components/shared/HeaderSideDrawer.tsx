@@ -284,6 +284,10 @@ export default function HeaderSideDrawer({
               <span>Sports Blog &amp; Care Guides</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
+            <Link href="/reviews" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+              <span>Website Reviews</span>
+              <ChevronRight size={16} className="text-gray-400" />
+            </Link>
             <Link href="/contact" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Customer Support</span>
               <ChevronRight size={16} className="text-gray-400" />

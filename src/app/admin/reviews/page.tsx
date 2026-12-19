@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, EyeOff, Loader2, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { Check, EyeOff, Globe, Loader2, Package, ShieldCheck, Star, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 
 interface AdminReviewItem {
@@ -10,7 +10,9 @@ interface AdminReviewItem {
   title?: string;
   comment: string;
   images?: string[];
+  experienceTag?: string;
   isVerifiedPurchase?: boolean;
+  isVerifiedCustomer?: boolean;
   isApproved: boolean;
   createdAt: string;
   user?: { username?: string; email?: string };
@@ -18,6 +20,7 @@ interface AdminReviewItem {
 }
 
 export default function AdminReviewsPage() {
+  const [reviewScope, setReviewScope] = useState<"product" | "website">("product");
   const [reviews, setReviews] = useState<AdminReviewItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<"all" | "approved" | "pending">("all");
   const [loading, setLoading] = useState(true);
@@ -30,7 +33,11 @@ export default function AdminReviewsPage() {
       setLoading(true);
       const token = localStorage.getItem("token");
       const query = statusFilter === "all" ? "" : `?status=${statusFilter}`;
-      const res = await fetch(`${API_URL}/reviews/admin/all${query}`, {
+      const endpoint =
+        reviewScope === "website"
+          ? `${API_URL}/reviews/website/admin/all${query}`
+          : `${API_URL}/reviews/admin/all${query}`;
+      const res = await fetch(endpoint, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();
@@ -48,13 +55,17 @@ export default function AdminReviewsPage() {
 
   useEffect(() => {
     void fetchReviews();
-  }, [statusFilter]);
+  }, [statusFilter, reviewScope]);
 
   const toggleApproval = async (review: AdminReviewItem) => {
     setBusyId(review._id);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/reviews/admin/${review._id}/approval`, {
+      const endpoint =
+        reviewScope === "website"
+          ? `${API_URL}/reviews/website/admin/${review._id}/approval`
+          : `${API_URL}/reviews/admin/${review._id}/approval`;
+      const res = await fetch(endpoint, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -83,7 +94,11 @@ export default function AdminReviewsPage() {
     setBusyId(id);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/reviews/admin/${id}`, {
+      const endpoint =
+        reviewScope === "website"
+          ? `${API_URL}/reviews/website/admin/${id}`
+          : `${API_URL}/reviews/admin/${id}`;
+      const res = await fetch(endpoint, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -109,25 +124,54 @@ export default function AdminReviewsPage() {
             Customer Review Moderation
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            Approve, hide, or remove verified customer product reviews and photos.
+            Approve, hide, or remove customer product reviews and website reviews.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1 text-xs font-bold">
-          {(["all", "approved", "pending"] as const).map((tab) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1 text-xs font-bold">
             <button
-              key={tab}
               type="button"
-              onClick={() => setStatusFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-lg capitalize cursor-pointer transition ${
-                statusFilter === tab
+              onClick={() => setReviewScope("product")}
+              className={`px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                reviewScope === "product"
                   ? "bg-orange-500 text-white"
                   : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
               }`}
             >
-              {tab}
+              <Package size={13} />
+              <span>Product Reviews</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setReviewScope("website")}
+              className={`px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                reviewScope === "website"
+                  ? "bg-orange-500 text-white"
+                  : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+              }`}
+            >
+              <Globe size={13} />
+              <span>Website Reviews</span>
+            </button>
+          </div>
+
+          <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1 text-xs font-bold">
+            {(["all", "approved", "pending"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`px-3.5 py-1.5 rounded-lg capitalize cursor-pointer transition ${
+                  statusFilter === tab
+                    ? "bg-slate-900 dark:bg-orange-500 text-white"
+                    : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -137,7 +181,7 @@ export default function AdminReviewsPage() {
         </div>
       ) : reviews.length === 0 ? (
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-10 text-center text-sm text-gray-500">
-          No reviews match this filter yet.
+          No {reviewScope === "website" ? "website" : "product"} reviews match this filter yet.
         </div>
       ) : (
         <div className="space-y-4">
@@ -152,9 +196,9 @@ export default function AdminReviewsPage() {
                     {rev.user?.username || "Customer"}
                   </span>
                   <span className="text-xs text-gray-400">{rev.user?.email}</span>
-                  {rev.isVerifiedPurchase && (
+                  {(rev.isVerifiedPurchase || rev.isVerifiedCustomer) && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                      <ShieldCheck size={12} /> Verified Buyer
+                      <ShieldCheck size={12} /> {reviewScope === "website" ? "Verified Customer" : "Verified Buyer"}
                     </span>
                   )}
                   <span
@@ -179,7 +223,9 @@ export default function AdminReviewsPage() {
                     ))}
                   </div>
                   <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
-                    {rev.product?.name || "Product"}
+                    {reviewScope === "website"
+                      ? rev.experienceTag || "Sportify Kashmir Website"
+                      : rev.product?.name || "Product"}
                   </span>
                 </div>
 

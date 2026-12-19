@@ -1,16 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
-  Clock3,
   Loader2,
-  Search,
-  SlidersHorizontal,
+  Package,
   RefreshCw,
+  Search,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
+
+interface ReturnPolicyMeta {
+  isDelivered?: boolean;
+  deliveredAt?: string;
+  returnDeadline?: string;
+  isWithinReturnWindow?: boolean;
+  remainingDays?: number;
+}
 
 interface RefundItem {
   _id: string;
@@ -21,6 +30,7 @@ interface RefundItem {
     orderStatus?: string;
     paymentMethod?: string;
   };
+  orderNumber?: string;
   paymentId?: {
     amount: number;
     currency: string;
@@ -32,17 +42,53 @@ interface RefundItem {
     email?: string;
     mobile?: string;
   };
+  returnId?: {
+    _id?: string;
+    type?: string;
+    status?: string;
+    productName?: string;
+    quantity?: number;
+  };
   amount: number;
   currency: string;
   reason: string;
   notes?: string;
   status: "requested" | "processing" | "processed" | "failed" | "cancelled";
-  approvedBy?: {
-    username?: string;
-    email?: string;
-  };
+  returnPolicy?: ReturnPolicyMeta | null;
   createdAt: string;
   updatedAt: string;
+}
+
+interface ReturnItem {
+  _id: string;
+  orderId?: {
+    _id: string;
+    orderId?: string;
+    orderValue?: number;
+    orderStatus?: string;
+    paymentMethod?: string;
+  };
+  orderNumber?: string;
+  userId?: {
+    username?: string;
+    email?: string;
+    mobile?: string;
+  };
+  productId?: {
+    _id?: string;
+    name?: string;
+    price?: number;
+  };
+  productName?: string;
+  quantity?: number;
+  type: "return" | "replacement" | "refund";
+  reason: string;
+  description?: string;
+  status: "requested" | "approved" | "rejected" | "picked_up" | "received" | "refunded" | "replaced";
+  refundAmount?: number;
+  adminNote?: string;
+  returnPolicy?: ReturnPolicyMeta | null;
+  createdAt: string;
 }
 
 const statusLabels: Record<RefundItem["status"], string> = {
@@ -61,33 +107,56 @@ const statusStyles: Record<RefundItem["status"], string> = {
   cancelled: "bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-200",
 };
 
+const returnStatusStyles: Record<string, string> = {
+  requested: "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300",
+  approved: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300",
+  picked_up: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300",
+  received: "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300",
+  refunded: "bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300",
+  replaced: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300",
+  rejected: "bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300",
+};
+
 const statusOptions = ["all", "requested", "processing", "processed", "failed", "cancelled"];
+const returnStatusOptions = ["all", "requested", "approved", "refunded", "replaced", "rejected"];
 
 export default function AdminRefundsPage() {
+  const [activeTab, setActiveTab] = useState<"refunds" | "returns">("refunds");
   const [refunds, setRefunds] = useState<RefundItem[]>([]);
+  const [returnsList, setReturnsList] = useState<ReturnItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchRefunds();
-  }, []);
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-  const fetchRefunds = async () => {
+  const fetchAllData = async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/refund/all`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const result = await response.json();
+      const [refundRes, returnRes] = await Promise.all([
+        fetch(`${API_URL}/refund/all`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_URL}/returns/admin/all`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => null),
+      ]);
 
-      if (result.success) {
-        setRefunds(result.data || []);
+      const refundJson = await refundRes.json();
+      if (refundJson.success) {
+        setRefunds(refundJson.data || []);
       } else {
-        toast.error(result.message || "Could not load refunds");
+        toast.error(refundJson.message || "Could not load refunds");
         setRefunds([]);
+      }
+
+      if (returnRes && returnRes.ok) {
+        const returnJson = await returnRes.json().catch(() => null);
+        if (returnJson?.success) {
+          setReturnsList(returnJson.data || []);
+        }
       }
     } catch (error) {
       console.error("Error fetching refunds:", error);
@@ -98,26 +167,27 @@ export default function AdminRefundsPage() {
     }
   };
 
+  useEffect(() => {
+    void fetchAllData();
+  }, []);
+
   const updateRefundStatus = async (refundId: string, status: RefundItem["status"]) => {
     try {
       setUpdatingId(refundId);
       const token = localStorage.getItem("token");
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/refund/update-status/${refundId}`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ status }),
+      const response = await fetch(`${API_URL}/refund/update-status/${refundId}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({ status }),
+      });
       const result = await response.json();
 
       if (result.success) {
         toast.success("Refund status updated");
-        setRefunds((prev) => prev.map((item) => (item._id === refundId ? result.data : item)));
+        void fetchAllData();
       } else {
         toast.error(result.message || "Failed to update refund");
       }
@@ -129,13 +199,43 @@ export default function AdminRefundsPage() {
     }
   };
 
+  const updateReturnStatus = async (returnId: string, status: ReturnItem["status"]) => {
+    try {
+      setUpdatingId(returnId);
+      const token = localStorage.getItem("token");
+      const response = await fetch(`${API_URL}/returns/admin/${returnId}/status`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status }),
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        toast.success(`Return marked as ${status}`);
+        void fetchAllData();
+      } else {
+        toast.error(result.message || "Failed to update return request");
+      }
+    } catch (error) {
+      console.error("Error updating return status:", error);
+      toast.error("Failed to update return status");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const filteredRefunds = useMemo(() => {
     return refunds.filter((refund) => {
       const matchesStatus = statusFilter === "all" || refund.status === statusFilter;
       const searchLower = searchTerm.toLowerCase();
       const matchesSearch =
+        !searchLower ||
         refund._id.toLowerCase().includes(searchLower) ||
         refund.orderId?.orderId?.toLowerCase().includes(searchLower) ||
+        refund.orderNumber?.toLowerCase().includes(searchLower) ||
         refund.userId?.username?.toLowerCase().includes(searchLower) ||
         refund.userId?.email?.toLowerCase().includes(searchLower) ||
         refund.reason.toLowerCase().includes(searchLower);
@@ -144,12 +244,30 @@ export default function AdminRefundsPage() {
     });
   }, [refunds, searchTerm, statusFilter]);
 
+  const filteredReturns = useMemo(() => {
+    return returnsList.filter((ret) => {
+      const matchesStatus = statusFilter === "all" || ret.status === statusFilter;
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch =
+        !searchLower ||
+        ret._id.toLowerCase().includes(searchLower) ||
+        ret.orderId?.orderId?.toLowerCase().includes(searchLower) ||
+        ret.orderNumber?.toLowerCase().includes(searchLower) ||
+        (ret.productName || ret.productId?.name || "").toLowerCase().includes(searchLower) ||
+        ret.userId?.username?.toLowerCase().includes(searchLower) ||
+        ret.userId?.email?.toLowerCase().includes(searchLower) ||
+        ret.reason.toLowerCase().includes(searchLower);
+
+      return matchesStatus && matchesSearch;
+    });
+  }, [returnsList, searchTerm, statusFilter]);
+
   const formatCurrency = (amount: number, currency = "INR") => {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency: currency === "INR" ? "INR" : currency,
       maximumFractionDigits: 2,
-    }).format(amount);
+    }).format(amount || 0);
   };
 
   const formatDate = (date: string) => {
@@ -163,79 +281,113 @@ export default function AdminRefundsPage() {
     <div>
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Refunds</h1>
-          <p className="text-gray-600">Review refund requests and manage refund status from one place.</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Refunds &amp; 7-Day Returns</h1>
+          <p className="text-gray-600 dark:text-gray-400">
+            Review 7-day eligible refund, return, and replacement requests from customers.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={fetchRefunds}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("refunds");
+                setStatusFilter("all");
+              }}
+              className={`px-3.5 py-2 rounded-lg cursor-pointer transition ${
+                activeTab === "refunds"
+                  ? "bg-orange-500 text-white"
+                  : "text-gray-600 dark:text-gray-300"
+              }`}
+            >
+              Refunds ({refunds.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("returns");
+                setStatusFilter("all");
+              }}
+              className={`px-3.5 py-2 rounded-lg cursor-pointer transition ${
+                activeTab === "returns"
+                  ? "bg-orange-500 text-white"
+                  : "text-gray-600 dark:text-gray-300"
+              }`}
+            >
+              Returns &amp; Replacements ({returnsList.length})
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={fetchAllData}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 cursor-pointer"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_280px] gap-6 mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
-            <p className="text-sm text-gray-500">Total refunds</p>
-            <p className="mt-3 text-3xl font-semibold text-blue-700">{refunds.length}</p>
+          <div className="bg-white dark:bg-gray-800 p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700">
+            <p className="text-sm text-gray-500 dark:text-gray-400">Total refunds</p>
+            <p className="mt-3 text-3xl font-semibold text-blue-700 dark:text-blue-400">{refunds.length}</p>
           </div>
-          <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
-            <p className="text-sm text-gray-500">Requested</p>
+          <div className="bg-white dark:bg-gray-800 p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700">
+            <p className="text-sm text-gray-500 dark:text-gray-400">Pending requests</p>
             <p className="mt-3 text-3xl font-semibold text-orange-600">
-              {refunds.filter((refund) => refund.status === "requested").length}
+              {activeTab === "refunds"
+                ? refunds.filter((refund) => refund.status === "requested").length
+                : returnsList.filter((ret) => ret.status === "requested").length}
             </p>
           </div>
-          <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
-            <p className="text-sm text-gray-500">Processed</p>
+          <div className="bg-white dark:bg-gray-800 p-6 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700">
+            <p className="text-sm text-gray-500 dark:text-gray-400">Completed</p>
             <p className="mt-3 text-3xl font-semibold text-green-600">
-              {refunds.filter((refund) => refund.status === "processed").length}
+              {activeTab === "refunds"
+                ? refunds.filter((refund) => refund.status === "processed").length
+                : returnsList.filter((ret) => ret.status === "refunded" || ret.status === "replaced").length}
             </p>
           </div>
         </div>
 
         <div className="rounded-3xl border border-blue-100 dark:border-blue-800/40 bg-blue-50 dark:bg-blue-950/30 p-6 shadow-sm">
           <div className="flex items-center gap-3 text-blue-700 dark:text-blue-300 text-sm font-semibold uppercase tracking-[0.18em] mb-3">
-            <RefreshCw className="w-4 h-4" />
-            Refund Guide
+            <ShieldCheck className="w-4 h-4" />
+            7-Day Policy Guard
           </div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-3">What does refund status mean?</h2>
-          <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">
-            Refunds are customer requests to return the order amount. Use the status actions to track each request clearly.
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">
+            Active 7-Day Window Only
+          </h2>
+          <p className="text-xs leading-5 text-slate-700 dark:text-slate-300">
+            Customers can only open refund or return requests within 7 days of order delivery. Expired orders are automatically blocked.
           </p>
-          <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-            <li>• requested: customer has opened a refund request.</li>
-            <li>• processing: refund is under admin review.</li>
-            <li>• processed: refund completed successfully.</li>
-            <li>• failed / cancelled: refund will not be completed.</li>
-          </ul>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-10 py-3 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-              placeholder="Search refunds, orders, users or reason..."
+              className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-10 py-3 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none"
+              placeholder="Search refunds, orders, products, users or reason..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Status filter</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none"
             >
-              {statusOptions.map((option) => (
+              {(activeTab === "refunds" ? statusOptions : returnStatusOptions).map((option) => (
                 <option key={option} value={option}>
-                  {option === "all" ? "All statuses" : statusLabels[option as RefundItem["status"]]}
+                  {option === "all" ? "All statuses" : option.replace(/_/g, " ").toUpperCase()}
                 </option>
               ))}
             </select>
@@ -243,8 +395,8 @@ export default function AdminRefundsPage() {
           <div className="hidden md:flex items-end justify-end">
             <button
               type="button"
-              onClick={fetchRefunds}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700"
+              onClick={fetchAllData}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700 cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" />
               Reload
@@ -253,101 +405,249 @@ export default function AdminRefundsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center min-h-[260px] px-6 py-16">
             <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
           </div>
-        ) : filteredRefunds.length === 0 ? (
-          <div className="text-center px-6 py-16 text-gray-600">
-            No refunds found.
+        ) : activeTab === "refunds" ? (
+          filteredRefunds.length === 0 ? (
+            <div className="text-center px-6 py-16 text-gray-600 dark:text-gray-300">
+              No refunds found.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-separate border-spacing-0 text-left text-sm">
+                <thead className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300">
+                  <tr>
+                    <th className="px-4 py-4">Refund</th>
+                    <th className="px-4 py-4">Order &amp; 7-Day Policy</th>
+                    <th className="px-4 py-4">Customer</th>
+                    <th className="px-4 py-4">Amount</th>
+                    <th className="px-4 py-4">Status</th>
+                    <th className="px-4 py-4">Reason</th>
+                    <th className="px-4 py-4">Requested</th>
+                    <th className="px-4 py-4">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRefunds.map((refund) => (
+                    <tr key={refund._id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750">
+                      <td className="px-4 py-4 font-medium text-gray-900 dark:text-white">
+                        <div className="font-mono text-xs">{refund._id.slice(-8)}</div>
+                        {refund.returnId?.productName && (
+                          <div className="text-xs text-gray-500 mt-0.5 truncate max-w-[140px]">
+                            {refund.returnId.productName}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-4 text-gray-600 dark:text-gray-300">
+                        {refund.orderId?._id ? (
+                          <Link
+                            href={`/admin/orders?orderId=${refund.orderId._id}`}
+                            className="mb-1 text-sm font-semibold text-orange-600 hover:underline block"
+                          >
+                            #{refund.orderId?.orderId || refund.orderNumber || refund.orderId._id.slice(-8)}
+                          </Link>
+                        ) : (
+                          <span>#{refund.orderNumber || "—"}</span>
+                        )}
+                        {refund.returnPolicy?.isDelivered && (
+                          <span
+                            className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                              refund.returnPolicy.isWithinReturnWindow
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-gray-100 text-gray-600"
+                            }`}
+                          >
+                            {refund.returnPolicy.isWithinReturnWindow
+                              ? `Within 7d (${refund.returnPolicy.remainingDays}d left)`
+                              : "7d Window Ended"}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-4 text-gray-600 dark:text-gray-300">
+                        <div className="font-medium text-gray-900 dark:text-white">
+                          {refund.userId?.username || refund.userId?.email || "Guest"}
+                        </div>
+                        <div className="text-xs text-gray-500">{refund.userId?.email || refund.userId?.mobile || "—"}</div>
+                      </td>
+                      <td className="px-4 py-4 font-bold text-gray-900 dark:text-white">
+                        {formatCurrency(refund.amount, refund.currency)}
+                      </td>
+                      <td className="px-4 py-4">
+                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[refund.status]}`}>
+                          {statusLabels[refund.status]}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-gray-600 dark:text-gray-300 max-w-[220px]">
+                        <p className="truncate">{refund.reason}</p>
+                        {refund.notes && <p className="text-xs text-gray-400 truncate">{refund.notes}</p>}
+                      </td>
+                      <td className="px-4 py-4 text-gray-600 dark:text-gray-300 text-xs">{formatDate(refund.createdAt)}</td>
+                      <td className="px-4 py-4">
+                        <div className="flex flex-col gap-1.5">
+                          {(refund.status === "requested" || refund.status === "processing") && (
+                            <>
+                              {refund.status === "requested" && (
+                                <button
+                                  type="button"
+                                  disabled={!!updatingId}
+                                  onClick={() => updateRefundStatus(refund._id, "processing")}
+                                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                                >
+                                  {updatingId === refund._id ? "Updating..." : "Mark Processing"}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() => updateRefundStatus(refund._id, "processed")}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                {updatingId === refund._id ? "Updating..." : "Mark Processed"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() => updateRefundStatus(refund._id, "cancelled")}
+                                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                {updatingId === refund._id ? "Updating..." : "Reject / Cancel"}
+                              </button>
+                            </>
+                          )}
+                          {refund.status === "failed" && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
+                              <XCircle className="h-3.5 w-3.5" /> Failed
+                            </div>
+                          )}
+                          {refund.status === "processed" && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Completed
+                            </div>
+                          )}
+                          {refund.status === "cancelled" && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700">
+                              <XCircle className="h-3.5 w-3.5" /> Cancelled
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : filteredReturns.length === 0 ? (
+          <div className="text-center px-6 py-16 text-gray-600 dark:text-gray-300">
+            <Package className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+            No return or replacement requests found.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
+              <thead className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300">
                 <tr>
-                  <th className="px-4 py-4">Refund</th>
+                  <th className="px-4 py-4">Type &amp; Item</th>
                   <th className="px-4 py-4">Order</th>
                   <th className="px-4 py-4">Customer</th>
-                  <th className="px-4 py-4">Amount</th>
+                  <th className="px-4 py-4">Refund Amt</th>
                   <th className="px-4 py-4">Status</th>
                   <th className="px-4 py-4">Reason</th>
-                  <th className="px-4 py-4">Requested</th>
                   <th className="px-4 py-4">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredRefunds.map((refund) => (
-                  <tr key={refund._id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="px-4 py-4 font-medium text-gray-900">
-                      {refund._id.slice(0, 8)}
-                    </td>
-                    <td className="px-4 py-4 text-gray-600">
-                      <div className="mb-1 text-sm font-medium text-gray-800">
-                        #{refund.orderId?.orderId || refund.orderId?._id?.slice(0, 8) || "—"}
+                {filteredReturns.map((ret) => (
+                  <tr key={ret._id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750">
+                    <td className="px-4 py-4">
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-orange-100 text-orange-700 mb-1">
+                        {ret.type}
+                      </span>
+                      <div className="font-semibold text-gray-900 dark:text-white">
+                        {ret.productName || ret.productId?.name || "Sports Item"}
                       </div>
-                      <div className="text-xs text-gray-500">
-                        {refund.orderId?.orderStatus || "Unknown"}
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 text-gray-600">
-                      <div className="font-medium text-gray-900">
-                        {refund.userId?.username || refund.userId?.email || "Guest"}
-                      </div>
-                      <div className="text-xs text-gray-500">{refund.userId?.email || refund.userId?.mobile || "—"}</div>
-                    </td>
-                    <td className="px-4 py-4 text-gray-900">
-                      {formatCurrency(refund.amount, refund.currency)}
+                      <div className="text-xs text-gray-500">Qty: {ret.quantity || 1}</div>
                     </td>
                     <td className="px-4 py-4">
-                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[refund.status]}`}>
-                        {statusLabels[refund.status]}
+                      {ret.orderId?._id ? (
+                        <Link
+                          href={`/admin/orders?orderId=${ret.orderId._id}`}
+                          className="font-semibold text-orange-600 hover:underline block"
+                        >
+                          #{ret.orderId.orderId || ret.orderNumber || ret.orderId._id.slice(-8)}
+                        </Link>
+                      ) : (
+                        <span>#{ret.orderNumber || "—"}</span>
+                      )}
+                      {ret.returnPolicy?.deliveredAt && (
+                        <span className="text-[11px] text-gray-500 block mt-0.5">
+                          Delivered: {new Date(ret.returnPolicy.deliveredAt).toLocaleDateString("en-IN")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="font-medium text-gray-900 dark:text-white">
+                        {ret.userId?.username || "Customer"}
+                      </div>
+                      <div className="text-xs text-gray-500">{ret.userId?.email || "—"}</div>
+                    </td>
+                    <td className="px-4 py-4 font-bold text-gray-900 dark:text-white">
+                      {ret.type === "replacement" ? "Replacement" : formatCurrency(ret.refundAmount || 0)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize ${returnStatusStyles[ret.status] || "bg-gray-100 text-gray-700"}`}>
+                        {ret.status.replace(/_/g, " ")}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-gray-600 max-w-[220px] truncate">
-                      {refund.reason}
+                    <td className="px-4 py-4 max-w-[220px]">
+                      <p className="text-gray-700 dark:text-gray-300 truncate">{ret.reason}</p>
+                      {ret.description && <p className="text-xs text-gray-400 truncate">{ret.description}</p>}
                     </td>
-                    <td className="px-4 py-4 text-gray-600">{formatDate(refund.createdAt)}</td>
                     <td className="px-4 py-4">
-                      <div className="flex flex-col gap-2">
-                        {(refund.status === "requested" || refund.status === "processing") && (
+                      <div className="flex flex-col gap-1.5">
+                        {ret.status === "requested" && (
+                          <button
+                            type="button"
+                            disabled={!!updatingId}
+                            onClick={() => updateReturnStatus(ret._id, "approved")}
+                            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {(ret.status === "requested" || ret.status === "approved" || ret.status === "received") && (
                           <>
+                            {ret.type === "replacement" ? (
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() => updateReturnStatus(ret._id, "replaced")}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                Mark Replaced
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() => updateReturnStatus(ret._id, "refunded")}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                Mark Refunded
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={!!updatingId}
-                              onClick={() => updateRefundStatus(refund._id, "processing")}
-                              className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
+                              onClick={() => updateReturnStatus(ret._id, "rejected")}
+                              className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
                             >
-                              {updatingId === refund._id ? "Updating..." : "Mark Processing"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!!updatingId}
-                              onClick={() => updateRefundStatus(refund._id, "processed")}
-                              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
-                            >
-                              {updatingId === refund._id ? "Updating..." : "Mark Processed"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!!updatingId}
-                              onClick={() => updateRefundStatus(refund._id, "cancelled")}
-                              className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-red-300"
-                            >
-                              {updatingId === refund._id ? "Updating..." : "Cancel"}
+                              Reject
                             </button>
                           </>
-                        )}
-                        {refund.status === "failed" && (
-                          <div className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                            <XCircle className="h-4 w-4" /> Failed
-                          </div>
-                        )}
-                        {refund.status === "processed" && (
-                          <div className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
-                            <CheckCircle2 className="h-4 w-4" /> Completed
-                          </div>
                         )}
                       </div>
                     </td>

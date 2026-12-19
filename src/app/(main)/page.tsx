@@ -3,7 +3,11 @@ import HomeClient, { type HomeProduct } from "@/components/HomeClient";
 import AmazonHeroCarousel from "@/components/AmazonHeroCarousel";
 import SportsCategoryExplorer from "@/components/SportsCategoryExplorer";
 import WorkshopStorySection from "@/components/WorkshopStorySection";
-import HomeReviewsSection, { type PublicReview } from "@/components/HomeReviewsSection";
+import HomeReviewsSection, {
+  type PublicReview,
+  type WebsiteReviewSummary,
+} from "@/components/HomeReviewsSection";
+import type { WebsiteReviewItem } from "@/components/WebsiteReviewModal";
 import HomeBlogSection from "@/components/HomeBlogSection";
 
 export const revalidate = 30;
@@ -29,13 +33,16 @@ export default async function HomePage() {
       : "http://localhost:4000")
   ).replace(/\/$/, "");
 
-  const [prodRes, catRes, reviewRes, brandRes, postRes, bannerRes, publicSettingsRes] = await Promise.all([
+  const [prodRes, catRes, reviewRes, websiteReviewRes, brandRes, postRes, bannerRes, publicSettingsRes] = await Promise.all([
     safeServerFetch<{ success: boolean; data?: HomeProduct[] | { items?: HomeProduct[] } }>(
       `${apiUrl}/product/getAll`
     ),
     safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/category/all`),
     safeServerFetch<{ success: boolean; data?: PublicReview[] }>(
       `${apiUrl}/reviews/public/recent?limit=4`
+    ),
+    safeServerFetch<{ success: boolean; data?: WebsiteReviewItem[]; summary?: WebsiteReviewSummary }>(
+      `${apiUrl}/reviews/website?limit=4`
     ),
     safeServerFetch<{ success: boolean; data?: any[] }>(`${apiUrl}/brand/all`),
     safeServerFetch<{ success: boolean; posts?: any[]; data?: any[] }>(`${apiUrl}/posts/getAll`),
@@ -96,6 +103,11 @@ export default async function HomePage() {
   const initialBanners = Array.isArray(bannerRes?.data) ? bannerRes.data : [];
 
   const initialReviews = Array.isArray(reviewRes?.data) ? reviewRes.data : [];
+  const initialWebsiteReviews = Array.isArray(websiteReviewRes?.data) ? websiteReviewRes.data : [];
+  const initialWebsiteSummary: WebsiteReviewSummary = {
+    count: Number(websiteReviewRes?.summary?.count || 0),
+    average: Number(websiteReviewRes?.summary?.average || 0),
+  };
 
   const initialFlashSaleEndsAt = publicSettingsRes?.data?.flashSaleEndsAt
     ? String(publicSettingsRes.data.flashSaleEndsAt)
@@ -133,8 +145,12 @@ export default async function HomePage() {
         {/* 8. Workshop Story */}
         <WorkshopStorySection />
 
-        {/* 9. Customer Reviews */}
-        <HomeReviewsSection initialReviews={initialReviews} />
+        {/* 9. Customer & Website Reviews */}
+        <HomeReviewsSection
+          initialReviews={initialReviews}
+          initialWebsiteReviews={initialWebsiteReviews}
+          initialWebsiteSummary={initialWebsiteSummary}
+        />
 
         {/* 10. Sports Blogs & Buying Guides */}
         <HomeBlogSection initialPosts={initialPosts} />

@@ -25,13 +25,18 @@ import {
   RotateCcw,
   Lock,
   ShieldCheck,
+  FileText,
+  Download,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ProductImage from "@/components/ProductImage";
+import { generateAndDownloadInvoice } from "@/lib/invoice";
 
 interface Order {
   _id: string;
   orderId: string;
+  invoiceNumber?: string;
+  trackingId?: string;
   userId?: {
     _id: string;
     username?: string;
@@ -43,15 +48,30 @@ interface Order {
       _id: string;
       name: string;
       price: number;
+      discount?: number;
       productImgUrls: string[];
     };
     quantity: number;
     price: number;
+    size?: string;
+    color?: string;
+    customName?: string;
+    customizationFee?: number;
   }>;
   orderValue: number;
+  subtotal?: number;
+  discount?: number;
+  couponCode?: string;
+  shippingCharge?: number;
+  codFee?: number;
+  tax?: number;
+  totalAmount?: number;
   paymentMethod: "cod" | "razorpay";
-  paymentStatus: "pending" | "paid" | "failed";
+  paymentStatus: "pending" | "paid" | "failed" | "refunded";
   orderStatus: "pending" | "processing" | "confirmed" | "shipped" | "out_for_delivery" | "delivered" | "cancelled";
+  refundStatus?: string;
+  refundAmount?: number;
+  deliveredAt?: string;
   shippingAddress?: {
     _id: string;
     firstName: string;
@@ -379,7 +399,19 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const handleAdminInvoice = (order: Order) => {
+    const result = generateAndDownloadInvoice(order as any);
+    if (result === "opened") {
+      toast.success("Invoice opened — print or Save as PDF");
+    } else {
+      toast.success("Invoice downloaded");
+    }
+  };
+
   const getPaymentBadge = (method: string, status: string) => {
+    if (status === "refunded") {
+      return <span className="text-xs text-purple-600 font-medium">Refunded</span>;
+    }
     if (method === "cod") {
       return <span className="text-xs text-orange-600 font-medium">Cash on Delivery</span>;
     }
@@ -838,22 +870,31 @@ export default function AdminOrdersPage() {
                         </p>
                       </td>
                       <td className="p-4">
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => {
                               setSelectedOrder(order);
                               setShowDetailModal(true);
                             }}
-                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
                             title="View Details"
                           >
                             <Eye size={18} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAdminInvoice(order)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition cursor-pointer"
+                            title="Download / Print Tax Invoice"
+                          >
+                            <FileText size={14} />
+                            <span>Invoice</span>
                           </button>
                         {normalizeStatus(order.orderStatus) !== "delivered" &&
                           normalizeStatus(order.orderStatus) !== "cancelled" && (
                             <button
                               onClick={() => openRejectionModal(order)}
-                              className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                              className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                               title="Reject at Delivery (OTP Required)"
                             >
                               <KeyRound size={18} />
@@ -874,19 +915,29 @@ export default function AdminOrdersPage() {
       {showDetailModal && selectedOrder && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center z-10">
+            <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center z-10 gap-3">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
                   Order #{selectedOrder.orderId || selectedOrder._id.slice(-8)}
                 </h2>
                 <p className="text-sm text-gray-500">Placed on {new Date(selectedOrder.createdAt).toLocaleString()}</p>
               </div>
-              <button
-                onClick={() => setShowDetailModal(false)}
-                className="p-2 hover:bg-gray-100 rounded-lg"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleAdminInvoice(selectedOrder)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-bold transition cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Invoice</span>
+                </button>
+                <button
+                  onClick={() => setShowDetailModal(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <div className="p-6 space-y-6">
@@ -1061,12 +1112,30 @@ export default function AdminOrdersPage() {
               <div className="border-t pt-4">
                 <div className="flex justify-between items-center py-2">
                   <span className="text-gray-600">Subtotal</span>
-                  <span className="text-gray-900">₹{(selectedOrder.orderValue || 0).toFixed(2)}</span>
+                  <span className="text-gray-900">₹{Number(selectedOrder.subtotal ?? selectedOrder.orderValue ?? 0).toFixed(2)}</span>
                 </div>
+                {Number(selectedOrder.discount || 0) > 0 && (
+                  <div className="flex justify-between items-center py-2">
+                    <span className="text-green-600">
+                      Discount{selectedOrder.couponCode ? ` (${selectedOrder.couponCode})` : ""}
+                    </span>
+                    <span className="text-green-600 font-medium">-₹{Number(selectedOrder.discount || 0).toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center py-2">
                   <span className="text-gray-600">Shipping</span>
-                  <span className="text-green-600">Free</span>
+                  <span className={Number(selectedOrder.shippingCharge || 0) > 0 ? "text-gray-900" : "text-green-600"}>
+                    {Number(selectedOrder.shippingCharge || 0) > 0
+                      ? `₹${Number(selectedOrder.shippingCharge).toFixed(2)}`
+                      : "Free"}
+                  </span>
                 </div>
+                {Number(selectedOrder.codFee || 0) > 0 && (
+                  <div className="flex justify-between items-center py-2">
+                    <span className="text-gray-600">COD Fee</span>
+                    <span className="text-gray-900">₹{Number(selectedOrder.codFee).toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center py-2 border-t mt-2 pt-2">
                   <span className="text-lg font-semibold text-gray-900">Total Amount</span>
                   <span className="text-xl font-bold text-orange-600">₹{(selectedOrder.orderValue || 0).toFixed(2)}</span>
@@ -1077,8 +1146,8 @@ export default function AdminOrdersPage() {
                 </div>
                 <div className="flex justify-between items-center py-2">
                   <span className="text-gray-600">Payment Status</span>
-                  <span className={`font-medium ${selectedOrder.paymentStatus === "paid" ? "text-green-600" : "text-yellow-600"}`}>
-                    {selectedOrder.paymentStatus === "paid" ? "Paid" : "Pending"}
+                  <span className={`font-medium ${selectedOrder.paymentStatus === "paid" ? "text-green-600" : selectedOrder.paymentStatus === "refunded" ? "text-purple-600" : "text-yellow-600"}`}>
+                    {selectedOrder.paymentStatus === "paid" ? "Paid" : selectedOrder.paymentStatus === "refunded" ? "Refunded" : "Pending"}
                   </span>
                 </div>
               </div>
@@ -1130,8 +1199,17 @@ export default function AdminOrdersPage() {
               )}
 
               <button
+                type="button"
+                onClick={() => handleAdminInvoice(selectedOrder)}
+                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg flex items-center gap-1.5 text-sm transition cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Invoice</span>
+              </button>
+
+              <button
                 onClick={() => setShowDetailModal(false)}
-                className="px-6 py-2 border rounded-lg hover:bg-gray-50 font-medium"
+                className="px-6 py-2 border rounded-lg hover:bg-gray-50 font-medium cursor-pointer"
               >
                 Close
               </button>

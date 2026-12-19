@@ -21,6 +21,9 @@ import {
   AlertCircle,
   Trash2,
   RotateCcw,
+  RefreshCw,
+  ShieldCheck,
+  Star,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
@@ -28,19 +31,33 @@ import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import LiveOrderTracker, { LiveOrder } from "@/components/LiveOrderTracker";
 import { cachedJson } from "@/lib/clientCache";
+import { getOrderReturnPolicy } from "@/lib/returnPolicy";
+import RefundReturnModal from "@/components/RefundReturnModal";
 
 interface Order {
   _id: string;
   orderId?: string;
+  invoiceNumber?: string;
   trackingId?: string;
   courierPartner?: string;
   trackingLocation?: string;
   estimatedDeliveryAt?: string;
+  deliveredAt?: string;
   orderValue: number;
+  subtotal?: number;
+  discount?: number;
+  couponCode?: string;
+  shippingCharge?: number;
+  codFee?: number;
+  tax?: number;
+  totalAmount?: number;
   paymentMethod: string;
   paymentStatus?: string;
+  refundStatus?: string;
+  refundAmount?: number;
   orderStatus: string;
   createdAt: string;
+  updatedAt?: string;
   estimatedDelivery?: string;
   statusHistory?: Array<{
     status: string;
@@ -75,19 +92,38 @@ interface Order {
   };
   products: Array<{
     productId?: {
+      _id?: string;
       name: string;
       price: number;
+      discount?: number;
       productImgUrls: string[];
     };
     quantity: number;
     price?: number;
+    size?: string;
+    color?: string;
+    customName?: string;
+    customizationFee?: number;
   }>;
+}
+
+interface OrderReturnEntry {
+  _id: string;
+  type: string;
+  status: string;
+  productName?: string;
+  reason?: string;
+  refundAmount?: number;
+  adminNote?: string;
+  createdAt?: string;
 }
 
 export default function OrderDetailPage() {
   const { orderId } = useParams();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
+  const [orderReturns, setOrderReturns] = useState<OrderReturnEntry[]>([]);
+  const [showRefundModal, setShowRefundModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -142,11 +178,25 @@ export default function OrderDetailPage() {
         router.push("/login");
         return;
       }
-      const res = await fetch(
-        `${API_URL}/orders/fetchOrderById/${orderId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const [res, returnsRes] = await Promise.all([
+        fetch(`${API_URL}/orders/fetchOrderById/${orderId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_URL}/returns/my-returns`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => null),
+      ]);
       const data = await res.json();
+      if (returnsRes && returnsRes.ok) {
+        const returnsJson = await returnsRes.json().catch(() => null);
+        if (returnsJson?.success && Array.isArray(returnsJson.data) && data?.data?._id) {
+          const matching = returnsJson.data.filter((item: any) => {
+            const oid = typeof item.orderId === "object" ? item.orderId?._id : item.orderId;
+            return String(oid) === String(data.data._id);
+          });
+          setOrderReturns(matching);
+        }
+      }
       if (data.success && data.data) {
         let orderData = data.data;
 
@@ -375,6 +425,8 @@ export default function OrderDetailPage() {
   const statusSteps = ["pending", "confirmed", "shipped", "out_for_delivery", "delivered"];
   const currentStep = statusSteps.indexOf(normalizeStatus(order.orderStatus));
   const progressStep = currentStep < 0 ? 0 : currentStep;
+  const returnPolicy = getOrderReturnPolicy(order);
+  const hasActiveReturnOrRefund = orderReturns.some((r) => r.status !== "rejected");
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-8 px-4">
@@ -528,11 +580,157 @@ export default function OrderDetailPage() {
               <p className="text-gray-600 text-sm">
                 Status:{" "}
                 <span className="font-medium text-green-600">
-                  {order.paymentMethod === "cod" ? "Pending" : "Paid"}
+                  {order.paymentStatus === "refunded"
+                    ? "Refunded"
+                    : order.paymentMethod === "cod"
+                    ? order.paymentStatus === "paid"
+                      ? "Paid"
+                      : "Pending"
+                    : "Paid"}
                 </span>
               </p>
+              {order.refundStatus && order.refundStatus !== "none" && (
+                <p className="text-gray-600 text-sm mt-1">
+                  Refund Status:{" "}
+                  <span className="font-semibold capitalize text-orange-600">
+                    {order.refundStatus}
+                    {order.refundAmount ? ` (₹${Number(order.refundAmount).toLocaleString("en-IN")})` : ""}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
+
+          {/* 7-Day Return & Refund Policy + Product Reviews Section */}
+          {(returnPolicy.isDelivered || orderReturns.length > 0) && (
+            <div className="p-6 border-b space-y-4 bg-white">
+              {returnPolicy.isEligible && !hasActiveReturnOrRefund && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <ShieldCheck className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
+                    <div className="text-sm">
+                      <p className="font-bold text-emerald-900">
+                        7-Day Return &amp; Refund Policy Active ({returnPolicy.remainingDays}{" "}
+                        {returnPolicy.remainingDays === 1 ? "day" : "days"} left)
+                      </p>
+                      <p className="text-xs text-emerald-700 mt-0.5">
+                        Delivered on{" "}
+                        {returnPolicy.deliveredAt?.toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                        {returnPolicy.deadlineAt
+                          ? ` • Eligible until ${returnPolicy.deadlineAt.toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRefundModal(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Request Refund / Return</span>
+                  </button>
+                </div>
+              )}
+
+              {returnPolicy.isExpired && orderReturns.length === 0 && (
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-start gap-3">
+                  <Clock className="w-5 h-5 text-gray-500 mt-0.5 shrink-0" />
+                  <div className="text-sm">
+                    <p className="font-semibold text-gray-800">
+                      7-Day Return &amp; Refund Window Closed
+                    </p>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Your 7-day return policy ended on{" "}
+                      {returnPolicy.deadlineAt
+                        ? returnPolicy.deadlineAt.toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "an earlier date"}
+                      . Refunds are no longer applicable for this order.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {orderReturns.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                    <RefreshCw className="w-4 h-4 text-orange-500" />
+                    Return &amp; Refund Requests
+                  </h3>
+                  {orderReturns.map((ret) => (
+                    <div
+                      key={ret._id}
+                      className="rounded-xl border border-orange-200 bg-orange-50/50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-gray-900 capitalize">
+                          {ret.type} • {ret.productName || "Ordered Item"}
+                        </p>
+                        {ret.reason && <p className="text-gray-600 mt-0.5">Reason: {ret.reason}</p>}
+                        {ret.adminNote && (
+                          <p className="text-gray-700 mt-0.5 font-medium">Admin Note: {ret.adminNote}</p>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <span className="inline-block px-2.5 py-1 rounded-full font-bold capitalize bg-white border border-orange-200 text-orange-700">
+                          {ret.status.replace(/_/g, " ")}
+                        </span>
+                        {Number(ret.refundAmount || 0) > 0 && (
+                          <p className="font-bold text-gray-800 mt-1">
+                            ₹{Number(ret.refundAmount).toLocaleString("en-IN")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {returnPolicy.isDelivered && Array.isArray(order.products) && order.products.length > 0 && (
+                <div className="pt-2 border-t border-gray-100">
+                  <p className="text-xs font-bold text-gray-700 mb-2 flex items-center gap-1.5">
+                    <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
+                    Share Your Product Review
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {order.products.map((item, idx) => {
+                      const pid =
+                        typeof item.productId === "object"
+                          ? (item.productId as any)?._id
+                          : item.productId;
+                      const pname =
+                        typeof item.productId === "object"
+                          ? item.productId?.name || "Product"
+                          : "Product";
+                      if (!pid) return null;
+                      return (
+                        <Link
+                          key={`${pid}-${idx}`}
+                          href={`/product/${pid}#product-reviews`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                          <span>Review {pname}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Cancel, Remove & Shopping Actions */}
           <div className="p-6 bg-gray-50 dark:bg-gray-800/60 flex flex-wrap gap-3 justify-between items-center border-t border-gray-100 dark:border-gray-700">
@@ -650,6 +848,15 @@ export default function OrderDetailPage() {
           </div>
         )}
       </div>
+
+      <RefundReturnModal
+        isOpen={showRefundModal}
+        onClose={() => setShowRefundModal(false)}
+        order={order}
+        onSuccess={() => {
+          void fetchOrder();
+        }}
+      />
     </div>
   );
 }

@@ -154,8 +154,11 @@ export default function ProductDetailPage() {
   const [reviewForm, setReviewForm] = useState<{ rating: number; title: string; comment: string; images: string[] }>({ rating: 5, title: "", comment: "", images: [] });
   const [uploadingReviewPhotos, setUploadingReviewPhotos] = useState(false);
   const [canReview, setCanReview] = useState(false);
+  const [isVerifiedBuyer, setIsVerifiedBuyer] = useState(false);
+  const [existingReviewId, setExistingReviewId] = useState<string | null>(null);
   const [isBuyerSignedIn, setIsBuyerSignedIn] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const reviewsSectionRef = useRef<HTMLDivElement>(null);
   const [pincode, setPincode] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
   const [pincodeLoading, setPincodeLoading] = useState(false);
@@ -276,6 +279,21 @@ export default function ProductDetailPage() {
     return () => observer.disconnect();
   }, [productId]);
 
+  const scrollToReviews = () => {
+    setActiveTab("reviews");
+    if (typeof window !== "undefined") {
+      setTimeout(() => {
+        reviewsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#product-reviews") {
+      scrollToReviews();
+    }
+  }, [productId]);
+
   const fetchReviews = async () => {
     try {
       const result = await (await fetch(`${API_URL}/reviews/${productId}`)).json();
@@ -283,15 +301,30 @@ export default function ProductDetailPage() {
       const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
       setIsBuyerSignedIn(Boolean(token));
       if (token) {
+        setCanReview(true);
         const eligRes = await fetch(`${API_URL}/reviews/${productId}/eligibility`, {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null);
         if (eligRes && eligRes.ok) {
           const elig = await eligRes.json().catch(() => null);
-          setCanReview(Boolean(elig?.canReview));
+          setCanReview(elig?.canReview !== false);
+          setIsVerifiedBuyer(Boolean(elig?.isVerifiedPurchase));
+          if (elig?.existingReview?._id) {
+            setExistingReviewId(elig.existingReview._id);
+            setReviewForm({
+              rating: Number(elig.existingReview.rating || 5),
+              title: elig.existingReview.title || "",
+              comment: elig.existingReview.comment || "",
+              images: Array.isArray(elig.existingReview.images) ? elig.existingReview.images : [],
+            });
+          } else {
+            setExistingReviewId(null);
+          }
         }
       } else {
         setCanReview(false);
+        setIsVerifiedBuyer(false);
+        setExistingReviewId(null);
       }
     } catch (error) { console.error("Error fetching reviews:", error); }
   };
@@ -505,10 +538,33 @@ export default function ProductDetailPage() {
       const response = await fetch(`${API_URL}/reviews/${productId}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(reviewForm) });
       const result = await response.json();
       if (!result.success) throw new Error(result.message);
-      toast.success("Verified buyer review saved!");
-      setReviewForm({ rating: 5, title: "", comment: "", images: [] });
+      toast.success(result.message || "Product review saved!");
       await fetchReviews();
     } catch (error: any) { toast.error(error.message || "Unable to save review"); } finally { setReviewing(false); }
+  };
+
+  const deleteMyProductReview = async () => {
+    if (!existingReviewId) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    if (!confirm("Delete your review for this product?")) return;
+    setReviewing(true);
+    try {
+      const response = await fetch(`${API_URL}/reviews/my/${existingReviewId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (!result.success) throw new Error(result.message);
+      toast.success("Your review was deleted");
+      setExistingReviewId(null);
+      setReviewForm({ rating: 5, title: "", comment: "", images: [] });
+      await fetchReviews();
+    } catch (error: any) {
+      toast.error(error.message || "Unable to delete review");
+    } finally {
+      setReviewing(false);
+    }
   };
 
   const subscribeBackInStock = async () => {
@@ -1056,7 +1112,7 @@ export default function ProductDetailPage() {
                 )}
                 <button
                   type="button"
-                  onClick={() => setActiveTab("reviews")}
+                  onClick={scrollToReviews}
                   className="text-sm font-semibold text-[#F97316] hover:underline cursor-pointer"
                 >
                   Write a review
@@ -1567,7 +1623,7 @@ export default function ProductDetailPage() {
               )}
               <button
                 type="button"
-                onClick={() => setActiveTab("reviews")}
+                onClick={scrollToReviews}
                 className="text-[#F97316] font-bold underline cursor-pointer"
               >
                 Write / View Full Reviews
@@ -1576,13 +1632,13 @@ export default function ProductDetailPage() {
           </details>
         </div>
 
-        {/* Product Tabs (Desktop & Full Review Editor) */}
-        <div className={`${activeTab === "reviews" ? "block" : "hidden md:block"} bg-white dark:bg-gray-800 rounded-2xl shadow-xs border border-gray-200 dark:border-gray-700 mb-8`}>
+        {/* Product Tabs (Description & Specifications) */}
+        <div className="hidden md:block bg-white dark:bg-gray-800 rounded-2xl shadow-xs border border-gray-200 dark:border-gray-700 mb-8">
           <div className="border-b border-gray-200 dark:border-gray-700">
             <div className="flex gap-6 px-6">
               <button
                 onClick={() => setActiveTab("description")}
-                className={`py-3.5 text-[14px] sm:text-[15px] font-semibold transition ${
+                className={`py-3.5 text-[14px] sm:text-[15px] font-semibold transition cursor-pointer ${
                   activeTab === "description"
                     ? "text-orange-600 border-b-2 border-orange-600"
                     : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -1592,7 +1648,7 @@ export default function ProductDetailPage() {
               </button>
               <button
                 onClick={() => setActiveTab("details")}
-                className={`py-3.5 text-[14px] sm:text-[15px] font-semibold transition ${
+                className={`py-3.5 text-[14px] sm:text-[15px] font-semibold transition cursor-pointer ${
                   activeTab === "details"
                     ? "text-orange-600 border-b-2 border-orange-600"
                     : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -1601,12 +1657,9 @@ export default function ProductDetailPage() {
                 Specifications
               </button>
               <button
-                onClick={() => setActiveTab("reviews")}
-                className={`py-3.5 text-[14px] sm:text-[15px] font-semibold transition ${
-                  activeTab === "reviews"
-                    ? "text-orange-600 border-b-2 border-orange-600"
-                    : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                }`}
+                type="button"
+                onClick={scrollToReviews}
+                className="py-3.5 text-[14px] sm:text-[15px] font-semibold text-gray-500 hover:text-orange-600 dark:hover:text-orange-400 transition cursor-pointer"
               >
                 Reviews ({reviewSummary.count})
               </button>
@@ -1614,7 +1667,7 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="p-6">
-            {activeTab === "description" && (
+            {activeTab !== "details" && (
               <div className="prose max-w-none text-[14px] sm:text-[15px]">
                 <p className="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
                   {product.description || "No description available for this product."}
@@ -1710,156 +1763,219 @@ export default function ProductDetailPage() {
                 </div>
               </div>
             )}
-            {activeTab === "reviews" && (
-              <div className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-[180px_1fr]">
-                  <div className="rounded-xl bg-[#F5E9D3]/60 dark:bg-zinc-900 p-4 text-center">
-                    <div className="text-3xl font-bold text-[#F97316]">
-                      {reviewSummary.count > 0 ? reviewSummary.average : "—"}
-                    </div>
-                    <div className="mt-1 text-amber-500">
-                      {reviewSummary.count > 0
-                        ? "★".repeat(Math.round(reviewSummary.average)) + "☆".repeat(5 - Math.round(reviewSummary.average))
-                        : "☆☆☆☆☆"}
-                    </div>
-                    <div className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
-                      {reviewSummary.count > 0 ? `${reviewSummary.count} buyer reviews` : "No reviews yet"}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 p-4">
-                    <h3 className="mb-2 font-semibold text-[#0F172A] dark:text-white">Verified Buyer Review</h3>
-                    {!isBuyerSignedIn ? (
-                      <div className="text-sm text-[#64748B] dark:text-slate-400 space-y-2">
-                        <p>Sign in with the account used to purchase this product to post a review with photos.</p>
-                        <Link
-                          href="/login"
-                          className="inline-flex items-center px-4 py-2 rounded-xl bg-[#F97316] text-white text-xs font-bold"
-                        >
-                          Sign In to Review
-                        </Link>
-                      </div>
-                    ) : !canReview ? (
-                      <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
-                        Only customers with a confirmed/delivered order for this product can leave a verified review and upload photos.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="mb-2 flex gap-1">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              onClick={() => setReviewForm({ ...reviewForm, rating: star })}
-                              aria-label={`${star} stars`}
-                              className="cursor-pointer"
-                            >
-                              <Star className={`h-5 w-5 ${star <= reviewForm.rating ? "fill-amber-400 text-amber-400" : "text-gray-300"}`} />
-                            </button>
-                          ))}
-                        </div>
-                        <input
-                          value={reviewForm.title}
-                          onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
-                          placeholder="Review title (optional)"
-                          className="mb-2 w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
-                        />
-                        <textarea
-                          value={reviewForm.comment}
-                          onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
-                          placeholder="Share your honest experience (weight, punch, balance, quality)..."
-                          rows={3}
-                          className="mb-2 w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
-                        />
-                        <div className="mb-3 space-y-2">
-                          <label className="block text-xs font-semibold text-[#64748B] dark:text-slate-400">
-                            Add Customer Photos (up to 3)
-                          </label>
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            multiple
-                            disabled={uploadingReviewPhotos || reviewForm.images.length >= 3}
-                            onChange={handleReviewPhotoUpload}
-                            className="block w-full text-xs text-zinc-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 cursor-pointer"
-                          />
-                          {reviewForm.images.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                              {reviewForm.images.map((url, idx) => (
-                                <div key={idx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-zinc-200">
-                                  <img
-                                    src={url.startsWith("/uploads/") ? `${API_URL}${url}` : url}
-                                    alt={`Review upload ${idx + 1}`}
-                                    className="w-full h-full object-cover"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setReviewForm((prev) => ({
-                                        ...prev,
-                                        images: prev.images.filter((_, i) => i !== idx),
-                                      }))
-                                    }
-                                    aria-label="Remove photo"
-                                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
-                                  >
-                                    ×
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={submitReview}
-                          disabled={reviewing || uploadingReviewPhotos}
-                          className="rounded-xl bg-[#F97316] hover:bg-orange-600 px-5 py-2.5 min-h-[44px] text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
-                        >
-                          {reviewing ? "Saving..." : "Submit Verified Review"}
-                        </button>
-                      </>
-                    )}
-                  </div>
+          </div>
+        </div>
+
+        {/* Always-Visible Product Reviews & Write a Review Section */}
+        <section
+          id="product-reviews"
+          ref={reviewsSectionRef}
+          className="scroll-mt-24 bg-white dark:bg-gray-800 rounded-2xl shadow-xs border border-gray-200 dark:border-gray-700 p-5 sm:p-6 mb-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-gray-100 dark:border-gray-700">
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] dark:text-white">
+                Customer Reviews ({reviewSummary.count})
+              </h2>
+              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
+                Read ratings or share your review for {product.name}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-[190px_1fr]">
+              <div className="rounded-xl bg-[#F5E9D3]/60 dark:bg-zinc-900 p-5 text-center flex flex-col justify-center">
+                <div className="text-4xl font-extrabold text-[#F97316]">
+                  {reviewSummary.count > 0 ? reviewSummary.average : "—"}
                 </div>
-                {reviews.length === 0 ? (
-                  <div className="py-6 text-center text-sm text-[#64748B]">No reviews yet.</div>
+                <div className="mt-1 text-amber-500 text-lg">
+                  {reviewSummary.count > 0
+                    ? "★".repeat(Math.round(reviewSummary.average)) + "☆".repeat(5 - Math.round(reviewSummary.average))
+                    : "☆☆☆☆☆"}
+                </div>
+                <div className="text-xs text-[#64748B] dark:text-slate-400 mt-1">
+                  {reviewSummary.count > 0
+                    ? `Based on ${reviewSummary.count} ${reviewSummary.count === 1 ? "review" : "reviews"}`
+                    : "Be the first to review"}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h3 className="font-bold text-[#0F172A] dark:text-white">
+                    {existingReviewId ? "Update Your Product Review" : "Write a Product Review"}
+                  </h3>
+                  {isBuyerSignedIn && isVerifiedBuyer && (
+                    <span className="text-[11px] font-bold text-[#16A34A] bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full">
+                      Verified Purchase Eligible
+                    </span>
+                  )}
+                </div>
+
+                {!isBuyerSignedIn ? (
+                  <div className="text-sm text-[#64748B] dark:text-slate-400 space-y-3">
+                    <p>Sign in to rate this product, upload photos, and share your feedback.</p>
+                    <Link
+                      href="/login"
+                      className="inline-flex items-center px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-bold transition"
+                    >
+                      Sign In to Write a Review
+                    </Link>
+                  </div>
                 ) : (
-                  reviews.map((review) => (
-                    <article key={review._id} className="border-b border-zinc-100 dark:border-zinc-800 pb-4">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-[#0F172A] dark:text-white">{review.user?.username || "Customer"}</span>
-                        {review.isVerifiedPurchase !== false && (
-                          <span className="text-[11px] font-bold text-[#16A34A] bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                            Verified Purchase
-                          </span>
-                        )}
-                        <span className="text-amber-500">{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
-                      </div>
-                      {review.title && <h4 className="mt-1 font-medium text-[#0F172A] dark:text-white">{review.title}</h4>}
-                      <p className="mt-1 text-sm text-zinc-700 dark:text-slate-300">{review.comment}</p>
-                      {Array.isArray(review.images) && review.images.length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-2">
-                          {review.images.map((imgUrl, idx) => (
-                            <img
-                              key={idx}
-                              src={imgUrl.startsWith("/uploads/") ? `${API_URL}${imgUrl}` : imgUrl}
-                              alt={`Verified buyer photo ${idx + 1}`}
-                              width={80}
-                              height={80}
-                              loading="lazy"
-                              className="w-20 h-20 rounded-xl object-cover border border-zinc-200 dark:border-zinc-700"
-                            />
+                  <>
+                    <div className="mb-3 flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setReviewForm({ ...reviewForm, rating: star })}
+                          aria-label={`${star} stars`}
+                          className="cursor-pointer p-0.5"
+                        >
+                          <Star className={`h-6 w-6 transition ${star <= reviewForm.rating ? "fill-amber-400 text-amber-400" : "text-gray-300 dark:text-zinc-600"}`} />
+                        </button>
+                      ))}
+                      <span className="ml-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                        {reviewForm.rating} / 5
+                      </span>
+                    </div>
+                    <input
+                      value={reviewForm.title}
+                      onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
+                      placeholder="Review title (optional, e.g., Great willow punch!)"
+                      className="mb-2.5 w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm text-[#0F172A] dark:text-white"
+                    />
+                    <textarea
+                      value={reviewForm.comment}
+                      onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                      placeholder="Share your honest experience (weight, punch, balance, quality)..."
+                      rows={3}
+                      className="mb-2.5 w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm text-[#0F172A] dark:text-white"
+                    />
+                    <div className="mb-3 space-y-2">
+                      <label className="block text-xs font-semibold text-[#64748B] dark:text-slate-400">
+                        Add Customer Photos (up to 3)
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        multiple
+                        disabled={uploadingReviewPhotos || reviewForm.images.length >= 3}
+                        onChange={handleReviewPhotoUpload}
+                        className="block w-full text-xs text-zinc-600 dark:text-zinc-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 cursor-pointer"
+                      />
+                      {reviewForm.images.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {reviewForm.images.map((url, idx) => (
+                            <div key={idx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-zinc-200">
+                              <img
+                                src={url.startsWith("/uploads/") ? `${API_URL}${url}` : url}
+                                alt={`Review upload ${idx + 1}`}
+                                className="w-full h-full object-cover"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReviewForm((prev) => ({
+                                    ...prev,
+                                    images: prev.images.filter((_, i) => i !== idx),
+                                  }))
+                                }
+                                aria-label="Remove photo"
+                                className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
                           ))}
                         </div>
                       )}
-                      <time className="mt-2 block text-xs text-zinc-400">{new Date(review.createdAt).toLocaleDateString("en-IN")}</time>
-                    </article>
-                  ))
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={submitReview}
+                        disabled={reviewing || uploadingReviewPhotos}
+                        className="rounded-xl bg-[#F97316] hover:bg-orange-600 px-5 py-2.5 min-h-[44px] text-sm font-bold text-white disabled:opacity-50 cursor-pointer transition"
+                      >
+                        {reviewing
+                          ? "Saving..."
+                          : existingReviewId
+                          ? "Update Review"
+                          : "Submit Review"}
+                      </button>
+                      {existingReviewId && (
+                        <button
+                          type="button"
+                          onClick={deleteMyProductReview}
+                          disabled={reviewing}
+                          className="rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 px-4 py-2.5 min-h-[44px] text-xs font-bold text-red-600 disabled:opacity-50 cursor-pointer transition"
+                        >
+                          Delete Review
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
+              </div>
+            </div>
+
+            {reviews.length === 0 ? (
+              <div className="py-6 text-center text-sm text-[#64748B] dark:text-slate-400">
+                No reviews yet for this product. Share the first review above!
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-700">
+                {reviews.map((review) => (
+                  <article key={review._id} className="py-4 first:pt-2 last:pb-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-[#0F172A] dark:text-white">
+                        {review.user?.username || "Customer"}
+                      </span>
+                      {review.isVerifiedPurchase === true && (
+                        <span className="text-[11px] font-bold text-[#16A34A] bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
+                          Verified Purchase
+                        </span>
+                      )}
+                      <span className="text-amber-500">
+                        {"★".repeat(review.rating)}
+                        {"☆".repeat(5 - review.rating)}
+                      </span>
+                    </div>
+                    {review.title && (
+                      <h4 className="mt-1 font-medium text-[#0F172A] dark:text-white">
+                        {review.title}
+                      </h4>
+                    )}
+                    <p className="mt-1 text-sm text-zinc-700 dark:text-slate-300">
+                      {review.comment}
+                    </p>
+                    {Array.isArray(review.images) && review.images.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {review.images.map((imgUrl, idx) => (
+                          <img
+                            key={idx}
+                            src={imgUrl.startsWith("/uploads/") ? `${API_URL}${imgUrl}` : imgUrl}
+                            alt={`Customer review photo ${idx + 1}`}
+                            width={80}
+                            height={80}
+                            loading="lazy"
+                            className="w-20 h-20 rounded-xl object-cover border border-zinc-200 dark:border-zinc-700"
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <time className="mt-2 block text-xs text-zinc-400">
+                      {new Date(review.createdAt).toLocaleDateString("en-IN")}
+                    </time>
+                  </article>
+                ))}
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         <div ref={relatedSectionRef} aria-hidden="true" className="h-px" />
         {/* Related Products (strictly same category / related sport only) */}
