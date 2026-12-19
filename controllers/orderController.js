@@ -289,6 +289,9 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : null;
 
     order.orderStatus = normalizedStatus;
+    if (normalizedStatus === "delivered" && !order.deliveredAt) {
+      order.deliveredAt = new Date();
+    }
     if (!order.trackingId) {
       const generated = generateTrackingMetadata(order.createdAt || new Date());
       order.trackingId = generated.trackingId;
@@ -352,7 +355,7 @@ exports.fetchAllOrders = async (req, res) => {
     const orders = await Order.find()
       .populate('userId', 'username email mobile')
       .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
-      .populate('products.productId', 'name price productImgUrls')
+      .populate('products.productId', 'name price discount productImgUrls sku')
       .sort({ createdAt: -1 });
 
     if (orders.length > 0) {
@@ -1390,7 +1393,7 @@ exports.getOrderInvoice = async (req, res) => {
         email: order.shippingAddress?.email || order.guestAddress?.email || order.userId?.email || "",
         mobile: order.shippingAddress?.mobile || order.guestAddress?.mobileNumber || order.userId?.mobile || "",
         address: order.shippingAddress
-          ? `${order.shippingAddress.addressLine1 || ""}, ${order.shippingAddress.city || ""}, ${order.shippingAddress.state || "J&K"} - ${order.shippingAddress.pincode || ""}`
+          ? `${order.shippingAddress.street || order.shippingAddress.addressLine1 || ""}, ${order.shippingAddress.city || ""}, ${order.shippingAddress.state || "J&K"} - ${order.shippingAddress.pincode || ""}`
           : order.guestAddress
           ? `${order.guestAddress.street || ""}, ${order.guestAddress.city || ""}, ${order.guestAddress.state || "J&K"} - ${order.guestAddress.postalCode || ""}`
           : "Delivery Address Provided",
@@ -1407,6 +1410,7 @@ exports.getOrderInvoice = async (req, res) => {
         discount,
         couponCode: order.couponCode || "",
         shipping,
+        codFee: order.codFee || 0,
         tax,
         grandTotal,
       },
@@ -1561,6 +1565,9 @@ exports.updateOrderTracking = async (req, res) => {
         await releaseOrderInventory(order);
       }
       order.orderStatus = nextStatus;
+      if (nextStatus === "delivered" && !order.deliveredAt) {
+        order.deliveredAt = new Date();
+      }
     }
 
     if (trackingId && String(trackingId).trim()) {

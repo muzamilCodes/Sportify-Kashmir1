@@ -1,18 +1,31 @@
 const Return = require("../models/returnModel");
+const { Refund } = require("../models/refundModel");
+const { Payment } = require("../models/paymentModel");
 const Order = require("../models/orderModel");
-const { Product } = require("../models/productModel");
 const { createNotification } = require("../utilities/notificationService");
+const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
+const { publishOrderUpdate } = require("../utilities/orderLiveHub");
 
-// 1. Customer: Submit Return / Replacement Request
+function resolveOrderItemUnitPrice(orderItem, order) {
+  if (Number(orderItem?.price) > 0) return Number(orderItem.price);
+  const rawPrice = Number(orderItem?.productId?.price || 0);
+  const discount = Math.max(0, Math.min(100, Number(orderItem?.productId?.discount || 0)));
+  if (rawPrice > 0) {
+    return Math.round(rawPrice * (1 - discount / 100) * 100) / 100;
+  }
+  return Number(order?.orderValue || 0);
+}
+
+// 1. Customer: Submit Return / Refund / Replacement Request (strictly within 7-day post-delivery policy)
 exports.requestReturn = async (req, res) => {
   try {
     const userId = req.userId;
     const { orderId, productId, type, reason, description, images, quantity = 1 } = req.body;
 
-    if (!orderId || !productId || !reason?.trim()) {
+    if (!orderId || !reason?.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Order ID, product, and return reason are required",
+        message: "Order ID and return/refund reason are required",
       });
     }
 
@@ -21,38 +34,120 @@ exports.requestReturn = async (req, res) => {
       return res.status(404).json({ success: false, message: "Order not found or unauthorized" });
     }
 
-    const orderItem = order.products.find(
-      (p) => (p.productId?._id || p.productId)?.toString() === productId.toString()
-    );
+    const policy = getReturnPolicyEligibility(order);
+    if (!policy.isDelivered) {
+      return res.status(400).json({
+        success: false,
+        message: "Refund or return requests can only be submitted after the order has been delivered.",
+      });
+    }
+
+    if (!policy.isWithinReturnWindow) {
+      return res.status(400).json({
+        success: false,
+        message: `Your 7-day return & refund policy expired on ${
+          policy.returnDeadline ? policy.returnDeadline.toLocaleDateString("en-IN") : "an earlier date"
+        }. Refunds are no longer applicable for this order.`,
+      });
+    }
+
+    // Freeze true deliveredAt before any order mutations bump updatedAt
+    if (!order.deliveredAt && policy.deliveredAt) {
+      order.deliveredAt = policy.deliveredAt;
+    }
+
+    const orderItem = productId
+      ? order.products.find(
+          (p) => (p.productId?._id || p.productId)?.toString() === productId.toString()
+        )
+      : order.products[0];
 
     if (!orderItem) {
       return res.status(400).json({ success: false, message: "Selected product is not part of this order" });
     }
 
+    const resolvedProductId = orderItem.productId?._id || orderItem.productId;
+    const existingActive = await Return.findOne({
+      orderId: order._id,
+      userId,
+      productId: resolvedProductId,
+      status: { $nin: ["rejected"] },
+    }).lean();
+
+    if (existingActive) {
+      return res.status(409).json({
+        success: false,
+        message: `A ${existingActive.type} request (${existingActive.status}) already exists for this item.`,
+      });
+    }
+
+    const normalizedType =
+      type === "replacement" ? "replacement" : type === "refund" ? "refund" : "return";
+
+    const maxQty = Math.max(1, Number(orderItem.quantity || 1));
+    const requestedQty = Math.min(maxQty, Math.max(1, Number(quantity || 1)));
     const productName = orderItem.productId?.name || "Sports Product";
-    const productPrice = Number(orderItem.productId?.price || order.orderValue || 0);
+    const productPrice = resolveOrderItemUnitPrice(orderItem, order);
+    const computedRefundAmount =
+      order.products.length === 1 && requestedQty === maxQty
+        ? Math.max(0, Number(order.orderValue || productPrice * requestedQty))
+        : Math.min(
+            Number(order.orderValue || productPrice * requestedQty),
+            Math.round(productPrice * requestedQty * 100) / 100
+          );
 
     const newReturn = await Return.create({
       orderId: order._id,
       orderNumber: order.orderId || order._id.toString().slice(-8),
       userId,
-      productId,
+      productId: resolvedProductId,
       productName,
       productPrice,
-      quantity: Number(quantity || 1),
-      type: type === "replacement" ? "replacement" : "return",
+      quantity: requestedQty,
+      type: normalizedType,
       reason: String(reason).trim(),
       description: description ? String(description).trim() : "",
       images: Array.isArray(images) ? images : [],
       status: "requested",
-      refundAmount: productPrice * Number(quantity || 1),
+      refundAmount: normalizedType === "replacement" ? 0 : computedRefundAmount,
     });
 
-    // In-App Notification for Admin
+    if (normalizedType !== "replacement") {
+      const paymentDoc = await Payment.findOne({ orderId: order._id }).select("_id").lean().catch(() => null);
+      const refundDoc = await Refund.create({
+        orderId: order._id,
+        orderNumber: order.orderId || order._id.toString().slice(-8),
+        returnId: newReturn._id,
+        ...(paymentDoc?._id ? { paymentId: paymentDoc._id } : {}),
+        userId,
+        refundType: "return_refund",
+        amount: computedRefundAmount,
+        currency: "INR",
+        status: "requested",
+        reason: String(reason).trim(),
+        notes: description ? String(description).trim() : `${normalizedType} requested within 7-day policy`,
+      });
+      newReturn.refundId = refundDoc._id;
+      await newReturn.save();
+
+      order.refundStatus = "requested";
+      order.refundAmount = computedRefundAmount;
+    }
+
+    await order.save();
+    void publishOrderUpdate(Order, order._id);
+
+    const label =
+      normalizedType === "replacement"
+        ? "Replacement"
+        : normalizedType === "refund"
+        ? "Refund"
+        : "Return & Refund";
+
     await createNotification({
       recipientType: "admin",
-      title: `🔄 New ${newReturn.type === "replacement" ? "Replacement" : "Return"} Request (#${newReturn.orderNumber})`,
-      message: `${newReturn.type === "replacement" ? "Replacement" : "Return"} requested for ${productName}. Reason: ${newReturn.reason}`,
+      title: `🔄 New ${label} Request (#${newReturn.orderNumber})`,
+      message: `${label} requested for ${productName} (within 7-day window). Reason: ${newReturn.reason}`,
       type: "alert",
       link: "/admin/refunds",
       data: { returnId: newReturn._id, orderId: order._id },
@@ -60,7 +155,7 @@ exports.requestReturn = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: `${newReturn.type === "replacement" ? "Replacement" : "Return"} request submitted successfully. Our team will review it within 24 hours.`,
+      message: `${label} request submitted successfully within your 7-day return window. Our team will review it within 24 hours.`,
       data: newReturn,
     });
   } catch (error) {
@@ -74,13 +169,18 @@ exports.getMyReturns = async (req, res) => {
   try {
     const returns = await Return.find({ userId: req.userId })
       .populate("productId", "name productImgUrls price")
-      .populate("orderId", "orderId orderValue createdAt")
+      .populate("orderId", "orderId orderValue orderStatus deliveredAt statusHistory createdAt updatedAt refundStatus")
       .sort({ createdAt: -1 })
       .lean();
 
+    const enriched = returns.map((item) => ({
+      ...item,
+      returnPolicy: item.orderId ? getReturnPolicyEligibility(item.orderId) : null,
+    }));
+
     return res.status(200).json({
       success: true,
-      data: returns,
+      data: enriched,
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -90,9 +190,9 @@ exports.getMyReturns = async (req, res) => {
 // 3. Admin: Get All Returns
 exports.getAdminReturns = async (req, res) => {
   try {
-    const { status, page = 1, limit = 30 } = req.query;
+    const { status, page = 1, limit = 50 } = req.query;
     const query = {};
-    if (status) query.status = status;
+    if (status && status !== "all") query.status = status;
 
     const pageNum = parseInt(page);
     const limitNum = parseInt(limit);
@@ -102,15 +202,20 @@ exports.getAdminReturns = async (req, res) => {
     const returns = await Return.find(query)
       .populate("userId", "username email mobile profilePic")
       .populate("productId", "name productImgUrls price")
-      .populate("orderId", "orderId orderValue paymentMethod paymentStatus")
+      .populate("orderId", "orderId orderValue orderStatus paymentMethod paymentStatus deliveredAt statusHistory createdAt updatedAt refundStatus")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum)
       .lean();
 
+    const enriched = returns.map((item) => ({
+      ...item,
+      returnPolicy: item.orderId ? getReturnPolicyEligibility(item.orderId) : null,
+    }));
+
     return res.status(200).json({
       success: true,
-      data: returns,
+      data: enriched,
       pagination: {
         total,
         page: pageNum,
@@ -141,16 +246,59 @@ exports.updateReturnStatus = async (req, res) => {
 
     await returnDoc.save();
 
+    // Sync linked Refund record & Order refund status
+    if (returnDoc.type !== "replacement") {
+      const linkedRefund =
+        (returnDoc.refundId && (await Refund.findById(returnDoc.refundId))) ||
+        (await Refund.findOne({ returnId: returnDoc._id }));
+
+      if (linkedRefund) {
+        if (status === "approved" || status === "picked_up" || status === "received") {
+          linkedRefund.status = "processing";
+        } else if (status === "refunded") {
+          linkedRefund.status = "processed";
+          linkedRefund.processedAt = new Date();
+          linkedRefund.approvedBy = req.userId;
+          linkedRefund.approvedAt = new Date();
+        } else if (status === "rejected") {
+          linkedRefund.status = "cancelled";
+          linkedRefund.processedAt = new Date();
+          linkedRefund.approvedBy = req.userId;
+          linkedRefund.approvedAt = new Date();
+        }
+        if (adminNote !== undefined) linkedRefund.notes = String(adminNote).trim();
+        if (refundAmount !== undefined) linkedRefund.amount = Number(refundAmount);
+        await linkedRefund.save();
+      }
+
+      if (returnDoc.orderId) {
+        const linkedOrder = await Order.findById(returnDoc.orderId);
+        if (linkedOrder) {
+          if (status === "approved" || status === "picked_up" || status === "received") {
+            linkedOrder.refundStatus = "processing";
+          } else if (status === "refunded") {
+            linkedOrder.refundStatus = "refunded";
+            linkedOrder.refundAmount = Number(returnDoc.refundAmount || linkedOrder.orderValue || 0);
+            linkedOrder.paymentStatus = "refunded";
+          } else if (status === "rejected") {
+            linkedOrder.refundStatus = "none";
+          }
+          await linkedOrder.save();
+          void publishOrderUpdate(Order, linkedOrder._id);
+        }
+      }
+    }
+
     // Restore inventory on approved/refunded return if order inventory hasn't already been released
     if (
       (status === "approved" || status === "refunded") &&
       previousStatus !== "approved" &&
       previousStatus !== "refunded" &&
+      returnDoc.type !== "replacement" &&
       returnDoc.type !== "exchange" &&
       returnDoc.orderId
     ) {
       try {
-        const Order = require("../models/orderModel");
         const { releaseOrderInventory } = require("../utilities/inventoryService");
         const linkedOrder = await Order.findById(returnDoc.orderId);
         if (linkedOrder) {

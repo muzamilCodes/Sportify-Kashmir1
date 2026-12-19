@@ -38,8 +38,12 @@ const returnSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["return", "replacement"],
+      enum: ["return", "replacement", "refund"],
       default: "return",
+    },
+    refundId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Refund",
     },
     reason: {
       type: String,

@@ -272,6 +272,10 @@ exports.addProduct = async (req, res) => {
       stock: stock !== undefined && stock !== "" ? Math.max(0, Number(stock) || 0) : 0,
       onSale: isMarkedOnSale,
       saleEndsAt: isMarkedOnSale ? resolvedSaleEnd : null,
+      ...((req.body.returnPolicy ?? req.body.isReturnable) !== undefined &&
+      (req.body.returnPolicy ?? req.body.isReturnable) !== ""
+        ? { returnPolicy: req.body.returnPolicy ?? req.body.isReturnable }
+        : {}),
       ...(extractBatSpecs(req.body) ? { batSpecs: extractBatSpecs(req.body) } : {}),
     });
 
@@ -499,6 +503,11 @@ exports.editProduct = async (req, res) => {
     }
     if (req.body.isArchived !== undefined) {
       product.isArchived = req.body.isArchived === "true" || req.body.isArchived === true;
+    }
+    const rawReturnPolicy =
+      req.body.returnPolicy !== undefined ? req.body.returnPolicy : req.body.isReturnable;
+    if (rawReturnPolicy !== undefined && rawReturnPolicy !== "") {
+      product.returnPolicy = rawReturnPolicy;
     }
 
     const updatedSpecs = extractBatSpecs(req.body);

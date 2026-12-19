@@ -8,15 +8,28 @@ const refundSchema = new mongoose.Schema(
       ref: "Order", 
       required: true 
     },
+    orderNumber: {
+      type: String,
+      trim: true,
+    },
+    returnId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Return",
+    },
     paymentId: { 
       type: mongoose.Schema.Types.ObjectId, 
       ref: "Payment", 
-      required: true 
+      required: false 
     },
     userId: { 
       type: mongoose.Schema.Types.ObjectId, 
       ref: "User", 
       required: true 
+    },
+    refundType: {
+      type: String,
+      enum: ["return_refund", "cancellation_refund", "manual"],
+      default: "return_refund",
     },
     
     // Refund Details

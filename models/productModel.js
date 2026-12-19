@@ -35,6 +35,27 @@ const productSchema = new mongoose.Schema(
     stock: { type: Number, min: 0, default: 0 },
     onSale: { type: Boolean, default: false },
     saleEndsAt: { type: Date, default: null },
+    returnPolicy: {
+      type: String,
+      enum: ["return_policy", "not_returnable"],
+      default: "return_policy",
+      set: (value) => {
+        if (value === false || value === "false") return "not_returnable";
+        const normalized = String(value ?? "").trim().toLowerCase();
+        if (
+          normalized === "not_returnable" ||
+          normalized === "not return policy" ||
+          normalized === "not_return_policy" ||
+          normalized === "no_return" ||
+          normalized === "no_return_policy" ||
+          normalized === "non_returnable" ||
+          normalized === "non-returnable"
+        ) {
+          return "not_returnable";
+        }
+        return "return_policy";
+      },
+    },
     batSpecs: {
       weightRange: { type: String, default: "", trim: true },
       willowGrade: { type: String, default: "", trim: true },

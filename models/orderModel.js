@@ -56,6 +56,7 @@ const orderSchema = new mongoose.Schema(
       trim: true,
     },
     estimatedDeliveryAt: { type: Date },
+    deliveredAt: { type: Date },
 
     paymentStatus: {
       type: String,
