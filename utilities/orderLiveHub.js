@@ -34,9 +34,10 @@ function getDefaultLocationForStatus(status) {
 async function fetchPopulatedOrder(OrderModel, orderId) {
   if (!orderId) return null;
   return OrderModel.findById(orderId)
+    .select("-rejectionOtp")
     .populate("userId", "username email mobile isAdmin")
     .populate("shippingAddress", "firstName lastName street city state pincode email mobile")
-    .populate("products.productId", "name price discount productImgUrls")
+    .populate("products.productId", "name price discount productImgUrls returnPolicy")
     .lean();
 }
 

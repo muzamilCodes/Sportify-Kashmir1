@@ -550,12 +550,28 @@ class EnhancedEmailService {
   }
 
   /**
-   * Delivery Rejection Confirmed Template
+   * Order Cancellation Confirmed Template (distinct wording for customer vs admin; no OTP stored/shown)
    */
-  getDeliveryRejectionConfirmedTemplate(order, customerName = "Customer", reason = "") {
+  getDeliveryRejectionConfirmedTemplate(
+    order,
+    customerName = "Customer",
+    reason = "",
+    cancelledByRole = "admin"
+  ) {
     const orderId = order?._id ? order._id.toString().slice(-8) : "N/A";
     const totalAmount = order?.orderValue ? Number(order.orderValue).toFixed(2) : "0.00";
-    const reasonText = reason || "Customer declined delivery at doorstep";
+    const isCustomerCancel = String(cancelledByRole || "").toLowerCase() === "customer";
+    const actorLabel = isCustomerCancel ? "Customer" : "Admin";
+    const badgeLabel = isCustomerCancel ? "Cancelled by Customer" : "Cancelled by Admin";
+    const headingText = isCustomerCancel
+      ? "Order Cancelled by Customer"
+      : "Order Cancelled by Admin";
+    const introText = isCustomerCancel
+      ? `Hi <strong>${customerName}</strong>, your request to cancel Order <strong>#${orderId}</strong> has been completed.`
+      : `Hi <strong>${customerName}</strong>, Order <strong>#${orderId}</strong> has been cancelled by the admin.`;
+    const reasonText =
+      reason ||
+      (isCustomerCancel ? "Cancelled by customer" : "Cancelled by admin");
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
 
     return `
@@ -564,7 +580,7 @@ class EnhancedEmailService {
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Order Rejected at Delivery - Sportify Kashmir</title>
+        <title>${badgeLabel} - Sportify Kashmir</title>
       </head>
       <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
         <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; padding: 30px 10px;">
@@ -575,20 +591,20 @@ class EnhancedEmailService {
                 <tr>
                   <td style="background: linear-gradient(135deg, #64748b 0%, #334155 100%); padding: 30px 24px; text-align: center;">
                     <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800;">Sportify Kashmir</h1>
-                    <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0 0; font-size: 13px;">Delivery Status Update</p>
+                    <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0 0; font-size: 13px;">Order Cancellation Update</p>
                   </td>
                 </tr>
 
                 <!-- Content -->
                 <tr>
                   <td style="padding: 32px 28px;">
-                    <div style="display: inline-block; background-color: #fee2e2; color: #dc2626; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; margin-bottom: 16px;">
-                      Order Rejected at Delivery
+                    <div style="display: inline-block; background-color: ${isCustomerCancel ? "#fee2e2" : "#fef3c7"}; color: ${isCustomerCancel ? "#dc2626" : "#b45309"}; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; margin-bottom: 16px;">
+                      ${badgeLabel}
                     </div>
 
-                    <h2 style="color: #0f172a; margin: 0 0 12px 0; font-size: 20px; font-weight: 700;">Delivery Successfully Rejected & Cancelled</h2>
+                    <h2 style="color: #0f172a; margin: 0 0 12px 0; font-size: 20px; font-weight: 700;">${headingText}</h2>
                     <p style="color: #475569; margin: 0 0 20px 0; font-size: 14px; line-height: 1.6;">
-                      Hi <strong>${customerName}</strong>, as per your OTP verification with the delivery executive, Order <strong>#${orderId}</strong> has been cancelled and marked as <strong>Rejected at Delivery</strong>.
+                      ${introText}
                     </p>
 
                     <!-- Details Box -->
@@ -603,12 +619,12 @@ class EnhancedEmailService {
                           <td align="right" style="padding: 6px 0; color: #0f172a; font-weight: 700; font-size: 13px;">₹${totalAmount}</td>
                         </tr>
                         <tr>
-                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Rejection Reason:</td>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Reason:</td>
                           <td align="right" style="padding: 6px 0; color: #dc2626; font-weight: 600; font-size: 13px;">${reasonText}</td>
                         </tr>
                         <tr>
-                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Verification Method:</td>
-                          <td align="right" style="padding: 6px 0; color: #16a34a; font-weight: 600; font-size: 13px;">4-Digit Customer OTP Verified</td>
+                          <td style="padding: 6px 0; color: #64748b; font-size: 13px;">Cancelled By:</td>
+                          <td align="right" style="padding: 6px 0; color: ${isCustomerCancel ? "#dc2626" : "#b45309"}; font-weight: 700; font-size: 13px;">${actorLabel}</td>
                         </tr>
                       </table>
                     </div>
@@ -1140,7 +1156,7 @@ sendEmail.getLastError = () => serviceInstance.lastError || "Unknown email error
 sendEmail.getOtpTemplate = (otp, purpose, userName) => serviceInstance.getOtpTemplate(otp, purpose, userName);
 sendEmail.getOrderStatusTemplate = (order, title, message, actionUrl) => serviceInstance.getOrderStatusTemplate(order, title, message, actionUrl);
 sendEmail.getDeliveryRejectionOtpTemplate = (otp, order, customerName, reason) => serviceInstance.getDeliveryRejectionOtpTemplate(otp, order, customerName, reason);
-sendEmail.getDeliveryRejectionConfirmedTemplate = (order, customerName, reason) => serviceInstance.getDeliveryRejectionConfirmedTemplate(order, customerName, reason);
+sendEmail.getDeliveryRejectionConfirmedTemplate = (order, customerName, reason, cancelledByRole) => serviceInstance.getDeliveryRejectionConfirmedTemplate(order, customerName, reason, cancelledByRole);
 sendEmail.getAdminNewUserAlertTemplate = (user) => serviceInstance.getAdminNewUserAlertTemplate(user);
 sendEmail.getAdminNewOrderAlertTemplate = (order, user, address) => serviceInstance.getAdminNewOrderAlertTemplate(order, user, address);
 sendEmail.getUserWelcomeTemplate = (user) => serviceInstance.getUserWelcomeTemplate(user);

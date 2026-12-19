@@ -45,6 +45,7 @@ async function resolveOrderByIdentifier(orderIdParam) {
     ? { _id: orderIdParam }
     : { $or: [{ trackingId: orderIdParam }, { orderId: orderIdParam }] };
   return Order.findOne(query)
+    .select("-rejectionOtp")
     .populate("userId", "username email mobile isAdmin")
     .populate("shippingAddress", "firstName lastName street city state pincode email mobile")
     .populate("products.productId", "name price discount productImgUrls returnPolicy")
@@ -259,11 +260,14 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       });
     }
 
-    // 🔒 Delivered orders can only be cancelled via 4-digit OTP verification
-    if (currentStatus === "delivered") {
+    // 🔒 Customers must verify 4-digit OTP to cancel a delivered order; admins can cancel directly
+    if (currentStatus === "delivered" && !(actingUser?.isAdmin && normalizedStatus === "cancelled")) {
       return res.status(400).json({
         success: false,
-        message: "Please verify the 4-digit OTP to cancel a delivered order.",
+        message:
+          normalizedStatus === "cancelled"
+            ? "Please verify the 4-digit OTP to cancel a delivered order."
+            : "This order is already delivered. Its status cannot be changed.",
       });
     }
 
@@ -288,6 +292,23 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
         : null;
     const customNote =
       typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : null;
+
+    if (normalizedStatus === "cancelled") {
+      if (typeof order.set === "function") {
+        order.set("rejectionOtp", undefined);
+      } else {
+        delete order.rejectionOtp;
+      }
+      if (actingUser?.isAdmin) {
+        order.rejectionDetails = {
+          isRejected: true,
+          rejectedAt: new Date(),
+          reason: customNote || "Cancelled by admin",
+          rejectedWithOtp: false,
+          rejectedByRole: "admin",
+        };
+      }
+    }
 
     order.orderStatus = normalizedStatus;
     if (normalizedStatus === "delivered" && !order.deliveredAt) {
@@ -320,7 +341,11 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       console.warn("Async status notification failed:", err?.message);
     });
 
-    return res.status(200).json({ success: true, message: `Order ${normalizedStatus}!`, order });
+    const sanitizedOrder =
+      typeof order.toObject === "function" ? order.toObject() : { ...order };
+    delete sanitizedOrder.rejectionOtp;
+
+    return res.status(200).json({ success: true, message: `Order ${normalizedStatus}!`, order: sanitizedOrder });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -354,6 +379,7 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
 exports.fetchAllOrders = async (req, res) => {
   try {
     const orders = await Order.find()
+      .select("-rejectionOtp")
       .populate('userId', 'username email mobile')
       .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
       .populate('products.productId', 'name price discount productImgUrls sku returnPolicy')
@@ -784,6 +810,7 @@ exports.getUserOrders = async (req, res) => {
     const userId = req.userId;
 
     const orders = await Order.find({ userId })
+      .select("-rejectionOtp")
       .populate('userId', 'username email mobile isAdmin')
       .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
       .populate('products.productId', 'name price discount productImgUrls returnPolicy')
@@ -1253,34 +1280,47 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
       });
     }
 
-    // OTP is valid! Mark as used and cancel/reject the order
-    order.rejectionOtp.isUsed = true;
+    // OTP is valid! Delete the stored OTP immediately and cancel the order
+    if (typeof order.set === "function") {
+      order.set("rejectionOtp", undefined);
+    } else {
+      delete order.rejectionOtp;
+    }
     order.orderStatus = "cancelled";
 
+    const cancelledByRole = actingUser?.isAdmin ? "admin" : "customer";
     const finalReason =
       rejectionReason ||
-      order.rejectionOtp.reason ||
       (isPostDelivery
-        ? "Customer cancelled order after delivery"
-        : "Customer refused delivery at doorstep");
+        ? cancelledByRole === "customer"
+          ? "Customer cancelled order after delivery"
+          : "Admin cancelled order after delivery"
+        : cancelledByRole === "customer"
+        ? "Customer cancelled order"
+        : "Admin cancelled order");
 
     order.rejectionDetails = {
       isRejected: true,
       rejectedAt: new Date(),
       reason: finalReason,
       rejectedWithOtp: true,
-      rejectedByRole: actingUser?.isAdmin ? "delivery_partner" : "customer",
+      rejectedByRole: cancelledByRole,
     };
 
     order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
     order.statusHistory.push({
       status: "cancelled",
       changedAt: new Date(),
-      changedByRole: actingUser?.isAdmin ? "admin" : "customer",
+      changedByRole: cancelledByRole,
       changedByUser: req.userId,
-      note: isPostDelivery
-        ? `Cancelled after delivery: ${finalReason} (Verified with 4-digit Customer OTP)`
-        : `Rejected at Delivery: ${finalReason} (Verified with 4-digit Customer OTP)`,
+      note:
+        cancelledByRole === "customer"
+          ? isPostDelivery
+            ? `Cancelled by customer after delivery: ${finalReason}`
+            : `Cancelled by customer: ${finalReason}`
+          : isPostDelivery
+          ? `Cancelled by admin after delivery: ${finalReason}`
+          : `Cancelled by admin: ${finalReason}`,
     });
 
     // Release reserved inventory
@@ -1289,7 +1329,7 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
     await order.save();
     void publishOrderUpdate(Order, order._id);
 
-    // Send Cancellation/Rejection Confirmation Email to customer (non-blocking)
+    // Send Cancellation Confirmation Email to customer (non-blocking)
     const customerEmail =
       order.shippingAddress?.email ||
       order.guestAddress?.email ||
@@ -1307,27 +1347,36 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
           const confirmHtml = sendEmail.getDeliveryRejectionConfirmedTemplate(
             order,
             customerName,
-            finalReason
+            finalReason,
+            cancelledByRole
           );
-          const confirmSubject = isPostDelivery
-            ? `❌ Order #${order._id.toString().slice(-8)} Cancelled After Delivery (OTP Verified)`
-            : `❌ Order #${order._id.toString().slice(-8)} Marked as Rejected at Delivery`;
+          const confirmSubject =
+            cancelledByRole === "customer"
+              ? `❌ Order #${order._id.toString().slice(-8)} Cancelled by Customer`
+              : `❌ Order #${order._id.toString().slice(-8)} Cancelled by Admin`;
           await sendEmail(customerEmail, confirmSubject, confirmHtml);
         } catch (e) {
-          console.warn("Failed to send rejection confirmation email:", e.message);
+          console.warn("Failed to send cancellation confirmation email:", e.message);
         }
       });
     }
 
+    const sanitizedOrder =
+      typeof order.toObject === "function" ? order.toObject() : { ...order };
+    delete sanitizedOrder.rejectionOtp;
+
     const isPaidPrepaid = order.paymentMethod !== "cod" && order.paymentStatus === "paid";
     return res.status(200).json({
       success: true,
-      message: isPostDelivery
-        ? `Order cancelled after delivery with verified 4-digit OTP.${
-            isPaidPrepaid ? " Please wait 24 hours — we will send the refund to your account." : ""
-          }`
-        : "Order successfully rejected and cancelled with verified 4-digit OTP",
-      order,
+      message:
+        cancelledByRole === "customer"
+          ? `Order cancelled by customer.${
+              isPaidPrepaid ? " Please wait 24 hours — we will send the refund to your account." : ""
+            }`
+          : `Order cancelled by admin.${
+              isPaidPrepaid ? " Please wait 24 hours — we will send the refund to your account." : ""
+            }`,
+      order: sanitizedOrder,
     });
   } catch (error) {
     console.error("verifyDeliveryRejectionOtp error:", error);
@@ -1602,13 +1651,25 @@ exports.updateOrderTracking = async (req, res) => {
     if (orderStatus) {
       nextStatus = normalizeOrderStatus(orderStatus);
       const currentStatus = normalizeOrderStatus(order.orderStatus);
-      if (currentStatus === "delivered" && nextStatus !== "delivered") {
+      if (currentStatus === "delivered" && nextStatus !== "delivered" && nextStatus !== "cancelled") {
         return res.status(400).json({ success: false, message: "Delivered order status cannot be reversed." });
       }
       if (currentStatus === "cancelled" && nextStatus !== "cancelled") {
         return res.status(400).json({ success: false, message: "Cancelled order status cannot be reversed." });
       }
       if (nextStatus === "cancelled" && currentStatus !== "cancelled") {
+        if (typeof order.set === "function") {
+          order.set("rejectionOtp", undefined);
+        } else {
+          delete order.rejectionOtp;
+        }
+        order.rejectionDetails = {
+          isRejected: true,
+          rejectedAt: new Date(),
+          reason: (typeof note === "string" && note.trim()) || "Cancelled by admin",
+          rejectedWithOtp: false,
+          rejectedByRole: "admin",
+        };
         await releaseOrderInventory(order);
       }
       order.orderStatus = nextStatus;
