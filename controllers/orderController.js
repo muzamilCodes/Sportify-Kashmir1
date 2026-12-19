@@ -46,7 +46,7 @@ async function resolveOrderByIdentifier(orderIdParam) {
   return Order.findOne(query)
     .populate("userId", "username email mobile isAdmin")
     .populate("shippingAddress", "firstName lastName street city state pincode email mobile")
-    .populate("products.productId", "name price discount productImgUrls")
+    .populate("products.productId", "name price discount productImgUrls returnPolicy")
     .lean();
 }
 
@@ -355,7 +355,7 @@ exports.fetchAllOrders = async (req, res) => {
     const orders = await Order.find()
       .populate('userId', 'username email mobile')
       .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
-      .populate('products.productId', 'name price discount productImgUrls sku')
+      .populate('products.productId', 'name price discount productImgUrls sku returnPolicy')
       .sort({ createdAt: -1 });
 
     if (orders.length > 0) {
@@ -785,7 +785,7 @@ exports.getUserOrders = async (req, res) => {
     const orders = await Order.find({ userId })
       .populate('userId', 'username email mobile isAdmin')
       .populate('shippingAddress', 'firstName lastName street city state pincode email mobile')
-      .populate('products.productId', 'name price discount productImgUrls')
+      .populate('products.productId', 'name price discount productImgUrls returnPolicy')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -1345,7 +1345,7 @@ exports.getOrderInvoice = async (req, res) => {
     const order = await Order.findById(id)
       .populate("userId", "username email mobile")
       .populate("shippingAddress")
-      .populate("products.productId", "name price productImgUrls sku");
+      .populate("products.productId", "name price productImgUrls sku returnPolicy");
 
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });

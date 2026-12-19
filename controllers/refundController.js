@@ -93,6 +93,18 @@ exports.requestRefund = async (req, res) => {
       order.deliveredAt = policy.deliveredAt;
     }
 
+    const hasReturnableItem =
+      !Array.isArray(order.products) ||
+      order.products.length === 0 ||
+      order.products.some((item) => item?.productId?.returnPolicy !== "not_returnable");
+
+    if (!hasReturnableItem) {
+      return res.status(400).json({
+        success: false,
+        message: "Items in this order are marked under Not Return Policy and are not eligible for refund.",
+      });
+    }
+
     const existing = await Refund.findOne({
       orderId: order._id,
       userId,

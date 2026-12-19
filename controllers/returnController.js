@@ -60,10 +60,17 @@ exports.requestReturn = async (req, res) => {
       ? order.products.find(
           (p) => (p.productId?._id || p.productId)?.toString() === productId.toString()
         )
-      : order.products[0];
+      : order.products.find((p) => p?.productId?.returnPolicy !== "not_returnable") || order.products[0];
 
     if (!orderItem) {
       return res.status(400).json({ success: false, message: "Selected product is not part of this order" });
+    }
+
+    if (orderItem.productId?.returnPolicy === "not_returnable") {
+      return res.status(400).json({
+        success: false,
+        message: "This product is marked under Not Return Policy and is not eligible for return or refund.",
+      });
     }
 
     const resolvedProductId = orderItem.productId?._id || orderItem.productId;
