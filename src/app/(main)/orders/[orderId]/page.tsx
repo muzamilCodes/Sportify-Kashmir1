@@ -24,6 +24,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Star,
+  KeyRound,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
@@ -33,6 +34,7 @@ import LiveOrderTracker, { LiveOrder } from "@/components/LiveOrderTracker";
 import { cachedJson } from "@/lib/clientCache";
 import { getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
 import RefundReturnModal from "@/components/RefundReturnModal";
+import CancelOrderOtpModal from "@/components/CancelOrderOtpModal";
 
 interface Order {
   _id: string;
@@ -125,6 +127,7 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [orderReturns, setOrderReturns] = useState<OrderReturnEntry[]>([]);
   const [showRefundModal, setShowRefundModal] = useState(false);
+  const [showCancelOtpModal, setShowCancelOtpModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -403,6 +406,19 @@ export default function OrderDetailPage() {
     return status === "pending" || status === "confirmed";
   };
 
+  const canCancelWithOtp = () => {
+    const status = normalizeStatus(order?.orderStatus);
+    if (order?.rejectionDetails?.isRejected || status === "cancelled") return false;
+    if (status === "shipped" || status === "out_for_delivery") return true;
+    if (status === "delivered") {
+      return (
+        getOrderReturnPolicy(order).isEligible &&
+        orderHasReturnableItems(order?.products)
+      );
+    }
+    return false;
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -521,14 +537,20 @@ export default function OrderDetailPage() {
             <div className="m-6 p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
               <div className="text-sm">
-                <div className="flex items-center gap-2">
-                  <p className="font-bold text-rose-900">Delivery Rejected & Order Cancelled</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-bold text-rose-900">
+                    {order.rejectionDetails.rejectedByRole === "customer"
+                      ? "Order Cancelled (After Delivery)"
+                      : "Delivery Rejected & Order Cancelled"}
+                  </p>
                   <span className="bg-rose-200 text-rose-800 text-xs px-2 py-0.5 rounded-full font-semibold">
                     4-Digit OTP Verified
                   </span>
                 </div>
                 <p className="text-rose-700 mt-1">
-                  This order was rejected at delivery after 4-digit OTP verification.
+                  {order.rejectionDetails.rejectedByRole === "customer"
+                    ? "This order was cancelled after 4-digit OTP verification."
+                    : "This order was rejected at delivery after 4-digit OTP verification."}
                 </p>
                 <p className="text-xs text-rose-800 mt-1">
                   <strong>Reason:</strong> {order.rejectionDetails.reason || "Customer declined order at doorstep"}
@@ -632,14 +654,26 @@ export default function OrderDetailPage() {
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowRefundModal(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Request Refund / Return</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowRefundModal(true)}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Request Refund / Return</span>
+                    </button>
+                    {canCancelWithOtp() && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCancelOtpModal(true)}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                      >
+                        <KeyRound className="w-4 h-4" />
+                        <span>Cancel Order (OTP)</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -696,6 +730,12 @@ export default function OrderDetailPage() {
                         {ret.adminNote && (
                           <p className="text-gray-700 mt-0.5 font-medium">Admin Note: {ret.adminNote}</p>
                         )}
+                        {ret.type !== "replacement" &&
+                          ["requested", "approved", "picked_up", "received"].includes(ret.status) && (
+                            <p className="text-amber-700 font-semibold mt-1">
+                              Wait 24 hours — we will send the refund to your account (confirmation sent by email).
+                            </p>
+                          )}
                       </div>
                       <div className="text-right">
                         <span className="inline-block px-2.5 py-1 rounded-full font-bold capitalize bg-white border border-orange-200 text-orange-700">
@@ -762,6 +802,17 @@ export default function OrderDetailPage() {
                     <XCircle className="w-4 h-4" />
                   )}
                   <span>Cancel Order</span>
+                </button>
+              )}
+
+              {canCancelWithOtp() && (
+                <button
+                  type="button"
+                  onClick={() => setShowCancelOtpModal(true)}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs transition cursor-pointer shadow-xs"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>Cancel Order (OTP)</span>
                 </button>
               )}
 
@@ -872,6 +923,15 @@ export default function OrderDetailPage() {
             isProductReturnable(item?.productId)
           ),
         }}
+        onSuccess={() => {
+          void fetchOrder();
+        }}
+      />
+
+      <CancelOrderOtpModal
+        isOpen={showCancelOtpModal}
+        onClose={() => setShowCancelOtpModal(false)}
+        order={order}
         onSuccess={() => {
           void fetchOrder();
         }}

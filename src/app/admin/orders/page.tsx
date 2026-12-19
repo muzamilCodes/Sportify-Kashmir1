@@ -890,12 +890,15 @@ export default function AdminOrdersPage() {
                             <FileText size={14} />
                             <span>Invoice</span>
                           </button>
-                        {normalizeStatus(order.orderStatus) !== "delivered" &&
-                          normalizeStatus(order.orderStatus) !== "cancelled" && (
+                        {normalizeStatus(order.orderStatus) !== "cancelled" && (
                             <button
                               onClick={() => openRejectionModal(order)}
                               className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                              title="Reject at Delivery (OTP Required)"
+                              title={
+                                normalizeStatus(order.orderStatus) === "delivered"
+                                  ? "Cancel Delivered Order (OTP Required)"
+                                  : "Reject at Delivery (OTP Required)"
+                              }
                             >
                               <KeyRound size={18} />
                             </button>
@@ -1154,8 +1157,7 @@ export default function AdminOrdersPage() {
             </div>
 
             <div className="sticky bottom-0 bg-white border-t p-4 flex flex-wrap items-center gap-3">
-              {normalizeStatus(selectedOrder.orderStatus) === "delivered" ||
-              normalizeStatus(selectedOrder.orderStatus) === "cancelled" ? (
+              {normalizeStatus(selectedOrder.orderStatus) === "cancelled" ? (
                 <div className="flex-1 py-2.5 px-3.5 bg-gray-100 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-xs rounded-xl flex items-center gap-2 font-medium">
                   <Lock className="w-4 h-4 text-gray-500 shrink-0" />
                   <span>
@@ -1166,6 +1168,26 @@ export default function AdminOrdersPage() {
                     (cannot be modified).
                   </span>
                 </div>
+              ) : normalizeStatus(selectedOrder.orderStatus) === "delivered" ? (
+                <>
+                  <div className="flex-1 py-2.5 px-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2 font-medium">
+                    <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      Delivered order — status can only be cancelled after <strong>4-digit customer OTP</strong> verification.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      openRejectionModal(selectedOrder);
+                    }}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    Cancel Order (OTP)
+                  </button>
+                </>
               ) : (
                 <>
                   <select
@@ -1229,7 +1251,11 @@ export default function AdminOrdersPage() {
                   <ShieldAlert className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-lg leading-tight">Delivery Rejection OTP</h3>
+                  <h3 className="font-bold text-lg leading-tight">
+                    {normalizeStatus(rejectionTargetOrder.orderStatus) === "delivered"
+                      ? "Post-Delivery Cancel OTP"
+                      : "Delivery Rejection OTP"}
+                  </h3>
                   <p className="text-xs text-rose-100">Order #{rejectionTargetOrder.orderId || rejectionTargetOrder._id.slice(-8)}</p>
                 </div>
               </div>
@@ -1264,7 +1290,9 @@ export default function AdminOrdersPage() {
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
                     <span>
-                      To reject and cancel this delivery at doorstep, a 4-digit OTP will be sent to the customer. You must enter that OTP to confirm rejection.
+                      {normalizeStatus(rejectionTargetOrder.orderStatus) === "delivered"
+                        ? "To cancel this delivered order, a 4-digit OTP will be sent to the customer. You must enter that OTP to confirm cancellation."
+                        : "To reject and cancel this delivery at doorstep, a 4-digit OTP will be sent to the customer. You must enter that OTP to confirm rejection."}
                     </span>
                   </div>
 

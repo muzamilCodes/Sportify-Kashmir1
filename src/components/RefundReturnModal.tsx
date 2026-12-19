@@ -130,7 +130,7 @@ export default function RefundReturnModal({
       toast.success(
         json.message ||
           (requestType === "refund"
-            ? "Refund request submitted successfully!"
+            ? "Refund request submitted! Wait 24 hours — we will send the refund to your account (check your email)."
             : "Replacement request submitted successfully!")
       );
       onSuccess?.();
@@ -317,6 +317,15 @@ export default function RefundReturnModal({
               className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
+
+          {requestType === "refund" && (
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                You will receive a confirmation message on your email. Please wait <strong>24 hours</strong> — we will send the refund to your account.
+              </span>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-2">
             <button

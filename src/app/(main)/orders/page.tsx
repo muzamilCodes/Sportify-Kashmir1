@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package, Loader2, Calendar, IndianRupee, Truck, Clock, CheckCircle, XCircle, ChevronRight, Download, Trash2, RotateCcw, Star, ShieldCheck } from "lucide-react";
+import { Package, Loader2, Calendar, IndianRupee, Truck, Clock, CheckCircle, XCircle, ChevronRight, Download, Trash2, RotateCcw, Star, ShieldCheck, KeyRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
@@ -11,6 +11,7 @@ import ProductImage from "@/components/ProductImage";
 import { cachedJson } from "@/lib/clientCache";
 import { getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
 import RefundReturnModal from "@/components/RefundReturnModal";
+import CancelOrderOtpModal from "@/components/CancelOrderOtpModal";
 
 interface Order {
   _id: string;
@@ -43,6 +44,12 @@ interface Order {
   refundAmount?: number;
   deliveredAt?: string;
   statusHistory?: Array<{ status?: string; changedAt?: string }>;
+  rejectionDetails?: {
+    isRejected?: boolean;
+    reason?: string;
+    rejectedAt?: string;
+    rejectedByRole?: string;
+  };
   shippingAddress?: any;
   guestAddress?: any;
   createdAt: string;
@@ -63,6 +70,7 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [returnsByOrder, setReturnsByOrder] = useState<Record<string, MyReturnSummary[]>>({});
   const [refundOrder, setRefundOrder] = useState<Order | null>(null);
+  const [cancelOtpOrder, setCancelOtpOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -300,6 +308,15 @@ export default function OrdersPage() {
               returnPolicy.isEligible &&
               hasReturnableItems &&
               !orderReturns.some((r) => r.status !== "rejected");
+            const normalizedOrderStatus = normalizeStatus(order.orderStatus);
+            const canCancelOrderWithOtp =
+              !order.rejectionDetails?.isRejected &&
+              normalizedOrderStatus !== "cancelled" &&
+              (normalizedOrderStatus === "shipped" ||
+                normalizedOrderStatus === "out_for_delivery" ||
+                (normalizedOrderStatus === "delivered" &&
+                  returnPolicy.isEligible &&
+                  hasReturnableItems));
 
             return (
               <div key={order._id} className="group bg-white rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 overflow-hidden">
@@ -385,6 +402,18 @@ export default function OrdersPage() {
                         </span>
                       ) : null}
 
+                      {canCancelOrderWithOtp && (
+                        <button
+                          type="button"
+                          onClick={() => setCancelOtpOrder(order)}
+                          className="flex items-center gap-1 text-xs font-semibold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white px-3 py-2 rounded-full transition border border-rose-200 cursor-pointer"
+                          title="Cancel order (4-digit OTP required)"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          <span>Cancel (OTP)</span>
+                        </button>
+                      )}
+
                       {normalizeStatus(order.orderStatus) === "delivered" && firstProductId && (
                         <Link
                           href={`/product/${firstProductId}#product-reviews`}
@@ -445,6 +474,15 @@ export default function OrdersPage() {
               }
             : null
         }
+        onSuccess={() => {
+          void fetchOrders();
+        }}
+      />
+
+      <CancelOrderOtpModal
+        isOpen={Boolean(cancelOtpOrder)}
+        onClose={() => setCancelOtpOrder(null)}
+        order={cancelOtpOrder}
         onSuccess={() => {
           void fetchOrders();
         }}
