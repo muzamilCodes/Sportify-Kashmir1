@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { resolveProductImage } from "@/lib/imageHelper";
+import { getReturnPolicyDisplay } from "@/lib/returnPolicy";
 import ProductImage from "@/components/ProductImage";
 
 interface Product {
@@ -22,6 +23,7 @@ interface Product {
   category?: { _id: string; name: string } | string;
   brand?: { _id: string; name: string } | string;
   tags: string[];
+  returnPolicy?: "return_policy" | "not_returnable";
   createdAt: string;
 }
 
@@ -414,6 +416,20 @@ export default function AdminProductsPage() {
                             Archived
                           </span>
                         )}
+                        {(() => {
+                          const policy = getReturnPolicyDisplay(product);
+                          return (
+                            <span
+                              className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                                policy.isReturnable
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-rose-50 text-rose-700 border-rose-200"
+                              }`}
+                            >
+                              {policy.shortLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </td>
 

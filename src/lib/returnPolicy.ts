@@ -105,3 +105,40 @@ export function getOrderReturnPolicy(
     remainingHours: isEligible ? Math.max(1, Math.ceil(remainingMs / (60 * 60 * 1000))) : 0,
   };
 }
+
+export type ProductReturnPolicyValue = "return_policy" | "not_returnable";
+
+export interface ProductReturnPolicyLike {
+  returnPolicy?: string | null;
+}
+
+export function isProductReturnable(product?: ProductReturnPolicyLike | string | null): boolean {
+  if (!product || typeof product !== "object") return true;
+  return product.returnPolicy !== "not_returnable";
+}
+
+export function orderHasReturnableItems(
+  products?: Array<{ productId?: ProductReturnPolicyLike | string | null }> | null
+): boolean {
+  if (!Array.isArray(products) || products.length === 0) return true;
+  return products.some((item) => isProductReturnable(item?.productId));
+}
+
+export function getReturnPolicyDisplay(product?: ProductReturnPolicyLike | string | null) {
+  const returnable = isProductReturnable(product);
+  return returnable
+    ? {
+        value: "return_policy" as ProductReturnPolicyValue,
+        isReturnable: true,
+        label: "7-Day Return Policy",
+        shortLabel: "Return Policy",
+        detail: "Eligible for 7-day easy return & replacement after delivery.",
+      }
+    : {
+        value: "not_returnable" as ProductReturnPolicyValue,
+        isReturnable: false,
+        label: "Not Return Policy",
+        shortLabel: "Not Return Policy",
+        detail: "Non-returnable item — final sale with no returns or refunds after delivery.",
+      };
+}

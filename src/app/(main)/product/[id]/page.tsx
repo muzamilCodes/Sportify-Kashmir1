@@ -81,6 +81,7 @@ interface Product {
   brand?: { _id: string; name: string } | string;
   tags: string[];
   onSale?: boolean;
+  returnPolicy?: "return_policy" | "not_returnable";
   batSpecs?: {
     weightRange?: string;
     willowGrade?: string;
@@ -1550,8 +1551,29 @@ export default function ProductDetailPage() {
                   <span>{STORE_CONFIG.shippingPromiseDetailed}</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
-                  <Shield className="w-5 h-5 text-blue-600 shrink-0" />
-                  <span>Handcrafted Kashmir Willow Guarantee • {STORE_CONFIG.returnPolicySummary}</span>
+                  <Shield
+                    className={`w-5 h-5 shrink-0 ${
+                      product.returnPolicy === "not_returnable" ? "text-rose-600" : "text-emerald-600"
+                    }`}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                        product.returnPolicy === "not_returnable"
+                          ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                      }`}
+                    >
+                      {product.returnPolicy === "not_returnable"
+                        ? "Not Return Policy"
+                        : "7-Day Return Policy"}
+                    </span>
+                    <span>
+                      {product.returnPolicy === "not_returnable"
+                        ? "Non-returnable item • Not eligible for return or refund after delivery"
+                        : "Handcrafted Kashmir Willow Guarantee • Eligible for 7-day easy return & replacement"}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <RotateCcw className="w-5 h-5 text-purple-600 shrink-0" />
@@ -1593,11 +1615,19 @@ export default function ProductDetailPage() {
 
           <details className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             <summary className="px-4 py-3.5 font-bold text-sm text-[#0F172A] dark:text-white cursor-pointer flex items-center justify-between list-none">
-              <span>{STORE_CONFIG.returnPolicySummary}</span>
+              <span>
+                {product.returnPolicy === "not_returnable"
+                  ? "Not Return Policy (Non-Returnable)"
+                  : "Return Policy • 7-Day Easy Return"}
+              </span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </summary>
             <div className="px-4 pb-4 pt-2 text-xs text-gray-700 dark:text-gray-300 space-y-1.5 border-t border-gray-100 dark:border-gray-700">
-              <p>Unused items in original packaging are covered by our 7-day easy replacement guarantee.</p>
+              <p>
+                {product.returnPolicy === "not_returnable"
+                  ? "This product is marked under Not Return Policy and is not eligible for return or refund after delivery."
+                  : "Unused items in original packaging are covered by our 7-day easy replacement guarantee."}
+              </p>
               <Link href="/return-policy" className="text-[#F97316] font-bold underline inline-block">Read Return Policy →</Link>
             </div>
           </details>

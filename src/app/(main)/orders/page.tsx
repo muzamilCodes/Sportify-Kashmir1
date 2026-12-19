@@ -9,7 +9,7 @@ import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson } from "@/lib/clientCache";
-import { getOrderReturnPolicy } from "@/lib/returnPolicy";
+import { getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
 import RefundReturnModal from "@/components/RefundReturnModal";
 
 interface Order {
@@ -293,9 +293,13 @@ export default function OrdersPage() {
             const productName = typeof productObj === "object" ? productObj?.name || "Product" : "Product";
             const firstProductId = typeof productObj === "object" ? productObj?._id : typeof productObj === "string" ? productObj : "";
             const returnPolicy = getOrderReturnPolicy(order);
+            const hasReturnableItems = orderHasReturnableItems(order.products);
             const orderReturns = returnsByOrder[order._id] || [];
             const activeReturn = orderReturns.find((r) => r.status !== "rejected") || orderReturns[0];
-            const canRequestRefund = returnPolicy.isEligible && !orderReturns.some((r) => r.status !== "rejected");
+            const canRequestRefund =
+              returnPolicy.isEligible &&
+              hasReturnableItems &&
+              !orderReturns.some((r) => r.status !== "rejected");
 
             return (
               <div key={order._id} className="group bg-white rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 overflow-hidden">
@@ -372,6 +376,13 @@ export default function OrdersPage() {
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>Refund / Return ({returnPolicy.remainingDays}d left)</span>
                         </button>
+                      ) : returnPolicy.isDelivered && !hasReturnableItems ? (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border bg-slate-100 text-slate-600 border-slate-200"
+                          title="Items in this order are marked Not Returnable"
+                        >
+                          <span>Not Returnable</span>
+                        </span>
                       ) : null}
 
                       {normalizeStatus(order.orderStatus) === "delivered" && firstProductId && (
@@ -424,7 +435,16 @@ export default function OrdersPage() {
       <RefundReturnModal
         isOpen={Boolean(refundOrder)}
         onClose={() => setRefundOrder(null)}
-        order={refundOrder}
+        order={
+          refundOrder
+            ? {
+                ...refundOrder,
+                products: (refundOrder.products || []).filter((item) =>
+                  isProductReturnable(item?.productId)
+                ),
+              }
+            : null
+        }
         onSuccess={() => {
           void fetchOrders();
         }}

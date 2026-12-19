@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { resolveProductImage } from "@/lib/imageHelper";
 import { setCachedJson } from "@/lib/clientCache";
 import { STORE_CONFIG, calculateProductPricing, buildWhatsAppUrl } from "@/lib/storeConfig";
+import { getReturnPolicyDisplay } from "@/lib/returnPolicy";
 import PriceDisplay from "@/components/shared/PriceDisplay";
 import ProductImage from "@/components/ProductImage";
 import { useLanguage } from "@/context/LanguageContext";
@@ -27,6 +28,7 @@ export interface ProductItem {
   rating?: number;
   reviewCount?: number;
   onSale?: boolean;
+  returnPolicy?: "return_policy" | "not_returnable";
 }
 
 interface ProductCardProps {
@@ -559,17 +561,34 @@ function ProductCardComponent({
           <div className="space-y-1.5">
             <PriceDisplay price={product.price} discount={discountPercent} size="md" />
 
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isAvailable ? "bg-[#F97316]" : "bg-[#DC2626]"
-                }`}
-                aria-hidden="true"
-              />
-              <span>
-                {isAvailable ? t("product.inStock", "In Stock") : t("product.outOfStock", "Out of Stock")}
-              </span>
-            </p>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isAvailable ? "bg-[#F97316]" : "bg-[#DC2626]"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isAvailable ? t("product.inStock", "In Stock") : t("product.outOfStock", "Out of Stock")}
+                </span>
+              </p>
+
+              {(() => {
+                const policy = getReturnPolicyDisplay(product);
+                return (
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      policy.isReturnable
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                        : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                    }`}
+                  >
+                    {policy.shortLabel}
+                  </span>
+                );
+              })()}
+            </div>
           </div>
         </div>
       </Link>

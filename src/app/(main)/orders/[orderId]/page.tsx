@@ -31,7 +31,7 @@ import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import LiveOrderTracker, { LiveOrder } from "@/components/LiveOrderTracker";
 import { cachedJson } from "@/lib/clientCache";
-import { getOrderReturnPolicy } from "@/lib/returnPolicy";
+import { getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
 import RefundReturnModal from "@/components/RefundReturnModal";
 
 interface Order {
@@ -97,6 +97,7 @@ interface Order {
       price: number;
       discount?: number;
       productImgUrls: string[];
+      returnPolicy?: string;
     };
     quantity: number;
     price?: number;
@@ -426,6 +427,7 @@ export default function OrderDetailPage() {
   const currentStep = statusSteps.indexOf(normalizeStatus(order.orderStatus));
   const progressStep = currentStep < 0 ? 0 : currentStep;
   const returnPolicy = getOrderReturnPolicy(order);
+  const hasReturnableItems = orderHasReturnableItems(order.products);
   const hasActiveReturnOrRefund = orderReturns.some((r) => r.status !== "rejected");
 
   return (
@@ -604,7 +606,7 @@ export default function OrderDetailPage() {
           {/* 7-Day Return & Refund Policy + Product Reviews Section */}
           {(returnPolicy.isDelivered || orderReturns.length > 0) && (
             <div className="p-6 border-b space-y-4 bg-white">
-              {returnPolicy.isEligible && !hasActiveReturnOrRefund && (
+              {returnPolicy.isEligible && hasReturnableItems && !hasActiveReturnOrRefund && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <ShieldCheck className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
@@ -641,7 +643,19 @@ export default function OrderDetailPage() {
                 </div>
               )}
 
-              {returnPolicy.isExpired && orderReturns.length === 0 && (
+              {returnPolicy.isDelivered && !hasReturnableItems && orderReturns.length === 0 && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-slate-500 mt-0.5 shrink-0" />
+                  <div className="text-sm">
+                    <p className="font-semibold text-slate-800">Not Return Policy</p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Items in this order are marked as Non-Returnable and are not eligible for return or refund.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {returnPolicy.isExpired && hasReturnableItems && orderReturns.length === 0 && (
                 <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-start gap-3">
                   <Clock className="w-5 h-5 text-gray-500 mt-0.5 shrink-0" />
                   <div className="text-sm">
@@ -852,7 +866,12 @@ export default function OrderDetailPage() {
       <RefundReturnModal
         isOpen={showRefundModal}
         onClose={() => setShowRefundModal(false)}
-        order={order}
+        order={{
+          ...order,
+          products: (order.products || []).filter((item) =>
+            isProductReturnable(item?.productId)
+          ),
+        }}
         onSuccess={() => {
           void fetchOrder();
         }}
