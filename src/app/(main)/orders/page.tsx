@@ -9,7 +9,7 @@ import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson } from "@/lib/clientCache";
-import { getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
+import { getCancellationInfo, getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
 import RefundReturnModal from "@/components/RefundReturnModal";
 import CancelOrderOtpModal from "@/components/CancelOrderOtpModal";
 
@@ -43,7 +43,7 @@ interface Order {
   refundStatus?: string;
   refundAmount?: number;
   deliveredAt?: string;
-  statusHistory?: Array<{ status?: string; changedAt?: string }>;
+  statusHistory?: Array<{ status?: string; changedAt?: string; changedByRole?: string; note?: string }>;
   rejectionDetails?: {
     isRejected?: boolean;
     reason?: string;
@@ -341,6 +341,8 @@ export default function OrdersPage() {
                         <span className="capitalize">
                           {normalizeStatus(order.orderStatus) === "out_for_delivery"
                             ? "Out for Delivery"
+                            : normalizeStatus(order.orderStatus) === "cancelled"
+                            ? getCancellationInfo(order).label
                             : normalizeStatus(order.orderStatus)}
                         </span>
                       </div>

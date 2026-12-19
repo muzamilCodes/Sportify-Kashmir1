@@ -20,17 +20,14 @@ import {
   Mail,
   ShoppingBag,
   ShieldAlert,
-  KeyRound,
-  AlertTriangle,
-  RotateCcw,
   Lock,
-  ShieldCheck,
   FileText,
   Download,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ProductImage from "@/components/ProductImage";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
+import { getCancellationInfo } from "@/lib/returnPolicy";
 
 interface Order {
   _id: string;
@@ -129,18 +126,6 @@ export default function AdminOrdersPage() {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
 
-  // 🚨 4-Digit Delivery Rejection OTP State (Flipkart Style)
-  const [showRejectionModal, setShowRejectionModal] = useState(false);
-  const [rejectionTargetOrder, setRejectionTargetOrder] = useState<Order | null>(null);
-  const [rejectionReason, setRejectionReason] = useState("Customer refused to accept at doorstep");
-  const [customRejectionReason, setCustomRejectionReason] = useState("");
-  const [rejectionOtpSent, setRejectionOtpSent] = useState(false);
-  const [rejectionOtpCode, setRejectionOtpCode] = useState("");
-  const [maskedCustomerEmail, setMaskedCustomerEmail] = useState("");
-  const [rejectionTimerRemaining, setRejectionTimerRemaining] = useState(300);
-  const [isSendingRejectionOtp, setIsSendingRejectionOtp] = useState(false);
-  const [isVerifyingRejectionOtp, setIsVerifyingRejectionOtp] = useState(false);
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const orderIdParam = params.get("orderId");
@@ -152,19 +137,6 @@ export default function AdminOrdersPage() {
     if (filterParam === "today") setTodayOnlyFilter(true);
     fetchOrders();
   }, []);
-
-  // 5-minute countdown timer for OTP expiry
-  useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    if (showRejectionModal && rejectionOtpSent && rejectionTimerRemaining > 0) {
-      interval = setInterval(() => {
-        setRejectionTimerRemaining((prev) => Math.max(0, prev - 1));
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [showRejectionModal, rejectionOtpSent, rejectionTimerRemaining]);
 
   const fetchOrders = async () => {
     try {
@@ -191,13 +163,9 @@ export default function AdminOrdersPage() {
   };
 
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
-    // If selecting cancelled/rejected on an active delivery order, enforce OTP verification flow
     if (newStatus === "cancelled") {
-      const order = orders.find((o) => o._id === orderId);
-      if (order && !order.rejectionDetails?.isRejected) {
-        openRejectionModal(order);
-        return;
-      }
+      const confirmed = window.confirm("Are you sure you want to cancel this order?");
+      if (!confirmed) return false;
     }
 
     setUpdatingStatus(orderId);
@@ -209,121 +177,34 @@ export default function AdminOrdersPage() {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
+        body:
+          newStatus === "cancelled"
+            ? JSON.stringify({ note: "Cancelled by admin" })
+            : undefined,
       });
 
       const result = await response.json();
       if (result.success) {
-        toast.success(`Order ${newStatus} successfully!`);
+        toast.success(
+          newStatus === "cancelled"
+            ? "Order cancelled by admin."
+            : `Order ${newStatus} successfully!`
+        );
+        if (selectedOrder && selectedOrder._id === orderId) {
+          setSelectedOrder(result.order || { ...selectedOrder, orderStatus: newStatus as any });
+        }
         fetchOrders();
+        return true;
       } else {
         toast.error(result.message || "Failed to update status");
+        return false;
       }
     } catch (error) {
       console.error("Error updating order:", error);
       toast.error("Failed to update order status");
+      return false;
     } finally {
       setUpdatingStatus(null);
-    }
-  };
-
-  // Open Rejection OTP Modal
-  const openRejectionModal = (order: Order) => {
-    setRejectionTargetOrder(order);
-    setRejectionReason("Customer refused to accept at doorstep");
-    setCustomRejectionReason("");
-    setRejectionOtpSent(false);
-    setRejectionOtpCode("");
-    setMaskedCustomerEmail("");
-    setRejectionTimerRemaining(300);
-    setShowRejectionModal(true);
-  };
-
-  // Send 4-Digit Rejection OTP to Customer
-  const handleSendRejectionOtp = async () => {
-    if (!rejectionTargetOrder) return;
-    setIsSendingRejectionOtp(true);
-    try {
-      const token = localStorage.getItem("token");
-      const finalReason =
-        rejectionReason === "Other (Custom Reason)"
-          ? customRejectionReason || "Customer refused delivery"
-          : rejectionReason;
-
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/orders/delivery-rejection/send-otp/${rejectionTargetOrder._id}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ reason: finalReason }),
-        }
-      );
-      const data = await res.json();
-      if (data.success) {
-        toast.success("4-Digit Rejection OTP sent to customer!");
-        setRejectionOtpSent(true);
-        setMaskedCustomerEmail(data.maskedEmail || "customer's email");
-        setRejectionTimerRemaining(300);
-      } else {
-        toast.error(data.message || "Failed to send OTP");
-      }
-    } catch (e) {
-      console.error(e);
-      toast.error("Failed to send rejection OTP");
-    } finally {
-      setIsSendingRejectionOtp(false);
-    }
-  };
-
-  // Verify 4-Digit Rejection OTP and Cancel/Reject Order
-  const handleVerifyRejectionOtp = async () => {
-    if (!rejectionTargetOrder) return;
-    const cleanOtp = rejectionOtpCode.trim();
-    if (cleanOtp.length !== 4) {
-      toast.error("Please enter a valid 4-digit OTP");
-      return;
-    }
-
-    setIsVerifyingRejectionOtp(true);
-    try {
-      const token = localStorage.getItem("token");
-      const finalReason =
-        rejectionReason === "Other (Custom Reason)"
-          ? customRejectionReason || "Customer refused delivery"
-          : rejectionReason;
-
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/orders/delivery-rejection/verify-otp/${rejectionTargetOrder._id}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            otp: cleanOtp,
-            rejectionReason: finalReason,
-          }),
-        }
-      );
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Delivery Rejected & Order Cancelled with verified OTP!");
-        setShowRejectionModal(false);
-        if (selectedOrder && selectedOrder._id === rejectionTargetOrder._id) {
-          setSelectedOrder({ ...selectedOrder, orderStatus: "cancelled" as any });
-        }
-        fetchOrders();
-      } else {
-        toast.error(data.message || "Invalid OTP verification");
-      }
-    } catch (e) {
-      console.error(e);
-      toast.error("Failed to verify rejection OTP");
-    } finally {
-      setIsVerifyingRejectionOtp(false);
     }
   };
 
@@ -349,30 +230,20 @@ export default function AdminOrdersPage() {
     const isOrderObj = typeof orderOrStatus === "object" && orderOrStatus !== null;
     const order = isOrderObj ? (orderOrStatus as Order) : null;
     const status = order ? order.orderStatus : (orderOrStatus as string);
-    const isRejected = order && Boolean(order.rejectionDetails?.isRejected);
+    const cancelInfo = order ? getCancellationInfo(order) : null;
 
-    if (isRejected) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200 shadow-sm">
-          <ShieldAlert className="w-3.5 h-3.5 text-rose-600" /> Rejected at Delivery
-        </span>
-      );
-    }
-
-    if (normalizeStatus(status) === "cancelled") {
-      const cancelHistory = order?.statusHistory?.slice().reverse().find((h) => normalizeStatus(h.status) === "cancelled");
-      const role = cancelHistory?.changedByRole;
-      if (role === "customer") {
+    if (cancelInfo?.isCancelled || normalizeStatus(status) === "cancelled") {
+      if (cancelInfo?.actor === "customer") {
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-200">
-            <XCircle className="w-3.5 h-3.5 text-red-600" /> Cancelled by Customer
+            <XCircle className="w-3.5 h-3.5 text-red-600" /> {cancelInfo.label}
           </span>
         );
       }
-      if (role === "admin") {
+      if (cancelInfo?.actor === "admin") {
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
-            <XCircle className="w-3.5 h-3.5 text-amber-700" /> Cancelled by Admin
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-700" /> {cancelInfo.label}
           </span>
         );
       }
@@ -858,7 +729,7 @@ export default function AdminOrdersPage() {
                                 <option value="shipped">🚚 Shipped</option>
                                 <option value="out_for_delivery">📦 Out for Delivery</option>
                                 <option value="delivered">✅ Delivered</option>
-                                <option value="cancelled">❌ Cancel (OTP Rejection)</option>
+                                <option value="cancelled">❌ Cancel Order</option>
                               </select>
                             )}
                           </div>
@@ -892,15 +763,13 @@ export default function AdminOrdersPage() {
                           </button>
                         {normalizeStatus(order.orderStatus) !== "cancelled" && (
                             <button
-                              onClick={() => openRejectionModal(order)}
-                              className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                              title={
-                                normalizeStatus(order.orderStatus) === "delivered"
-                                  ? "Cancel Delivered Order (OTP Required)"
-                                  : "Reject at Delivery (OTP Required)"
-                              }
+                              type="button"
+                              disabled={updatingStatus === order._id}
+                              onClick={() => updateOrderStatus(order._id, "cancelled")}
+                              className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer disabled:opacity-50"
+                              title="Cancel Order"
                             >
-                              <KeyRound size={18} />
+                              <XCircle size={18} />
                             </button>
                           )}
                         </div>
@@ -944,28 +813,66 @@ export default function AdminOrdersPage() {
             </div>
 
             <div className="p-6 space-y-6">
-              {/* Delivery Rejection Banner if rejected */}
-              {selectedOrder.rejectionDetails?.isRejected && (
-                <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start gap-3">
-                  <ShieldAlert className="w-6 h-6 text-rose-600 mt-0.5 shrink-0" />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-rose-900">Rejected at Delivery</h4>
-                      <span className="bg-rose-200 text-rose-800 text-xs px-2 py-0.5 rounded-full font-semibold">
-                        4-Digit Customer OTP Verified
-                      </span>
-                    </div>
-                    <p className="text-sm text-rose-700 mt-1">
-                      <strong>Reason:</strong> {selectedOrder.rejectionDetails.reason || "Customer declined order at doorstep"}
-                    </p>
-                    {selectedOrder.rejectionDetails.rejectedAt && (
-                      <p className="text-xs text-rose-500 mt-1">
-                        Verified & Cancelled on: {new Date(selectedOrder.rejectionDetails.rejectedAt).toLocaleString()}
+              {/* Cancellation Banner (distinct Customer vs Admin; no OTP kept or displayed) */}
+              {(() => {
+                const cancelInfo = getCancellationInfo(selectedOrder);
+                if (!cancelInfo.isCancelled) return null;
+                const isCustomer = cancelInfo.actor === "customer";
+                const isAdmin = cancelInfo.actor === "admin";
+                return (
+                  <div
+                    className={`rounded-xl p-4 flex items-start gap-3 border ${
+                      isAdmin
+                        ? "bg-amber-50 border-amber-200"
+                        : "bg-red-50 border-red-200"
+                    }`}
+                  >
+                    <ShieldAlert
+                      className={`w-6 h-6 mt-0.5 shrink-0 ${
+                        isAdmin ? "text-amber-700" : "text-red-600"
+                      }`}
+                    />
+                    <div className="flex-1">
+                      <h4
+                        className={`font-bold ${
+                          isAdmin ? "text-amber-900" : "text-red-900"
+                        }`}
+                      >
+                        {cancelInfo.label}
+                      </h4>
+                      <p
+                        className={`text-sm mt-0.5 ${
+                          isAdmin ? "text-amber-800" : "text-red-700"
+                        }`}
+                      >
+                        {isCustomer
+                          ? "This order was cancelled by the customer."
+                          : isAdmin
+                          ? "This order was cancelled by the admin."
+                          : "This order has been cancelled."}
                       </p>
-                    )}
+                      {cancelInfo.reason && (
+                        <p
+                          className={`text-sm mt-1 ${
+                            isAdmin ? "text-amber-800" : "text-red-700"
+                          }`}
+                        >
+                          <strong>Reason:</strong> {cancelInfo.reason}
+                        </p>
+                      )}
+                      {cancelInfo.cancelledAt && (
+                        <p
+                          className={`text-xs mt-1 ${
+                            isAdmin ? "text-amber-600" : "text-red-500"
+                          }`}
+                        >
+                          Cancelled on: {new Date(cancelInfo.cancelledAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Order Status Timeline */}
               <div className="bg-gray-50 rounded-xl p-4">
@@ -1013,7 +920,11 @@ export default function AdminOrdersPage() {
                           <p className="text-xs text-gray-500 mt-1">
                             {entry.changedAt ? new Date(entry.changedAt).toLocaleString() : ""}
                           </p>
-                          {entry.note ? <p className="text-sm text-gray-600 mt-1">{entry.note}</p> : null}
+                          {entry.note ? (
+                            <p className="text-sm text-gray-600 mt-1">
+                              {entry.note.replace(/\s*\(Verified with 4-digit Customer OTP\)/gi, "").trim()}
+                            </p>
+                          ) : null}
                         </div>
                       </div>
                     ))}
@@ -1173,49 +1084,43 @@ export default function AdminOrdersPage() {
                   <div className="flex-1 py-2.5 px-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2 font-medium">
                     <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>
-                      Delivered order — status can only be cancelled after <strong>4-digit customer OTP</strong> verification.
+                      Delivered order — admin can cancel directly without OTP.
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowDetailModal(false);
-                      openRejectionModal(selectedOrder);
-                    }}
-                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                    disabled={updatingStatus === selectedOrder._id}
+                    onClick={() => updateOrderStatus(selectedOrder._id, "cancelled")}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
                   >
-                    <KeyRound className="w-4 h-4" />
-                    Cancel Order (OTP)
+                    <XCircle className="w-4 h-4" />
+                    Cancel Order
                   </button>
                 </>
               ) : (
                 <>
                   <select
                     value={normalizeStatus(selectedOrder.orderStatus)}
-                    onChange={(e) => {
-                      updateOrderStatus(selectedOrder._id, e.target.value);
-                      setSelectedOrder({ ...selectedOrder, orderStatus: e.target.value as any });
-                    }}
-                    className="flex-1 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 text-sm font-medium"
+                    onChange={(e) => updateOrderStatus(selectedOrder._id, e.target.value)}
+                    disabled={updatingStatus === selectedOrder._id}
+                    className="flex-1 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 text-sm font-medium disabled:opacity-50"
                   >
                     <option value="pending">📋 Pending</option>
                     <option value="confirmed">✅ Confirmed</option>
                     <option value="shipped">🚚 Shipped</option>
                     <option value="out_for_delivery">📦 Out for Delivery</option>
                     <option value="delivered">✅ Delivered</option>
-                    <option value="cancelled">❌ Cancel (OTP Rejection)</option>
+                    <option value="cancelled">❌ Cancel Order</option>
                   </select>
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowDetailModal(false);
-                      openRejectionModal(selectedOrder);
-                    }}
-                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg flex items-center gap-1.5 transition shadow-sm"
+                    disabled={updatingStatus === selectedOrder._id}
+                    onClick={() => updateOrderStatus(selectedOrder._id, "cancelled")}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
                   >
-                    <KeyRound className="w-4 h-4" />
-                    Reject Delivery (OTP)
+                    <XCircle className="w-4 h-4" />
+                    Cancel Order
                   </button>
                 </>
               )}
@@ -1235,193 +1140,6 @@ export default function AdminOrdersPage() {
               >
                 Close
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 🚨 4-Digit Delivery Rejection OTP Modal (Flipkart Style) */}
-      {showRejectionModal && rejectionTargetOrder && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-rose-600 to-orange-600 p-5 text-white flex justify-between items-center">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                  <ShieldAlert className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-lg leading-tight">
-                    {normalizeStatus(rejectionTargetOrder.orderStatus) === "delivered"
-                      ? "Post-Delivery Cancel OTP"
-                      : "Delivery Rejection OTP"}
-                  </h3>
-                  <p className="text-xs text-rose-100">Order #{rejectionTargetOrder.orderId || rejectionTargetOrder._id.slice(-8)}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowRejectionModal(false)}
-                className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-6 space-y-5">
-              {/* Order & Customer Summary Pill */}
-              <div className="bg-gray-50 border rounded-xl p-3.5 space-y-1.5 text-xs text-gray-700">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Customer:</span>
-                  <span className="font-semibold text-gray-900">{getCustomerName(rejectionTargetOrder)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Phone:</span>
-                  <span className="font-semibold text-gray-900">{getCustomerPhone(rejectionTargetOrder)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Order Amount:</span>
-                  <span className="font-bold text-orange-600">₹{(rejectionTargetOrder.orderValue || 0).toFixed(2)}</span>
-                </div>
-              </div>
-
-              {!rejectionOtpSent ? (
-                /* Step 1: Select Reason & Generate OTP */
-                <div className="space-y-4">
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                    <span>
-                      {normalizeStatus(rejectionTargetOrder.orderStatus) === "delivered"
-                        ? "To cancel this delivered order, a 4-digit OTP will be sent to the customer. You must enter that OTP to confirm cancellation."
-                        : "To reject and cancel this delivery at doorstep, a 4-digit OTP will be sent to the customer. You must enter that OTP to confirm rejection."}
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                      Rejection Reason
-                    </label>
-                    <select
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                      className="w-full p-2.5 border rounded-xl text-sm focus:ring-2 focus:ring-rose-500 bg-white"
-                    >
-                      <option value="Customer refused to accept at doorstep">Customer refused to accept at doorstep</option>
-                      <option value="Customer not reachable / not available">Customer not reachable / not available</option>
-                      <option value="Damaged packaging / product condition issue">Damaged packaging / product condition issue</option>
-                      <option value="Wrong product delivered / mismatch">Wrong product delivered / mismatch</option>
-                      <option value="Customer cancelled on spot / changed mind">Customer cancelled on spot / changed mind</option>
-                      <option value="Delay in delivery">Delay in delivery</option>
-                      <option value="Other (Custom Reason)">Other (Custom Reason)</option>
-                    </select>
-                  </div>
-
-                  {rejectionReason === "Other (Custom Reason)" && (
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                        Specify Reason
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={customRejectionReason}
-                        onChange={(e) => setCustomRejectionReason(e.target.value)}
-                        placeholder="Type the specific reason for rejecting delivery..."
-                        className="w-full p-2.5 border rounded-xl text-sm focus:ring-2 focus:ring-rose-500"
-                      />
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleSendRejectionOtp}
-                    disabled={isSendingRejectionOtp}
-                    className="w-full py-3 bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-700 hover:to-orange-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-rose-600/20 disabled:opacity-50 transition"
-                  >
-                    {isSendingRejectionOtp ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        Generating & Sending OTP...
-                      </>
-                    ) : (
-                      <>
-                        <KeyRound className="w-5 h-5" />
-                        Send 4-Digit Rejection OTP to Customer
-                      </>
-                    )}
-                  </button>
-                </div>
-              ) : (
-                /* Step 2: Enter 4-Digit OTP & Verify */
-                <div className="space-y-4">
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-emerald-900">4-Digit OTP Sent Successfully!</p>
-                      <p className="text-emerald-700 mt-0.5">
-                        Ask the customer for the 4-digit code sent to <strong>{maskedCustomerEmail}</strong>.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Timer & Expiry */}
-                  <div className="flex items-center justify-between text-xs px-1">
-                    <span className="text-gray-500 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-orange-500" />
-                      Expires in:
-                    </span>
-                    <span className={`font-mono font-bold ${rejectionTimerRemaining > 60 ? "text-gray-900" : "text-rose-600 animate-pulse"}`}>
-                      {String(Math.floor(rejectionTimerRemaining / 60)).padStart(2, "0")}:
-                      {String(rejectionTimerRemaining % 60).padStart(2, "0")}
-                    </span>
-                  </div>
-
-                  {/* 4-Digit OTP Box */}
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 text-center">
-                      Enter 4-Digit Customer OTP
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={4}
-                      value={rejectionOtpCode}
-                      onChange={(e) => setRejectionOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
-                      placeholder="• • • •"
-                      className="w-full text-center text-3xl tracking-[16px] font-mono font-bold py-3 border-2 border-rose-300 rounded-xl focus:ring-4 focus:ring-rose-500/20 focus:border-rose-500 text-rose-600 bg-rose-50/30"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={handleSendRejectionOtp}
-                      disabled={isSendingRejectionOtp}
-                      className="px-4 py-3 border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
-                      title="Resend OTP"
-                    >
-                      <RotateCcw className={`w-3.5 h-3.5 ${isSendingRejectionOtp ? "animate-spin" : ""}`} />
-                      Resend
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleVerifyRejectionOtp}
-                      disabled={isVerifyingRejectionOtp || rejectionOtpCode.length !== 4}
-                      className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-rose-600/20 disabled:opacity-50 transition"
-                    >
-                      {isVerifyingRejectionOtp ? (
-                        <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                          Verifying OTP...
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="w-4 h-4" />
-                          Verify OTP & Reject Order
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>

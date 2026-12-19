@@ -66,6 +66,8 @@ export default function AdminLayout({
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [verifyAttempt, setVerifyAttempt] = useState(0);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -111,34 +113,54 @@ export default function AdminLayout({
       return;
     }
 
+    let cancelled = false;
+
     const verifyAdmin = async () => {
-      try {
-        const response = await fetch(`${API_URL}/user/verify/admin`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        const verifiedUser = data.payload || data.user || data.data;
-        if (
-          response.ok &&
-          data.success &&
-          verifiedUser &&
-          (verifiedUser.isAdmin === true || String(verifiedUser.isAdmin) === "true")
-        ) {
-          setAdminUser(verifiedUser);
-          localStorage.setItem("user", JSON.stringify(verifiedUser));
-        } else if (response.status === 401) {
-          toast.error("Session expired. Please login again.");
-          router.push("/login");
-        } else {
-          toast.error(data.message || "Admin privileges required");
-          router.push("/");
+      setConnectionError(null);
+      setLoading(true);
+      const maxAttempts = 2;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const response = await fetch(`${API_URL}/user/verify/admin`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (cancelled) return;
+
+          const data = await response.json();
+          const verifiedUser = data.payload || data.user || data.data;
+          if (
+            response.ok &&
+            data.success &&
+            verifiedUser &&
+            (verifiedUser.isAdmin === true || String(verifiedUser.isAdmin) === "true")
+          ) {
+            setAdminUser(verifiedUser);
+            localStorage.setItem("user", JSON.stringify(verifiedUser));
+          } else if (response.status === 401) {
+            toast.error("Session expired. Please login again.");
+            router.push("/login");
+          } else {
+            toast.error(data.message || "Admin privileges required");
+            router.push("/");
+          }
+          setLoading(false);
+          return;
+        } catch (error) {
+          if (cancelled) return;
+          if (attempt < maxAttempts) {
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            if (cancelled) return;
+            continue;
+          }
+          console.warn("Admin verification network error:", error);
+          setConnectionError(
+            `Unable to reach backend server at ${API_URL}. Please ensure the backend server is running and try again.`
+          );
+          toast.error("Cannot reach backend server. Please retry.");
+          setLoading(false);
+          return;
         }
-      } catch (error) {
-        console.error("Admin verification error:", error);
-        toast.error("Authentication failed");
-        router.push("/");
-      } finally {
-        setLoading(false);
       }
     };
 
@@ -166,12 +188,13 @@ export default function AdminLayout({
     fetchUnreadCount(token);
 
     return () => {
+      cancelled = true;
       window.removeEventListener("authUpdated", handleAuthUpdated);
       window.removeEventListener("userUpdated", handleAuthUpdated);
       window.removeEventListener("contactUpdated", handleContactUpdated);
       window.removeEventListener("resize", checkMobile);
     };
-  }, [router, API_URL, fetchUnreadCount]);
+  }, [router, API_URL, fetchUnreadCount, verifyAttempt]);
 
   const handleLogout = async () => {
     try {
@@ -256,6 +279,41 @@ export default function AdminLayout({
           <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-400">
             Verifying admin session...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (connectionError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B1120] p-4">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg p-6 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-orange-100 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center mx-auto">
+            <RefreshCw className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              Backend Server Unreachable
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              {connectionError}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setVerifyAttempt((prev) => prev + 1)}
+              className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold cursor-pointer"
+            >
+              Retry Connection
+            </button>
+            <Link
+              href="/"
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Go Home
+            </Link>
+          </div>
         </div>
       </div>
     );

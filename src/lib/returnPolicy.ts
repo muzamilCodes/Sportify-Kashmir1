@@ -142,3 +142,69 @@ export function getReturnPolicyDisplay(product?: ProductReturnPolicyLike | strin
         detail: "Non-returnable item — final sale with no returns or refunds after delivery.",
       };
 }
+
+export interface CancellationOrderLike {
+  orderStatus?: string;
+  rejectionDetails?: {
+    isRejected?: boolean;
+    reason?: string;
+    rejectedAt?: string;
+    rejectedByRole?: string;
+  };
+  statusHistory?: Array<{
+    status?: string;
+    changedAt?: string;
+    changedByRole?: string;
+    note?: string;
+  }>;
+}
+
+export function getCancellationInfo(order?: CancellationOrderLike | null): {
+  isCancelled: boolean;
+  actor: "customer" | "admin" | null;
+  label: string;
+  reason: string;
+  cancelledAt?: string;
+} {
+  if (!order) {
+    return { isCancelled: false, actor: null, label: "Cancelled", reason: "" };
+  }
+  const isCancelled =
+    Boolean(order.rejectionDetails?.isRejected) ||
+    normalizeStatus(order.orderStatus) === "cancelled";
+  if (!isCancelled) {
+    return { isCancelled: false, actor: null, label: "", reason: "" };
+  }
+
+  const cancelHistory = order.statusHistory
+    ?.slice()
+    .reverse()
+    .find((h) => normalizeStatus(h.status) === "cancelled");
+  const rawRole = order.rejectionDetails?.rejectedByRole || cancelHistory?.changedByRole;
+  const actor: "customer" | "admin" | null =
+    rawRole === "customer"
+      ? "customer"
+      : rawRole === "admin" || rawRole === "delivery_partner"
+      ? "admin"
+      : null;
+
+  const label =
+    actor === "customer"
+      ? "Cancelled by Customer"
+      : actor === "admin"
+      ? "Cancelled by Admin"
+      : "Cancelled";
+
+  const rawReason = order.rejectionDetails?.reason || cancelHistory?.note || "";
+  const reason = rawReason
+    .replace(/\s*\(Verified with 4-digit Customer OTP\)/gi, "")
+    .trim();
+
+  return {
+    isCancelled: true,
+    actor,
+    label,
+    reason,
+    cancelledAt: order.rejectionDetails?.rejectedAt || cancelHistory?.changedAt,
+  };
+}

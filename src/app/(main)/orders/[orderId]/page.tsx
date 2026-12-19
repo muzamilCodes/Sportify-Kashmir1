@@ -32,7 +32,7 @@ import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import LiveOrderTracker, { LiveOrder } from "@/components/LiveOrderTracker";
 import { cachedJson } from "@/lib/clientCache";
-import { getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
+import { getCancellationInfo, getOrderReturnPolicy, isProductReturnable, orderHasReturnableItems } from "@/lib/returnPolicy";
 import RefundReturnModal from "@/components/RefundReturnModal";
 import CancelOrderOtpModal from "@/components/CancelOrderOtpModal";
 
@@ -532,37 +532,66 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* Doorstep Rejection Notice if rejected */}
-          {order.rejectionDetails?.isRejected && (
-            <div className="m-6 p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
-              <div className="text-sm">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-bold text-rose-900">
-                    {order.rejectionDetails.rejectedByRole === "customer"
-                      ? "Order Cancelled (After Delivery)"
-                      : "Delivery Rejected & Order Cancelled"}
+          {/* Cancellation Banner (distinct Customer vs Admin; no OTP kept or displayed) */}
+          {(() => {
+            const cancelInfo = getCancellationInfo(order);
+            if (!cancelInfo.isCancelled) return null;
+            const isCustomer = cancelInfo.actor === "customer";
+            const isAdmin = cancelInfo.actor === "admin";
+            return (
+              <div
+                className={`m-6 p-4 rounded-xl border flex items-start gap-3 ${
+                  isAdmin
+                    ? "bg-amber-50 border-amber-200"
+                    : "bg-red-50 border-red-200"
+                }`}
+              >
+                <AlertCircle
+                  className={`w-5 h-5 mt-0.5 shrink-0 ${
+                    isAdmin ? "text-amber-700" : "text-red-600"
+                  }`}
+                />
+                <div className="text-sm">
+                  <p
+                    className={`font-bold ${
+                      isAdmin ? "text-amber-900" : "text-red-900"
+                    }`}
+                  >
+                    {cancelInfo.label}
                   </p>
-                  <span className="bg-rose-200 text-rose-800 text-xs px-2 py-0.5 rounded-full font-semibold">
-                    4-Digit OTP Verified
-                  </span>
+                  <p
+                    className={`mt-1 ${
+                      isAdmin ? "text-amber-800" : "text-red-700"
+                    }`}
+                  >
+                    {isCustomer
+                      ? "You cancelled this order."
+                      : isAdmin
+                      ? "This order was cancelled by the admin."
+                      : "This order has been cancelled."}
+                  </p>
+                  {cancelInfo.reason && (
+                    <p
+                      className={`text-xs mt-1 ${
+                        isAdmin ? "text-amber-800" : "text-red-800"
+                      }`}
+                    >
+                      <strong>Reason:</strong> {cancelInfo.reason}
+                    </p>
+                  )}
+                  {cancelInfo.cancelledAt && (
+                    <p
+                      className={`text-xs mt-0.5 ${
+                        isAdmin ? "text-amber-600" : "text-red-500"
+                      }`}
+                    >
+                      Date: {new Date(cancelInfo.cancelledAt).toLocaleString()}
+                    </p>
+                  )}
                 </div>
-                <p className="text-rose-700 mt-1">
-                  {order.rejectionDetails.rejectedByRole === "customer"
-                    ? "This order was cancelled after 4-digit OTP verification."
-                    : "This order was rejected at delivery after 4-digit OTP verification."}
-                </p>
-                <p className="text-xs text-rose-800 mt-1">
-                  <strong>Reason:</strong> {order.rejectionDetails.reason || "Customer declined order at doorstep"}
-                </p>
-                {order.rejectionDetails.rejectedAt && (
-                  <p className="text-xs text-rose-500 mt-0.5">
-                    Date: {new Date(order.rejectionDetails.rejectedAt).toLocaleString()}
-                  </p>
-                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Live Real-Time Product & Order Tracker (SSE + Fallback) */}
           <div className="p-6 border-b">
