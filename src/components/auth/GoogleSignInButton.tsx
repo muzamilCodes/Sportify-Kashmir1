@@ -93,8 +93,13 @@ export default function GoogleSignInButton({ mode = "signin" }: GoogleSignInButt
       if (res.ok && result.success && result.token) {
         localStorage.setItem("token", result.token);
         localStorage.setItem("user", JSON.stringify(result.user));
-        window.dispatchEvent(new Event("authUpdated"));
-        window.dispatchEvent(new Event("cartUpdated"));
+        // Dispatch a single authUpdated event; CartCountProvider and NotificationCenter
+        // already listen to it (dispatching cartUpdated too fired duplicate getCart calls).
+        window.dispatchEvent(
+          new CustomEvent("authUpdated", {
+            detail: { isNewUser: Boolean(result.isNewUser) },
+          })
+        );
         toast.success(result.message || "Signed in with Google!");
         if (result.user?.isAdmin) {
           router.push("/admin");

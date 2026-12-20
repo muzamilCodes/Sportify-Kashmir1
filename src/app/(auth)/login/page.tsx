@@ -43,8 +43,8 @@ export default function LoginPage() {
       if (result.success) {
         localStorage.setItem("token", result.token);
         localStorage.setItem("user", JSON.stringify(result.user));
+        // CartCountProvider already refreshes on authUpdated (avoid duplicate getCart).
         window.dispatchEvent(new Event("authUpdated"));
-        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Login successful!");
         
         if (result.user?.isAdmin) {

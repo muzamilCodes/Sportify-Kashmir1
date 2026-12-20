@@ -48,6 +48,7 @@ export default function NotificationCenter() {
   const [activeTab, setActiveTab] = useState<"all" | "orders" | "updates" | "admin" | "unread">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const inFlightRef = useRef<Promise<void> | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -88,71 +89,82 @@ export default function NotificationCenter() {
     }
   };
 
-  // Fetch notifications
+  // Fetch notifications (deduplicated so rapid auth/user events don't fire bursts)
   const fetchNotifications = async () => {
-    try {
-      if (typeof window === "undefined") return;
-      if (typeof document !== "undefined" && document.hidden) return;
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setNotifications([]);
-        setAdminNotifications([]);
-        setUnreadCount(0);
-        setAdminUnreadCount(0);
-        return;
-      }
+    if (inFlightRef.current) {
+      return inFlightRef.current;
+    }
 
-      checkAdminStatus();
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-      // 1. Fetch User notifications
-      const userRes = await fetch(`${API_URL}/notifications?limit=30`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: controller.signal,
-      }).catch(() => null);
-
-      clearTimeout(timeoutId);
-
-      if (!userRes) {
-        // Backend unreachable/timed out; avoid firing duplicate hanging requests
-        return;
-      }
-
-      if (!handleAuthResponse(userRes) && userRes.ok) {
-        const data = await userRes.json();
-        if (data.success) {
-          setNotifications(data.data || []);
-          setUnreadCount(data.unreadCount || 0);
+    const request = (async () => {
+      try {
+        if (typeof window === "undefined") return;
+        if (typeof document !== "undefined" && document.hidden) return;
+        const token = localStorage.getItem("token");
+        if (!token) {
+          setNotifications([]);
+          setAdminNotifications([]);
+          setUnreadCount(0);
+          setAdminUnreadCount(0);
+          return;
         }
-      }
 
-      // 2. If Admin, also fetch Admin alerts
-      const userStr = localStorage.getItem("user");
-      const userObj = userStr ? JSON.parse(userStr) : null;
-      if (userObj?.isAdmin) {
-        const adminController = new AbortController();
-        const adminTimeoutId = setTimeout(() => adminController.abort(), 4000);
+        checkAdminStatus();
 
-        const adminRes = await fetch(`${API_URL}/notifications/admin?limit=30`, {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+        // 1. Fetch User notifications
+        const userRes = await fetch(`${API_URL}/notifications?limit=30`, {
           headers: { Authorization: `Bearer ${token}` },
-          signal: adminController.signal,
+          signal: controller.signal,
         }).catch(() => null);
 
-        clearTimeout(adminTimeoutId);
+        clearTimeout(timeoutId);
 
-        if (adminRes && !handleAuthResponse(adminRes) && adminRes.ok) {
-          const adminData = await adminRes.json();
-          if (adminData.success) {
-            setAdminNotifications(adminData.data || []);
-            setAdminUnreadCount(adminData.unreadCount || 0);
+        if (!userRes) {
+          // Backend unreachable/timed out; avoid firing duplicate hanging requests
+          return;
+        }
+
+        if (!handleAuthResponse(userRes) && userRes.ok) {
+          const data = await userRes.json();
+          if (data.success) {
+            setNotifications(data.data || []);
+            setUnreadCount(data.unreadCount || 0);
           }
         }
+
+        // 2. If Admin, also fetch Admin alerts
+        const userStr = localStorage.getItem("user");
+        const userObj = userStr ? JSON.parse(userStr) : null;
+        if (userObj?.isAdmin) {
+          const adminController = new AbortController();
+          const adminTimeoutId = setTimeout(() => adminController.abort(), 4000);
+
+          const adminRes = await fetch(`${API_URL}/notifications/admin?limit=30`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: adminController.signal,
+          }).catch(() => null);
+
+          clearTimeout(adminTimeoutId);
+
+          if (adminRes && !handleAuthResponse(adminRes) && adminRes.ok) {
+            const adminData = await adminRes.json();
+            if (adminData.success) {
+              setAdminNotifications(adminData.data || []);
+              setAdminUnreadCount(adminData.unreadCount || 0);
+            }
+          }
+        }
+      } catch {
+        // Quietly ignore transient network failures during server reboot
+      } finally {
+        inFlightRef.current = null;
       }
-    } catch {
-      // Quietly ignore transient network failures during server reboot
-    }
+    })();
+
+    inFlightRef.current = request;
+    return request;
   };
 
   useEffect(() => {

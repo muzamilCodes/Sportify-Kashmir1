@@ -209,19 +209,20 @@ export default function HomeClient({
   useEffect(() => {
     let cacheTimer: ReturnType<typeof setTimeout> | undefined;
     if (initialProducts.length > 0) {
+      // Prime list caches immediately so navigation doesn't trigger redundant getAll requests.
+      setCachedJson(`${API_URL}/product/getAll`, { success: true, data: initialProducts }, 60_000);
+      if (initialCategories.length > 0) {
+        setCachedJson(`${API_URL}/category/all`, { success: true, data: initialCategories }, 60_000);
+      }
+      if (initialPosts.length > 0) {
+        setCachedJson(`${API_URL}/posts/getAll`, { success: true, posts: initialPosts }, 60_000);
+      }
       cacheTimer = setTimeout(() => {
         initialProducts.forEach((p) => {
           if (p?._id) {
             setCachedJson(`preview:${API_URL}/product/get/${p._id}`, { success: true, data: p }, 120_000);
           }
         });
-        setCachedJson(`${API_URL}/product/getAll`, { success: true, data: initialProducts }, 60_000);
-        if (initialCategories.length > 0) {
-          setCachedJson(`${API_URL}/category/all`, { success: true, data: initialCategories }, 60_000);
-        }
-        if (initialPosts.length > 0) {
-          setCachedJson(`${API_URL}/posts/getAll`, { success: true, posts: initialPosts }, 60_000);
-        }
       }, 1500);
 
       // Sync active Flash Deals & shared timer directly so admin changes reflect immediately
