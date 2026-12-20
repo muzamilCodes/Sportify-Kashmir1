@@ -974,13 +974,27 @@ class EnhancedEmailService {
    * Website Update / Announcement Email Template
    */
   getWebsiteUpdateTemplate(title, message, link) {
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-    const targetUrl = link ? (link.startsWith("http") ? link : `${frontendUrl}${link}`) : frontendUrl;
+    const esc = (val) =>
+      String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
+    const rawLink = String(link || "").trim();
+    const isSafeAbsolute = /^https?:\/\//i.test(rawLink);
+    const isSafeRelative = rawLink.startsWith("/") && !rawLink.startsWith("//");
+    const targetUrl = isSafeAbsolute
+      ? rawLink
+      : isSafeRelative
+      ? `${frontendUrl}${rawLink}`
+      : frontendUrl;
 
     return `
       <!DOCTYPE html>
       <html lang="en">
-      <head><meta charset="utf-8"><title>${title} - Sportify Kashmir</title></head>
+      <head><meta charset="utf-8"><title>${esc(title)} - Sportify Kashmir</title></head>
       <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
         <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; padding: 30px 10px;">
           <tr>
@@ -988,17 +1002,15 @@ class EnhancedEmailService {
               <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 10px 25px rgba(0,0,0,0.06);">
                 <tr>
                   <td style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); padding: 32px 24px; text-align: center;">
-                    <span style="background: rgba(0,0,0,0.2); color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 1px; padding: 4px 12px; border-radius: 20px; text-transform: uppercase;">WEBSITE UPDATE & ANNOUNCEMENT</span>
-                    <h1 style="color: #ffffff; margin: 10px 0 0 0; font-size: 22px; font-weight: 900;">${title}</h1>
+                    <span style="background: rgba(0,0,0,0.2); color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 1px; padding: 4px 12px; border-radius: 20px; text-transform: uppercase;">WEBSITE UPDATE &amp; ANNOUNCEMENT</span>
+                    <h1 style="color: #ffffff; margin: 10px 0 0 0; font-size: 22px; font-weight: 900;">${esc(title)}</h1>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 30px 26px;">
-                    <p style="font-size: 15px; color: #334155; line-height: 1.6; margin-top: 0;">
-                      ${message}
-                    </p>
+                    <p style="font-size: 15px; color: #334155; line-height: 1.6; margin-top: 0; white-space: pre-line;">${esc(message)}</p>
                     <div style="text-align: center; margin-top: 28px;">
-                      <a href="${targetUrl}" style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: #ffffff; text-decoration: none; padding: 13px 32px; border-radius: 8px; font-weight: 700; font-size: 14px; display: inline-block;">Check Out Update</a>
+                      <a href="${esc(targetUrl)}" style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: #ffffff; text-decoration: none; padding: 13px 32px; border-radius: 8px; font-weight: 700; font-size: 14px; display: inline-block;">Check Out Update</a>
                     </div>
                   </td>
                 </tr>

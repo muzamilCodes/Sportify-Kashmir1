@@ -6,6 +6,7 @@ const jwt = require("jsonwebtoken");
 const cloudinary = require("../utilities/cloudinary");
 const sendEmail = require("../utilities/emailService");
 const { sendAdminNewUserNotification, sendUserWelcomeNotification } = require("../utilities/notificationService");
+const { validateStrongPassword } = require("../utilities/passwordPolicy");
 require("dotenv").config();
 
 function getUploadedProfileFile(req) {
@@ -102,6 +103,14 @@ exports.register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Mobile number must be 10 digits",
+      });
+    }
+
+    const passwordCheck = validateStrongPassword(password);
+    if (!passwordCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: passwordCheck.message,
       });
     }
 
@@ -220,6 +229,13 @@ exports.login = async (req, res) => {
     const user = await User.findOne({ email: cleanEmail });
     if (!user) return res.status(401).json({ success: false, message: "Invalid credentials" });
 
+    if (!user.password) {
+      return res.status(401).json({
+        success: false,
+        message: "This account uses Google Sign-In. Please click Continue with Google.",
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(401).json({ success: false, message: "Invalid credentials" });
 
@@ -269,6 +285,188 @@ exports.login = async (req, res) => {
   } catch (error) {
     console.error("Login Error:", error);
     return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+let legacyUserIndexesChecked = false;
+async function repairLegacyUserIndexes() {
+  if (!User.collection || typeof User.collection.indexes !== "function") return;
+  try {
+    const indexes = await User.collection.indexes();
+    const usernameIdx = indexes.find((idx) => idx.name === "username_1" && idx.unique);
+    if (usernameIdx) {
+      await User.collection.dropIndex("username_1");
+      console.log("Dropped legacy unique username_1 index.");
+    }
+    const mobileIdx = indexes.find((idx) => idx.name === "mobile_1");
+    if (mobileIdx && (!mobileIdx.unique || !mobileIdx.sparse)) {
+      await User.collection.dropIndex("mobile_1");
+      await User.collection.createIndex({ mobile: 1 }, { unique: true, sparse: true, name: "mobile_1" });
+      console.log("Recreated mobile_1 index as unique + sparse.");
+    }
+    legacyUserIndexesChecked = true;
+  } catch (idxErr) {
+    console.warn("Legacy user index check skipped:", idxErr.message);
+  }
+}
+
+// ===================== GOOGLE SIGN-IN / SIGN-UP =====================
+exports.googleAuth = async (req, res) => {
+  try {
+    const { credential } = req.body || {};
+    if (!credential || typeof credential !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Google credential token is required",
+      });
+    }
+
+    const expectedClientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
+    if (!expectedClientId) {
+      return res.status(503).json({
+        success: false,
+        message: "Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID).",
+      });
+    }
+
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    );
+    if (!verifyRes.ok) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired Google Sign-In token",
+      });
+    }
+
+    const googleProfile = await verifyRes.json();
+    const validIssuer =
+      googleProfile.iss === "https://accounts.google.com" ||
+      googleProfile.iss === "accounts.google.com";
+    const emailVerified =
+      googleProfile.email_verified === true || googleProfile.email_verified === "true";
+    const notExpired = Number(googleProfile.exp || 0) * 1000 > Date.now();
+
+    if (
+      !googleProfile.sub ||
+      !googleProfile.email ||
+      !validIssuer ||
+      !emailVerified ||
+      !notExpired ||
+      googleProfile.aud !== expectedClientId
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Google token verification failed",
+      });
+    }
+
+    if (!legacyUserIndexesChecked) {
+      await repairLegacyUserIndexes();
+    }
+
+    const cleanEmail = String(googleProfile.email).trim().toLowerCase();
+    const googleId = String(googleProfile.sub);
+
+    let user = await User.findOne({ $or: [{ googleId }, { email: cleanEmail }] });
+    let isNewUser = false;
+
+    if (user) {
+      if (user.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account has been deactivated. Please contact support.",
+        });
+      }
+      if (!user.googleId) user.googleId = googleId;
+      if (!user.isVerified) user.isVerified = true;
+      if (!user.profilePic && googleProfile.picture) {
+        user.profilePic = googleProfile.picture;
+      }
+      await user.save();
+    } else {
+      isNewUser = true;
+      const derivedName = String(googleProfile.name || cleanEmail.split("@")[0] || "Sportify User").trim();
+      const newUserPayload = {
+        username: derivedName,
+        email: cleanEmail,
+        googleId,
+        authProvider: "google",
+        profilePic: googleProfile.picture || undefined,
+        isVerified: true,
+        isActive: true,
+      };
+      try {
+        user = await User.create(newUserPayload);
+      } catch (createErr) {
+        if (createErr?.code === 11000) {
+          const dupField = Object.keys(createErr.keyPattern || {})[0] || "";
+          if (dupField === "username" || dupField === "mobile") {
+            await repairLegacyUserIndexes();
+            user = await User.create(newUserPayload);
+          } else {
+            throw createErr;
+          }
+        } else {
+          throw createErr;
+        }
+      }
+
+      void sendUserWelcomeNotification(user).catch(() => {});
+      void sendAdminNewUserNotification(user).catch(() => {});
+    }
+
+    const token = jwt.sign(
+      { userId: user._id, email: user.email },
+      process.env.SECRET_KEY,
+      { expiresIn: "7d" }
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      success: true,
+      isNewUser,
+      message: isNewUser ? "Account created with Google!" : "Signed in with Google!",
+      token,
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        mobile: user.mobile || "",
+        profilePic: user.profilePic,
+        isAdmin: user.isAdmin,
+        authProvider: user.authProvider || "google",
+      },
+    });
+  } catch (error) {
+    console.error("Google Auth Error:", error);
+    if (error?.name === "ValidationError") {
+      const messages = Object.values(error.errors || {}).map((e) => e.message);
+      return res.status(400).json({
+        success: false,
+        message: messages.join(", ") || "Google account validation failed",
+      });
+    }
+    if (error?.code === 11000) {
+      const dupField = Object.keys(error.keyPattern || {})[0] || "account";
+      return res.status(409).json({
+        success: false,
+        message: `An account with this ${dupField} already exists.`,
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      message:
+        process.env.NODE_ENV === "production"
+          ? "Unable to sign in with Google right now"
+          : error?.message || "Unable to sign in with Google right now",
+    });
   }
 };
 
@@ -627,6 +825,11 @@ exports.changePass = async (req, res) => {
       return res.status(400).json({ message: "Passwords do not match" });
     }
 
+    const passwordCheck = validateStrongPassword(password);
+    if (!passwordCheck.valid) {
+      return res.status(400).json({ success: false, message: passwordCheck.message });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 12);
     user.password = hashedPassword;
 
@@ -644,7 +847,7 @@ exports.changePass = async (req, res) => {
 exports.changeUsername = async (req, res) => {
   try {
     const userId = req.userId;
-    const { username, email, mobile, newPassword } = req.body;
+    const { username, email, mobile, newPassword, currentPassword } = req.body;
     if (!userId) return res.status(401).json({ success: false, message: "Not authenticated" });
 
     const existingUser = await User.findById(userId);
@@ -656,6 +859,26 @@ exports.changeUsername = async (req, res) => {
       return res.status(400).json({ success: false, message: "Username and email required" });
     }
 
+    const emailChanged = cleanEmail !== String(existingUser.email || "").toLowerCase().trim();
+    const passwordChanged = newPassword !== undefined && String(newPassword).trim() !== "";
+
+    // Require current password verification for admin email or password changes
+    if (existingUser.isAdmin && (emailChanged || passwordChanged)) {
+      if (!currentPassword || !String(currentPassword).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Current password is required to change admin email or password",
+        });
+      }
+      const isCurrentValid = await bcrypt.compare(String(currentPassword), existingUser.password || "");
+      if (!isCurrentValid) {
+        return res.status(401).json({
+          success: false,
+          message: "Current password is incorrect",
+        });
+      }
+    }
+
     const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: userId } });
     if (existingEmail) return res.status(400).json({ success: false, message: "Email already in use" });
 
@@ -663,12 +886,12 @@ exports.changeUsername = async (req, res) => {
       username: cleanUsername,
       email: cleanEmail,
     };
-    if (newPassword !== undefined && String(newPassword).trim() !== "") {
-      const trimmedPass = String(newPassword);
-      if (trimmedPass.length < 6) {
-        return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+    if (passwordChanged) {
+      const passwordCheck = validateStrongPassword(newPassword);
+      if (!passwordCheck.valid) {
+        return res.status(400).json({ success: false, message: passwordCheck.message });
       }
-      updateData.password = await bcrypt.hash(trimmedPass, 10);
+      updateData.password = await bcrypt.hash(String(newPassword), 12);
     }
     if (mobile !== undefined && String(mobile).trim()) {
       const normalizedMobile = String(mobile).replace(/\D/g, "").slice(-10);
@@ -682,14 +905,36 @@ exports.changeUsername = async (req, res) => {
       updateData.profilePic = await uploadProfileImage(uploadedProfile);
     }
 
+    const previousEmail = existingUser.email;
     const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true })
       .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
-    return res.status(200).json({ 
-      success: true, 
-      message: "Profile updated successfully", 
-      payload: updatedUser, 
+
+    // Alert original admin email when sensitive credentials change
+    if (existingUser.isAdmin && (emailChanged || passwordChanged) && previousEmail) {
+      const changedItems = [
+        emailChanged ? `email changed to ${cleanEmail}` : null,
+        passwordChanged ? "password updated" : null,
+      ]
+        .filter(Boolean)
+        .join(" and ");
+      const alertHtml = sendEmail.getWebsiteUpdateTemplate(
+        "Admin Account Security Alert",
+        `Your Sportify Kashmir admin account had a sensitive update: ${changedItems} on ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}. If you did not make this change, reset your password immediately.`,
+        "/admin/profile"
+      );
+      sendEmail(
+        previousEmail,
+        "🔐 Security Alert: Admin Account Updated - Sportify Kashmir",
+        alertHtml
+      ).catch(() => {});
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      payload: updatedUser,
       user: updatedUser,
-      profilePic: updatedUser.profilePic 
+      profilePic: updatedUser.profilePic,
     });
   } catch (error) {
     console.error("Profile Edit Error:", error);
@@ -718,8 +963,9 @@ exports.resetPassword = async (req, res) => {
     if (!cleanEmail || !newPassword) {
       return res.status(400).json({ success: false, message: "Email and new password required" });
     }
-    if (String(newPassword).length < 6) {
-      return res.status(400).json({ success: false, message: "New password must be at least 6 characters" });
+    const passwordCheck = validateStrongPassword(newPassword);
+    if (!passwordCheck.valid) {
+      return res.status(400).json({ success: false, message: passwordCheck.message });
     }
 
     const user = await User.findOne({ email: cleanEmail });
@@ -822,8 +1068,15 @@ exports.getAllUsers = async (req, res) => {
 exports.deleteUser = async (req, res) => {
   try {
     const { userId } = req.params;
-    const user = await User.findByIdAndDelete(userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
+    const target = await User.findById(userId).select("isAdmin");
+    if (!target) return res.status(404).json({ success: false, message: "User not found" });
+    if (target.isAdmin || String(userId) === String(req.userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "Admin accounts are protected and cannot be deleted.",
+      });
+    }
+    await User.findByIdAndDelete(userId);
     return res.status(200).json({ success: true, message: "User deleted" });
   } catch (error) {
     console.error(error);
@@ -837,8 +1090,15 @@ exports.updateUserStatus = async (req, res) => {
     const { userId } = req.params;
     const { isActive } = req.body;
     if (typeof isActive !== "boolean") return res.status(400).json({ success: false, message: "isActive must be boolean" });
+    const target = await User.findById(userId).select("isAdmin");
+    if (!target) return res.status(404).json({ success: false, message: "User not found" });
+    if ((target.isAdmin || String(userId) === String(req.userId)) && isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Admin accounts are protected and cannot be deactivated.",
+      });
+    }
     const user = await User.findByIdAndUpdate(userId, { isActive }, { new: true }).select("username email isAdmin isActive createdAt");
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
     return res.status(200).json({ success: true, message: "User status updated", data: user });
   } catch (error) {
     console.error(error);
@@ -882,8 +1142,15 @@ exports.deleteMyAccount = async (req, res) => {
   try {
     const userId = req.userId;
     if (!userId) return res.status(401).json({ success: false, message: "User ID missing" });
-    const user = await User.findByIdAndDelete(userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
+    const target = await User.findById(userId).select("isAdmin");
+    if (!target) return res.status(404).json({ success: false, message: "User not found" });
+    if (target.isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Admin accounts are protected and cannot be deleted.",
+      });
+    }
+    await User.findByIdAndDelete(userId);
     return res.status(200).json({ success: true, message: "Account deleted successfully" });
   } catch (error) {
     console.error(error);

@@ -13,18 +13,36 @@ const userSchema = new mongoose.Schema(
 
     password: {
       type: String,
-      required: true,
-      minlength: 6,
+      required: function () {
+        return this.authProvider !== "google";
+      },
+      minlength: 8,
+    },
+
+    authProvider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
+    },
+
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
 
     profilePic: { type: String },
 
     mobile: {
       type: String,
-      required: true,
+      required: function () {
+        return this.authProvider !== "google";
+      },
       unique: true,
+      sparse: true,
       validate: {
         validator: function (v) {
+          if (!v && this.authProvider === "google") return true;
           return /^[0-9]{10}$/.test(v);
         },
         message: "Mobile number must be 10 digits",

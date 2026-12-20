@@ -350,34 +350,50 @@ async function broadcastAnnouncement({
   sendEmailBlast = false,
 }) {
   try {
-    // 1. Create Broadcast In-App Notification (recipientType = 'all')
-    const notification = await createNotification({
-      recipientType: "all",
-      title: String(title).trim(),
-      message: String(message).trim(),
-      type: type || "website_update",
-      link: link ? link.trim() : "",
-      data: { broadcast: true, broadcastedAt: new Date() },
-    });
+    const cleanTitle = String(title || "").trim();
+    const cleanMessage = String(message || "").trim();
+    const cleanLink = link ? String(link).trim() : "";
 
-    // 2. Optional: Send Email to all active users
+    let recipients = [];
     if (sendEmailBlast) {
       try {
-        const users = await User.find({ isVerified: true, isActive: true }).select("email").lean();
-        const emailSubject = `📢 Update: ${title} - Sportify Kashmir`;
-        const emailHtml = sendEmail.getWebsiteUpdateTemplate(title, message, link);
-
-        for (const user of users) {
-          if (user.email) {
-            sendEmail(user.email, emailSubject, emailHtml).catch(() => {});
-          }
-        }
+        const users = await User.find({
+          isActive: { $ne: false },
+          email: { $exists: true, $ne: "" },
+        })
+          .select("email")
+          .lean();
+        recipients = users.map((u) => u.email).filter(Boolean);
       } catch (err) {
-        console.warn("[notificationService] Email blast error:", err.message);
+        console.warn("[notificationService] Failed to query email blast recipients:", err.message);
       }
     }
 
-    console.log(`✅ [NOTIF] Broadcast announcement created: "${title}"`);
+    // 1. Create Broadcast In-App Notification (recipientType = 'all')
+    const notification = await createNotification({
+      recipientType: "all",
+      title: cleanTitle,
+      message: cleanMessage,
+      type: type || "website_update",
+      link: cleanLink,
+      data: {
+        broadcast: true,
+        broadcastedAt: new Date(),
+        emailBlastSent: Boolean(sendEmailBlast && recipients.length > 0),
+        emailRecipientCount: recipients.length,
+      },
+    });
+
+    // 2. Optional: Send Email to all active users (non-blocking)
+    if (sendEmailBlast && recipients.length > 0) {
+      const emailSubject = `📢 ${cleanTitle} - Sportify Kashmir`;
+      const emailHtml = sendEmail.getWebsiteUpdateTemplate(cleanTitle, cleanMessage, cleanLink);
+      for (const email of recipients) {
+        sendEmail(email, emailSubject, emailHtml).catch(() => {});
+      }
+    }
+
+    console.log(`✅ [NOTIF] Broadcast announcement created: "${cleanTitle}" (emails: ${recipients.length})`);
     return notification;
   } catch (error) {
     console.error("[notificationService] broadcastAnnouncement error:", error.message);

@@ -28,6 +28,7 @@ router.get("/test-env", authorize, admin, (req, res) => {
 
 router.post("/register", upload.any(), controller.register);
 router.post("/login", controller.login);
+router.post("/google-auth", controller.googleAuth);
 router.post("/logout", controller.logout);
 router.post("/update-profile", authorize, upload.any(), controller.updateProfile);
 

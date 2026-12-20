@@ -262,27 +262,61 @@ exports.deleteAdminNotification = async (req, res) => {
  */
 exports.createBroadcastNotification = async (req, res) => {
   try {
-    const { title, message, link, type, sendEmailBlast } = req.body;
+    const { title, message, link, type, sendEmailBlast } = req.body || {};
+    const cleanTitle = String(title || "").trim();
+    const cleanMessage = String(message || "").trim();
+    const cleanLink = String(link || "/products").trim();
+    const allowedTypes = ["website_update", "promo", "alert"];
+    const resolvedType = allowedTypes.includes(type) ? type : "website_update";
 
-    if (!title || !message) {
+    if (!cleanTitle || !cleanMessage) {
       return res.status(400).json({
         success: false,
         message: "Title and message are required for announcement",
       });
     }
+    if (cleanTitle.length > 120) {
+      return res.status(400).json({
+        success: false,
+        message: "Title must be 120 characters or fewer",
+      });
+    }
+    if (cleanMessage.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Message must be 1000 characters or fewer",
+      });
+    }
+    if (
+      cleanLink &&
+      !(
+        (cleanLink.startsWith("/") && !cleanLink.startsWith("//")) ||
+        /^https?:\/\//i.test(cleanLink)
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Link must start with '/', 'https://', or 'http://'",
+      });
+    }
 
     const notification = await broadcastAnnouncement({
-      title,
-      message,
-      link: link || "/products",
-      type: type || "website_update",
+      title: cleanTitle,
+      message: cleanMessage,
+      link: cleanLink,
+      type: resolvedType,
       sendEmailBlast: Boolean(sendEmailBlast),
     });
 
+    const emailRecipientCount = Number(notification?.data?.emailRecipientCount || 0);
     return res.status(201).json({
       success: true,
-      message: "Announcement broadcasted successfully to all users!",
+      message:
+        sendEmailBlast && emailRecipientCount > 0
+          ? `Broadcasted to all users & email queued for ${emailRecipientCount} user(s)!`
+          : "Announcement broadcasted successfully to all users!",
       data: notification,
+      emailRecipientCount,
     });
   } catch (error) {
     console.error("createBroadcastNotification error:", error);

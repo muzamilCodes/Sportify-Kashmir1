@@ -640,19 +640,43 @@ exports.updateStoreSettings = async (req, res) => {
       setting = new Setting();
     }
 
-    if (siteName !== undefined) setting.siteName = siteName;
-    if (siteEmail !== undefined) setting.siteEmail = siteEmail;
-    if (sitePhone !== undefined) setting.sitePhone = sitePhone;
-    if (siteAddress !== undefined) setting.siteAddress = siteAddress;
-    if (currency !== undefined) setting.currency = currency;
-    if (timezone !== undefined) setting.timezone = timezone;
-    if (freeShippingThreshold !== undefined) setting.freeShippingThreshold = Number(freeShippingThreshold);
-    if (codFee !== undefined) setting.codFee = Math.max(0, Number(codFee) || 0);
+    if (siteName !== undefined) setting.siteName = String(siteName).trim();
+    if (siteEmail !== undefined) {
+      const cleanEmail = String(siteEmail).trim();
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ success: false, message: "Please provide a valid store contact email" });
+      }
+      setting.siteEmail = cleanEmail;
+    }
+    if (sitePhone !== undefined) setting.sitePhone = String(sitePhone).trim();
+    if (siteAddress !== undefined) setting.siteAddress = String(siteAddress).trim();
+    if (currency !== undefined) {
+      const cleanCurrency = String(currency).trim().toUpperCase();
+      if (!["INR", "USD"].includes(cleanCurrency)) {
+        return res.status(400).json({ success: false, message: "Unsupported currency" });
+      }
+      setting.currency = cleanCurrency;
+    }
+    if (timezone !== undefined) setting.timezone = String(timezone).trim();
+    if (freeShippingThreshold !== undefined) {
+      const parsedThreshold = Number(freeShippingThreshold);
+      if (!Number.isFinite(parsedThreshold) || parsedThreshold < 0) {
+        return res.status(400).json({ success: false, message: "Free shipping threshold must be 0 or greater" });
+      }
+      setting.freeShippingThreshold = parsedThreshold;
+    }
+    if (codFee !== undefined) {
+      const parsedCodFee = Number(codFee);
+      if (!Number.isFinite(parsedCodFee) || parsedCodFee < 0) {
+        return res.status(400).json({ success: false, message: "COD fee must be 0 or greater" });
+      }
+      setting.codFee = parsedCodFee;
+    }
     if (maintenanceMode !== undefined) setting.maintenanceMode = maintenanceMode === "true" || maintenanceMode === true;
-    if (announcementText !== undefined) setting.announcementText = announcementText;
-    if (logoUrl !== undefined) setting.logoUrl = logoUrl;
-    if (bannerUrl !== undefined) setting.bannerUrl = bannerUrl;
-    if (faviconUrl !== undefined) setting.faviconUrl = faviconUrl;
+    if (announcementText !== undefined) setting.announcementText = String(announcementText).trim();
+    if (logoUrl !== undefined) setting.logoUrl = String(logoUrl).trim();
+    if (bannerUrl !== undefined) setting.bannerUrl = String(bannerUrl).trim();
+    if (faviconUrl !== undefined) setting.faviconUrl = String(faviconUrl).trim();
 
     if (flashSaleEndsAt !== undefined || flashSaleDurationHours !== undefined) {
       if (flashSaleEndsAt === null || flashSaleEndsAt === "" || flashSaleEndsAt === "null") {
