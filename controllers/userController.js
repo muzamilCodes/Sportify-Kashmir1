@@ -644,7 +644,7 @@ exports.changePass = async (req, res) => {
 exports.changeUsername = async (req, res) => {
   try {
     const userId = req.userId;
-    const { username, email, mobile } = req.body;
+    const { username, email, mobile, newPassword } = req.body;
     if (!userId) return res.status(401).json({ success: false, message: "Not authenticated" });
 
     const existingUser = await User.findById(userId);
@@ -663,6 +663,13 @@ exports.changeUsername = async (req, res) => {
       username: cleanUsername,
       email: cleanEmail,
     };
+    if (newPassword !== undefined && String(newPassword).trim() !== "") {
+      const trimmedPass = String(newPassword);
+      if (trimmedPass.length < 6) {
+        return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+      }
+      updateData.password = await bcrypt.hash(trimmedPass, 10);
+    }
     if (mobile !== undefined && String(mobile).trim()) {
       const normalizedMobile = String(mobile).replace(/\D/g, "").slice(-10);
       if (normalizedMobile.length === 10) {
