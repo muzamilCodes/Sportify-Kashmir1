@@ -6,6 +6,7 @@ const Setting = require("../models/settingModel");
 const InventoryHistory = require("../models/inventoryHistoryModel");
 const StockNotification = require("../models/stockNotificationModel");
 const { sendFlashSaleAnnouncement } = require("../utilities/notificationService");
+const publicCache = require("../utilities/publicCache");
 
 function buildStatusCountQuery(statuses) {
   return Array.isArray(statuses) ? { $in: statuses } : statuses;
@@ -586,6 +587,32 @@ exports.getReportsData = async (req, res) => {
 // Get Store Settings
 exports.getStoreSettings = async (req, res) => {
   try {
+    const isPublicRoute = (req.originalUrl || "").includes("/public/settings");
+    if (isPublicRoute) {
+      const cachedSetting = await publicCache.getOrSet("settings:public", 60_000, async () => {
+        let s = await Setting.findOne();
+        if (!s) {
+          s = await Setting.create({});
+        } else if (/free express delivery on kashmir orders above/i.test(s.announcementText || "")) {
+          s.announcementText = "";
+          await s.save();
+        }
+        if (s.flashSaleEndsAt && new Date(s.flashSaleEndsAt) <= new Date()) {
+          s.flashSaleEndsAt = null;
+          s.flashSaleDurationHours = null;
+          await s.save();
+          await Product.updateMany({ onSale: true }, { $set: { onSale: false, saleEndsAt: null } });
+          publicCache.delPrefix("products:");
+        }
+        return s.toObject ? s.toObject() : s;
+      });
+      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+      return res.status(200).json({
+        success: true,
+        data: cachedSetting,
+      });
+    }
+
     let setting = await Setting.findOne();
     if (!setting) {
       setting = await Setting.create({});
@@ -599,6 +626,7 @@ exports.getStoreSettings = async (req, res) => {
       setting.flashSaleDurationHours = null;
       await setting.save();
       await Product.updateMany({ onSale: true }, { $set: { onSale: false, saleEndsAt: null } });
+      publicCache.delPrefix("products:");
     }
 
     return res.status(200).json({
@@ -733,6 +761,8 @@ exports.updateStoreSettings = async (req, res) => {
     }
 
     await setting.save();
+    publicCache.delPrefix("settings:");
+    publicCache.delPrefix("products:");
 
     // Notify all users when a new/active Flash Deal timer is set and Flash Deal products exist
     const shouldNotify =

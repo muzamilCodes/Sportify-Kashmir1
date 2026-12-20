@@ -4,7 +4,7 @@ const orderEmitter = new EventEmitter();
 orderEmitter.setMaxListeners(0);
 
 const DEFAULT_LOCATIONS_BY_STATUS = {
-  pending: "Order Received • Sangam Fulfilment Warehouse, Kashmir",
+  pending: "Order Received • Handwara Fulfilment Warehouse, Kashmir",
   processing: "Order Confirmed & Packing • Srinagar Hub",
   confirmed: "Packed & Quality Checked • Srinagar Dispatch Hub",
   shipped: "In Transit • Sportify Kashmir Express Linehaul",

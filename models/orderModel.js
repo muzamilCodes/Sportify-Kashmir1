@@ -52,7 +52,7 @@ const orderSchema = new mongoose.Schema(
     courierPartner: { type: String, default: "Sportify Kashmir Express", trim: true },
     trackingLocation: {
       type: String,
-      default: "Order Received • Sangam Fulfilment Warehouse, Kashmir",
+      default: "Order Received • Handwara Fulfilment Warehouse, Kashmir",
       trim: true,
     },
     estimatedDeliveryAt: { type: Date },

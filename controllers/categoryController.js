@@ -1,6 +1,7 @@
 const { Category } = require("../models/categoryModel");
 const { resHandler } = require("../utilities/resHandler");
 const { uploadImageToStorage, parseArrayInput } = require("../utilities/mediaUpload");
+const publicCache = require("../utilities/publicCache");
 
 const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -30,6 +31,8 @@ exports.addCategory = async (req, res) => {
       image: resolvedImage,
       subcategories: parseArrayInput(subcategories),
     });
+    publicCache.delPrefix("categories:");
+    publicCache.delPrefix("products:");
     return resHandler(res, 201, "Category created successfully", category);
   } catch (error) {
     console.error(error);
@@ -78,6 +81,8 @@ exports.editCategory = async (req, res) => {
     }
 
     await category.save();
+    publicCache.delPrefix("categories:");
+    publicCache.delPrefix("products:");
 
     return resHandler(res, 200, "Category updated successfully", category);
   } catch (error) {
@@ -96,6 +101,8 @@ exports.deleteCategory = async (req, res) => {
     }
 
     await Category.findByIdAndDelete(categoryId);
+    publicCache.delPrefix("categories:");
+    publicCache.delPrefix("products:");
     return resHandler(res, 200, "Category deleted successfully");
   } catch (error) {
     console.error(error);
@@ -105,7 +112,9 @@ exports.deleteCategory = async (req, res) => {
 
 exports.getAllCategories = async (req, res) => {
   try {
-    const categories = await Category.find().sort({ name: 1 }).lean();
+    const categories = await publicCache.getOrSet("categories:all", 120_000, () =>
+      Category.find().sort({ name: 1 }).lean()
+    );
 
     res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     if (categories.length > 0) {

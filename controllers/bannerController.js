@@ -1,9 +1,13 @@
 const Banner = require("../models/bannerModel");
+const publicCache = require("../utilities/publicCache");
 
 // Get public active banners for homepage
 exports.getPublicBanners = async (req, res) => {
   try {
-    const banners = await Banner.find({ isActive: true }).sort({ order: 1, createdAt: -1 });
+    const banners = await publicCache.getOrSet("banners:public", 120_000, () =>
+      Banner.find({ isActive: true }).sort({ order: 1, createdAt: -1 }).lean()
+    );
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
       data: banners,
@@ -64,6 +68,7 @@ exports.createBanner = async (req, res) => {
       isActive: isActive !== undefined ? (isActive === "true" || isActive === true) : true,
     });
 
+    publicCache.delPrefix("banners:");
     return res.status(201).json({
       success: true,
       message: "Banner created successfully",
@@ -112,6 +117,7 @@ exports.updateBanner = async (req, res) => {
       return res.status(404).json({ success: false, message: "Banner not found" });
     }
 
+    publicCache.delPrefix("banners:");
     return res.status(200).json({
       success: true,
       message: "Banner updated successfully",
@@ -132,6 +138,7 @@ exports.deleteBanner = async (req, res) => {
       return res.status(404).json({ success: false, message: "Banner not found" });
     }
 
+    publicCache.delPrefix("banners:");
     return res.status(200).json({
       success: true,
       message: "Banner deleted successfully",

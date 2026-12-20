@@ -2,6 +2,7 @@ const Review = require("../models/reviewModel");
 const WebsiteReview = require("../models/websiteReviewModel");
 const { Product } = require("../models/productModel");
 const Order = require("../models/orderModel");
+const publicCache = require("../utilities/publicCache");
 
 function buildRatingSummary(reviews) {
   const summary = reviews.reduce(
@@ -45,15 +46,17 @@ exports.list = async (req, res) => {
 exports.listRecentApproved = async (req, res) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 6, 1), 12);
-    const reviews = await Review.find({ isApproved: true })
-      .populate("user", "username profilePic")
-      .populate("product", "name productImgUrls")
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .lean();
+    const reviews = await publicCache.getOrSet(`reviews:recent:${limit}`, 60_000, () =>
+      Review.find({ isApproved: true })
+        .populate("user", "username profilePic")
+        .populate("product", "name productImgUrls")
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean()
+    );
 
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-    return res.json({
+    return res.status(200).json({
       success: true,
       data: reviews,
     });
@@ -162,6 +165,8 @@ exports.create = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ).populate("user", "username profilePic");
 
+    publicCache.delPrefix("reviews:");
+    publicCache.delPrefix("products:");
     return res.status(201).json({
       success: true,
       data: review,
@@ -185,6 +190,8 @@ exports.deleteMyReview = async (req, res) => {
     if (!review) {
       return res.status(404).json({ success: false, message: "Review not found or unauthorized" });
     }
+    publicCache.delPrefix("reviews:");
+    publicCache.delPrefix("products:");
     return res.status(200).json({ success: true, message: "Review deleted successfully" });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -238,6 +245,8 @@ exports.adminToggleApproval = async (req, res) => {
 
     review.isApproved = isApproved !== undefined ? Boolean(isApproved) : !review.isApproved;
     await review.save();
+    publicCache.delPrefix("reviews:");
+    publicCache.delPrefix("products:");
 
     return res.status(200).json({
       success: true,
@@ -257,6 +266,8 @@ exports.adminDeleteReview = async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ success: false, message: "Review not found" });
     }
+    publicCache.delPrefix("reviews:");
+    publicCache.delPrefix("products:");
     return res.status(200).json({ success: true, message: "Review permanently deleted" });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -269,17 +280,23 @@ exports.adminDeleteReview = async (req, res) => {
 exports.listWebsiteReviews = async (req, res) => {
   try {
     const limit = req.query.limit ? Math.min(Math.max(Number(req.query.limit) || 20, 1), 100) : 50;
-    const allApproved = await WebsiteReview.find({ isApproved: true })
-      .populate("user", "username profilePic")
-      .sort({ createdAt: -1 })
-      .lean();
+    const payload = await publicCache.getOrSet(`reviews:website:${limit}`, 60_000, async () => {
+      const allApproved = await WebsiteReview.find({ isApproved: true })
+        .populate("user", "username profilePic")
+        .sort({ createdAt: -1 })
+        .lean();
 
-    const summary = buildRatingSummary(allApproved);
-    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+      return {
+        data: allApproved.slice(0, limit),
+        summary: buildRatingSummary(allApproved),
+      };
+    });
+
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     return res.status(200).json({
       success: true,
-      data: allApproved.slice(0, limit),
-      summary,
+      data: payload.data,
+      summary: payload.summary,
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -349,6 +366,7 @@ exports.upsertWebsiteReview = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ).populate("user", "username profilePic");
 
+    publicCache.delPrefix("reviews:website:");
     return res.status(201).json({
       success: true,
       data: review,
@@ -366,6 +384,7 @@ exports.deleteMyWebsiteReview = async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ success: false, message: "Website review not found" });
     }
+    publicCache.delPrefix("reviews:website:");
     return res.status(200).json({ success: true, message: "Your website review was deleted" });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -406,6 +425,7 @@ exports.adminToggleWebsiteReviewApproval = async (req, res) => {
 
     review.isApproved = isApproved !== undefined ? Boolean(isApproved) : !review.isApproved;
     await review.save();
+    publicCache.delPrefix("reviews:website:");
 
     return res.status(200).json({
       success: true,
@@ -425,6 +445,7 @@ exports.adminDeleteWebsiteReview = async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ success: false, message: "Website review not found" });
     }
+    publicCache.delPrefix("reviews:website:");
     return res.status(200).json({ success: true, message: "Website review deleted permanently" });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });

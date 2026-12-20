@@ -1,6 +1,7 @@
 const { Brand } = require("../models/brandModel");
 const { resHandler } = require("../utilities/resHandler");
 const { uploadImageToStorage } = require("../utilities/mediaUpload");
+const publicCache = require("../utilities/publicCache");
 
 const escapeRegExp = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -30,6 +31,8 @@ exports.addBrand = async (req, res) => {
       image: resolvedImage,
       logo: resolvedImage,
     });
+    publicCache.delPrefix("brands:");
+    publicCache.delPrefix("products:");
     return resHandler(res, 201, "Brand created successfully", brand);
   } catch (error) {
     console.error(error);
@@ -81,6 +84,8 @@ exports.editBrand = async (req, res) => {
       brand.image = nextLogo;
     }
     await brand.save();
+    publicCache.delPrefix("brands:");
+    publicCache.delPrefix("products:");
 
     return resHandler(res, 200, "Brand updated successfully", brand);
   } catch (error) {
@@ -99,6 +104,8 @@ exports.deleteBrand = async (req, res) => {
     }
 
     await Brand.findByIdAndDelete(brandId);
+    publicCache.delPrefix("brands:");
+    publicCache.delPrefix("products:");
     return resHandler(res, 200, "Brand deleted successfully");
   } catch (error) {
     console.error(error);
@@ -108,7 +115,9 @@ exports.deleteBrand = async (req, res) => {
 
 exports.getAllBrands = async (req, res) => {
   try {
-    const brands = await Brand.find().sort({ name: 1 }).lean();
+    const brands = await publicCache.getOrSet("brands:all", 120_000, () =>
+      Brand.find().sort({ name: 1 }).lean()
+    );
 
     res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     if (brands.length > 0) {

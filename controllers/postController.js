@@ -1,6 +1,7 @@
 const { Post } = require("../models/postModel");
 const cloudinary = require("../utilities/cloudinary");
 const { resHandler } = require("../utilities/resHandler");
+const publicCache = require("../utilities/publicCache");
 
 // Add Post
 exports.addPost = async (req, res) => {
@@ -40,6 +41,7 @@ exports.addPost = async (req, res) => {
       postAuthorId: userId,
     });
 
+    publicCache.delPrefix("posts:");
     return res.status(201).json({
       success: true,
       message: "Post created successfully",
@@ -57,11 +59,13 @@ exports.addPost = async (req, res) => {
 // Get All Posts
 exports.getAllPosts = async (req, res) => {
   try {
-    const posts = await Post.find()
-      .populate("postAuthorId", "username email")
-      .sort({ createdAt: -1 })
-      .lean();
-    
+    const posts = await publicCache.getOrSet("posts:all", 120_000, () =>
+      Post.find()
+        .populate("postAuthorId", "username email")
+        .sort({ createdAt: -1 })
+        .lean()
+    );
+
     res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
@@ -137,6 +141,7 @@ exports.deletePost = async (req, res) => {
       });
     }
     
+    publicCache.delPrefix("posts:");
     res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
@@ -181,6 +186,7 @@ exports.updatePost = async (req, res) => {
     post.postDesc = postDesc || post.postDesc;
     post.postImgUrl = imageUrl;
     await post.save();
+    publicCache.delPrefix("posts:");
 
     return res.status(200).json({
       success: true,
