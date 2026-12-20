@@ -470,7 +470,7 @@ export default function AdminBannersPage() {
                   rows={2}
                   value={form.subtitle}
                   onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
-                  placeholder="e.g. Direct from Sangam & Anantnag workshops. Premium clefts with thick edges & explosive stroke."
+                  placeholder="e.g. Direct from Handwara workshops. Premium clefts with thick edges & explosive stroke."
                   className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-normal outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>

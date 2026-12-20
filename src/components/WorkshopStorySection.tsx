@@ -5,13 +5,13 @@ export default function WorkshopStorySection() {
   return (
     <section
       aria-labelledby="workshop-story-heading"
-      className="rounded-2xl bg-[#F5F4F5] dark:bg-[#0F172A] text-[#0F172A] dark:text-white border border-slate-200 dark:border-slate-800 p-7 sm:p-10 lg:p-12"
+      className="cv-auto rounded-2xl bg-[#F5F4F5] dark:bg-[#0F172A] text-[#0F172A] dark:text-white border border-slate-200 dark:border-slate-800 p-7 sm:p-10 lg:p-12"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 space-y-4">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#EA580C] dark:text-[#F97316] flex items-center gap-2">
             <Hammer size={14} />
-            <span>Sangam &amp; Anantnag Craft • Handwara Hub</span>
+            <span>Handwara Craft Hub</span>
           </p>
 
           <h2
@@ -22,7 +22,7 @@ export default function WorkshopStorySection() {
           </h2>
 
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-            Every bat begins as air-seasoned local willow shaped by veteran craftsmen in Sangam and Anantnag, inspected for balance, grain count, and weight before dispatch.
+            Every bat begins as air-seasoned local willow shaped by veteran craftsmen in Handwara, Kashmir, inspected for balance, grain count, and weight before dispatch.
           </p>
         </div>
 

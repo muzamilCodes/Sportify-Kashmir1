@@ -96,7 +96,7 @@ export default function BulkPurchasesPage() {
             <ol className="space-y-1.5 list-decimal list-inside text-sm text-zinc-700 dark:text-zinc-300">
               <li>Submit your required equipment &amp; quantity list below</li>
               <li>Receive a formal GST wholesale quotation within 24 hours</li>
-              <li>Confirm dispatch from our Sangam / Srinagar warehouse</li>
+              <li>Confirm dispatch from our Handwara warehouse</li>
               <li>Fast doorstep delivery across Jammu &amp; Kashmir within 3-5 days</li>
             </ol>
           </div>

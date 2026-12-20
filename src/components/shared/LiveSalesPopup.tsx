@@ -17,7 +17,7 @@ interface LiveSaleNotification {
 
 const KASHMIR_BUYERS = [
   { name: "Zubair A.", location: "Lal Chowk, Srinagar" },
-  { name: "Aadil M.", location: "Sangam, Anantnag" },
+  { name: "Aadil M.", location: "Handwara, Kupwara" },
   { name: "Farhan K.", location: "Baramulla Stadium" },
   { name: "Tariq H.", location: "Sopore, Kashmir" },
   { name: "Shahid B.", location: "Pulwama Town" },

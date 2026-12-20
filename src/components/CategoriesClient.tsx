@@ -430,7 +430,7 @@ function CategoriesContent({
                       Shop by Sport Category
                     </h1>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Authentic Handwara &amp; Sangam crafted gear • {STORE_CONFIG.shippingPromiseShort}
+                      Authentic Handwara crafted gear • {STORE_CONFIG.shippingPromiseShort}
                     </p>
                   </div>
                   <span className="text-xs font-bold text-[#F97316] bg-orange-50 dark:bg-[#F97316]/15 px-3 py-1 rounded-full shrink-0">

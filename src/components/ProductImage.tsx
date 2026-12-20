@@ -44,12 +44,17 @@ function ProductImageComponent({
   const displaySrc = hasError ? FALLBACK_IMAGE : resolved;
   const safeAlt = alt || "Sportify Kashmir product gear";
 
-  // Keep Next Image optimizer for Cloudinary/Unsplash CDN conversion; bypass optimizer for local, data, or arbitrary external URLs
+  // Already-optimized Cloudinary (`f_auto,q_auto`) and Unsplash (`auto=format`) URLs are served
+  // directly from their edge CDN to avoid Vercel /_next/image double-proxy latency and huge srcsets.
+  const isAlreadyOptimizedCdn =
+    (displaySrc.includes("res.cloudinary.com") && displaySrc.includes("f_auto")) ||
+    (displaySrc.includes("images.unsplash.com") && displaySrc.includes("auto=format"));
   const isKnownOptimizedCdn =
     displaySrc.includes("res.cloudinary.com") ||
     displaySrc.includes("images.unsplash.com") ||
     displaySrc.includes("plus.unsplash.com");
   const bypassOptimizer =
+    isAlreadyOptimizedCdn ||
     displaySrc.startsWith("data:") ||
     displaySrc.startsWith("blob:") ||
     displaySrc.startsWith("http://localhost") ||

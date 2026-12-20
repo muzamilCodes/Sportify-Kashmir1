@@ -219,7 +219,7 @@ export default function SportsDirectoryClient({
                 Explore All Sports
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 leading-snug">
-                Browse live sports categories, subcategories, Kashmir willow cricket bats, team gear, and fitness equipment stocked in Handwara &amp; Sangam.
+                Browse live sports categories, subcategories, Kashmir willow cricket bats, team gear, and fitness equipment stocked in Handwara, Kashmir.
               </p>
             </div>
 
@@ -330,6 +330,7 @@ export default function SportsDirectoryClient({
                       src={sport.coverImage}
                       alt={sport.name}
                       fill
+                      disableAspectRatio
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                       className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
                     />

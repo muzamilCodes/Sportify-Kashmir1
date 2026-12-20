@@ -33,6 +33,7 @@ export default function AmazonHeroCarousel({
   initialProducts = [],
 }: AmazonHeroCarouselProps = {}) {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [loadedSlides, setLoadedSlides] = useState<number[]>([0]);
   const [isPaused, setIsPaused] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
@@ -99,7 +100,7 @@ export default function AmazonHeroCarousel({
     return [
       {
         id: 1,
-        tag: `Sangam & Anantnag • ${STORE_CONFIG.dispatchOrigin}`,
+        tag: `Handcrafted • ${STORE_CONFIG.dispatchOrigin}`,
         title: "Authentic Kashmir",
         highlight: "Willow & Pro Gear",
         subtitle: `Hand-seasoned cricket bats, footballs, volleyballs & match equipment.`,
@@ -138,6 +139,10 @@ export default function AmazonHeroCarousel({
       },
     ];
   }, [initialBanners, liveProducts]);
+
+  useEffect(() => {
+    setLoadedSlides((prev) => (prev.includes(currentSlide) ? prev : [...prev, currentSlide]));
+  }, [currentSlide]);
 
   useEffect(() => {
     if (isPaused) return;
@@ -183,10 +188,11 @@ export default function AmazonHeroCarousel({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-[#0F172A] select-none focus:outline-none min-h-[370px] sm:min-h-[340px] md:min-h-[360px]"
+        className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-[#0F172A] select-none focus:outline-none min-h-[320px] sm:min-h-[340px] md:min-h-[360px]"
       >
         {heroSlides.map((slide, idx) => {
           const isActive = idx === currentSlide;
+          if (!isActive && !loadedSlides.includes(idx)) return null;
           return (
             <div
               key={slide.id}
@@ -194,10 +200,10 @@ export default function AmazonHeroCarousel({
                 isActive ? "relative opacity-100 z-10" : "absolute inset-0 opacity-0 z-0 pointer-events-none"
               } transition-opacity duration-500`}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[370px] sm:min-h-[340px] md:min-h-[360px]">
+              <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[320px] sm:min-h-[340px] md:min-h-[360px]">
                 {/* Left Decathlon-Style Bold Campaign Panel */}
                 <div
-                  className={`lg:col-span-5 bg-gradient-to-br ${slide.panelClass} text-white p-5 sm:p-7 lg:py-9 lg:pl-14 lg:pr-8 flex flex-col justify-center relative overflow-hidden`}
+                  className={`lg:col-span-5 bg-gradient-to-br ${slide.panelClass} text-white p-4 sm:p-7 lg:py-9 lg:pl-14 lg:pr-8 flex flex-col justify-center relative overflow-hidden`}
                 >
                   {/* Subtle decorative line-art circles */}
                   <div
@@ -264,6 +270,7 @@ export default function AmazonHeroCarousel({
                     sizes="(max-width: 1024px) 100vw, 58vw"
                     unoptimized
                     priority={idx === 0}
+                    fetchPriority={idx === 0 ? "high" : "low"}
                     loading={idx === 0 ? "eager" : "lazy"}
                     className="object-cover object-center"
                   />

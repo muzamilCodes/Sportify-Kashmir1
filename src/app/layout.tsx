@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   title: `${STORE_CONFIG.name} — ${STORE_CONFIG.tagline}`,
-  description: `Handwara-based Kashmir willow cricket bats & sports gear store crafted in Sangam & Anantnag workshops. ${STORE_CONFIG.shippingPromiseDetailed}.`,
+  description: `Handwara-based Kashmir willow cricket bats & sports gear store crafted in Handwara, Kashmir. ${STORE_CONFIG.shippingPromiseDetailed}.`,
   keywords:
     "Kashmir Willow Cricket Bats, Sports Shop in Kashmir, Cricket Equipment in Kashmir, Buy Sports Equipment Online, sportify kashmir, athletic wear Kashmir, Handwara sports store",
   icons: {
@@ -138,7 +138,7 @@ export default function RootLayout({
               "@type": ["SportingGoodsStore", "LocalBusiness"],
               "name": STORE_CONFIG.name,
               "image": `${SITE_URL}/logo.png`,
-              "description": `Handwara-based Kashmir willow cricket bat and sports store finished in Sangam & Anantnag workshops. ${STORE_CONFIG.shippingPromiseDetailed}.`,
+              "description": `Handwara-based Kashmir willow cricket bat and sports store finished in Handwara, Kashmir. ${STORE_CONFIG.shippingPromiseDetailed}.`,
               "url": SITE_URL,
               "telephone": "+91-9682645127",
               "sameAs": [

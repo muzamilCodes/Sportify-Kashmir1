@@ -35,6 +35,7 @@ import { resolveProductImage } from "@/lib/imageHelper";
 import ProductImage from "@/components/ProductImage";
 import { cachedJson, setCachedJson } from "@/lib/clientCache";
 import { useLanguage, LANGUAGES } from "@/context/LanguageContext";
+import HeaderSideDrawer from "@/components/shared/HeaderSideDrawer";
 import {
   STORE_CONFIG,
   getSavedLocation,
@@ -63,10 +64,6 @@ const PrimeMembershipModal = dynamic(
 );
 const RufusAIAssistant = dynamic(
   () => import("@/components/shared/RufusAIAssistant"),
-  { ssr: false }
-);
-const HeaderSideDrawer = dynamic(
-  () => import("@/components/shared/HeaderSideDrawer"),
   { ssr: false }
 );
 const HeaderPincodeModal = dynamic(
@@ -102,7 +99,6 @@ const SEARCH_CATEGORIES = [
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSideDrawerOpen, setIsSideDrawerOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
@@ -139,7 +135,7 @@ export default function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
-  const megaMenuRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -182,7 +178,7 @@ export default function Header() {
     return () => window.removeEventListener("toggleAmazonSideDrawer", handleDrawer);
   }, []);
 
-  // Click outside handlers
+  // Click outside & Escape handlers
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
@@ -191,15 +187,19 @@ export default function Header() {
       if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
         setIsLangMenuOpen(false);
       }
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+      const inDesktopSearch = searchContainerRef.current?.contains(event.target as Node);
+      const inMobileSearch = mobileSearchRef.current?.contains(event.target as Node);
+      if (!inDesktopSearch && !inMobileSearch) {
         setShowSuggestions(false);
-      }
-      if (megaMenuRef.current && !megaMenuRef.current.contains(event.target as Node)) {
-        setIsMenuOpen(false);
       }
     };
     const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsMenuOpen(false);
+      if (event.key === "Escape") {
+        setIsSideDrawerOpen(false);
+        setIsUserMenuOpen(false);
+        setIsLangMenuOpen(false);
+        setShowSuggestions(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleEsc);
@@ -209,13 +209,22 @@ export default function Header() {
     };
   }, []);
 
-  // Lock body scroll only when side drawer transitions open/closed
+  // Auto-close open menus/drawers whenever the route changes
   useEffect(() => {
-    if (isSideDrawerOpen) {
-      document.body.style.overflow = "hidden";
-    } else if (document.body.style.overflow === "hidden") {
-      document.body.style.overflow = "";
-    }
+    setIsSideDrawerOpen(false);
+    setIsUserMenuOpen(false);
+    setIsLangMenuOpen(false);
+    setShowSuggestions(false);
+  }, [pathname]);
+
+  // Lock body scroll while side drawer is open, always restoring on close/unmount
+  useEffect(() => {
+    if (!isSideDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
   }, [isSideDrawerOpen]);
 
   // Smart search suggestions
@@ -322,9 +331,27 @@ export default function Header() {
         // silent fallback
       }
     };
-    void loadNavData();
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    let idleId: number | undefined;
+    const schedule = () => {
+      // Short defer lets homepage SSR cache priming run first and frees main thread during hydration.
+      timerId = setTimeout(() => {
+        void loadNavData();
+      }, 250);
+    };
+    if (win.requestIdleCallback) {
+      idleId = win.requestIdleCallback(schedule, { timeout: 600 });
+    } else {
+      schedule();
+    }
     return () => {
       isMounted = false;
+      if (timerId) clearTimeout(timerId);
+      if (idleId !== undefined && win.cancelIdleCallback) win.cancelIdleCallback(idleId);
     };
   }, [API_URL]);
 
@@ -378,7 +405,6 @@ export default function Header() {
       setShowSuggestions(false);
       const catParam = selectedSearchCat !== "all" ? `&category=${selectedSearchCat}` : "";
       router.push(`/products?search=${encodeURIComponent(query)}${catParam}`);
-      setIsMenuOpen(false);
     }
   };
 
@@ -417,29 +443,30 @@ export default function Header() {
       ═══════════════════════════════════════════════════════════════════════ */}
       <div className="bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white px-3 sm:px-6 lg:px-8 py-2.5 lg:py-3">
         {/* Compact Mobile Row 1: Responsive Menu Toggle | Logo | Theme | Cart | Account */}
-        <div className="flex lg:hidden items-center justify-between gap-2 pb-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex lg:hidden items-center justify-between gap-1.5 pb-2">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setIsSideDrawerOpen((prev) => !prev)}
               aria-expanded={isSideDrawerOpen}
-              className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/15 text-[#0F172A] dark:text-white hover:text-[#F97316] active:scale-95 transition cursor-pointer shrink-0"
+              aria-controls="mobile-navigation-drawer"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200 dark:border-white/15 text-[#0F172A] dark:text-white hover:text-[#F97316] active:scale-95 transition cursor-pointer shrink-0"
               aria-label={isSideDrawerOpen ? "Close navigation menu" : "Open navigation menu"}
             >
               {isSideDrawerOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
 
-            <Link href="/" className="flex items-center gap-2 min-w-0 shrink-0">
+            <Link href="/" className="flex items-center gap-1.5 min-w-0">
               <div className="w-7 h-7 bg-[#F97316] rounded-lg flex items-center justify-center shrink-0">
                 <Trophy size={15} className="text-white" />
               </div>
-              <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] dark:text-white truncate">
+              <span className="font-display text-[13px] min-[380px]:text-sm font-bold tracking-tight text-[#0F172A] dark:text-white truncate">
                 Sportify<span className="text-[#F97316]">Kashmir</span>
               </span>
             </Link>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             <ThemeToggle className="min-w-[40px] min-h-[40px]" />
             <Link
               href="/cart"
@@ -979,7 +1006,7 @@ export default function Header() {
         </div>
 
         {/* ── Mobile Row 2: Full-Width Search Bar (16px font to prevent zoom) ── */}
-        <div className="lg:hidden px-0.5">
+        <div className="lg:hidden px-0.5 relative" ref={mobileSearchRef}>
           <form onSubmit={handleSearch} className="flex items-center h-11 bg-[#F5F4F5] dark:bg-slate-900 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 focus-within:ring-2 focus-within:ring-[#F97316] transition">
             <div className="pl-3 pr-1 text-slate-500 flex items-center shrink-0">
               <Search size={18} />
@@ -990,17 +1017,20 @@ export default function Header() {
               name="search"
               type="text"
               aria-label="Search sports products"
-              placeholder="Search Kashmir willow bats, gear..."
+              placeholder="Search bats, balls, gear..."
               value={searchQuery}
+              onFocus={() => {
+                if (searchQuery.trim().length >= 2) setShowSuggestions(true);
+              }}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="flex-1 min-w-0 px-1.5 text-base text-[#0F172A] dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none bg-transparent"
             />
 
-            <div className="flex items-center gap-0.5 pr-1 shrink-0 text-slate-600">
+            <div className="flex items-center gap-0.5 shrink-0 text-slate-600 dark:text-slate-300">
               <button
                 type="button"
                 onClick={() => setIsVisualModalOpen(true)}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F97316] text-slate-600 rounded-full cursor-pointer"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F97316] rounded-full cursor-pointer"
                 aria-label="Visual search"
               >
                 <Camera size={17} />
@@ -1008,90 +1038,125 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => setIsQrModalOpen(true)}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F97316] text-slate-600 rounded-full cursor-pointer"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#F97316] rounded-full cursor-pointer"
                 aria-label="Scan barcode or QR"
               >
                 <QrCode size={17} />
               </button>
+              <button
+                type="submit"
+                aria-label="Submit search"
+                className="min-w-[40px] h-11 bg-[#F97316] hover:bg-[#EA580C] text-white flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                {isSearching ? <Loader2 size={16} className="animate-spin" /> : <Search size={17} />}
+              </button>
             </div>
           </form>
+
+          {showSuggestions && searchSuggestions.length > 0 && (
+            <div className="absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden z-50">
+              <div className="px-3 py-2 border-b border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/70 flex items-center justify-between text-xs text-gray-500 dark:text-slate-300 font-semibold">
+                <span>Suggestions</span>
+                <span className="text-[11px] font-normal">{searchSuggestions.length} found</span>
+              </div>
+              <div className="max-h-[55vh] overflow-y-auto overscroll-contain divide-y divide-gray-100 dark:divide-slate-800">
+                {searchSuggestions.map((item) => {
+                  const hasDiscount = item.discount && item.discount > 0;
+                  const finalPrice = hasDiscount ? item.price - (item.price * item.discount) / 100 : item.price;
+                  return (
+                    <Link
+                      key={item._id}
+                      href={`/product/${item._id}`}
+                      onClick={() => setShowSuggestions(false)}
+                      className="flex items-center gap-3 p-2.5 hover:bg-orange-50 dark:hover:bg-slate-800 transition"
+                    >
+                      <div className="relative w-10 h-10 rounded-md overflow-hidden bg-gray-50 shrink-0 border border-gray-200 flex items-center justify-center p-1">
+                        <ProductImage product={item} alt={item.name} width={40} height={40} className="object-contain" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold truncate">{item.name}</p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-xs font-bold text-orange-600">
+                            ₹{Math.round(finalPrice).toLocaleString("en-IN")}
+                          </span>
+                          {hasDiscount && (
+                            <span className="text-[10px] text-gray-400 line-through">₹{item.price}</span>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Mobile Horizontal Category & Quick Chip Row */}
       <div className="lg:hidden bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-3 py-2 border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-2 whitespace-nowrap">
+          <Link
+            href="/sports"
+            className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-bold shrink-0 active:scale-95 transition"
+          >
+            All Sports
+          </Link>
           <button
             type="button"
             onClick={() => setIsPincodeModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 text-xs font-medium text-[#0F172A] dark:text-slate-200 shrink-0 cursor-pointer hover:bg-slate-200 transition"
+            className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 text-xs font-medium text-[#0F172A] dark:text-slate-200 shrink-0 cursor-pointer hover:bg-slate-200 transition"
           >
             <MapPin size={12} className="text-[#F97316]" />
             <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
           </button>
-          <Link
-            href="/sports"
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] text-xs font-bold shrink-0"
-          >
-            All Sports
-          </Link>
           {(storeCategories.length > 0
             ? [...storeCategories]
                 .sort((a, b) => (categoryCounts[b.name.toLowerCase()] || 0) - (categoryCounts[a.name.toLowerCase()] || 0))
-                .slice(0, 3)
+                .slice(0, 4)
             : []
           ).map((cat) => (
             <Link
               key={cat._id}
               href={`/products?category=${encodeURIComponent(cat.name)}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0"
             >
               {cat.image && (
                 <span className="w-4 h-4 rounded-full overflow-hidden shrink-0 inline-block relative bg-white">
-                  <ProductImage product={cat.image} alt="" fill sizes="16px" className="object-cover" />
+                  <ProductImage product={cat.image} alt="" fill disableAspectRatio sizes="16px" className="object-cover" />
                 </span>
               )}
               <span>{cat.name}</span>
             </Link>
           ))}
-          <Link href="/bat-finder" className="px-3 py-1 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
+          <Link href="/bat-finder" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
             Bat Finder
           </Link>
-          <Link href="/bundles" className="px-3 py-1 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
+          <Link href="/bundles" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
             Bundles
           </Link>
-          <Link href="/sale" className="px-3 py-1 rounded-full bg-[#F97316] text-white text-xs font-bold shrink-0">
+          <Link href="/sale" className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#F97316] text-white text-xs font-bold shrink-0">
             Deals
           </Link>
         </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          CLEAN DESKTOP SUB-NAVIGATION (Decathlon-Style All Sports + Categories)
+          CLEAN DESKTOP SUB-NAVIGATION (Exact Same Pill Design as Mobile)
       ═══════════════════════════════════════════════════════════════════════ */}
-      <div className="relative hidden lg:block" ref={megaMenuRef}>
-        <nav aria-label="Primary Store Categories" className="bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-6 lg:px-8 py-2 text-[13px] font-medium border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
-          <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-6">
-            <div className="flex items-center gap-5 whitespace-nowrap">
-              {/* Decathlon-style "All Sports" Mega-Menu Trigger */}
-              <button
-                type="button"
-                onClick={() => setIsMenuOpen((prev) => !prev)}
-                aria-expanded={isMenuOpen}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition cursor-pointer ${
-                  isMenuOpen
-                    ? "bg-[#F97316] border-[#F97316] text-white"
-                    : "bg-[#F5F4F5] dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/15 border-slate-200 dark:border-white/10 text-[#0F172A] dark:text-white hover:text-[#F97316]"
-                }`}
+      <div className="relative hidden lg:block">
+        <nav aria-label="Primary Store Categories" className="bg-white dark:bg-[#162032] text-[#0F172A] dark:text-white px-6 lg:px-8 py-2 text-xs font-medium border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
+          <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              {/* Same clean "All Sports" pill link as mobile — navigates directly to /sports */}
+              <Link
+                href="/sports"
+                className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] hover:opacity-90 text-xs font-bold shrink-0 active:scale-95 transition"
               >
-                {isMenuOpen ? <X size={15} /> : <Menu size={15} />}
-                <span>All Sports</span>
-                <ChevronDown size={13} className={`transition-transform duration-150 ${isMenuOpen ? "rotate-180" : ""}`} />
-              </button>
+                All Sports
+              </Link>
 
-              <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
-
-              {/* Keep top horizontal bar concise (All Sports dropdown holds every category & subcategory) */}
+              {/* Same clean rounded category pills with thumbnails as mobile */}
               {(() => {
                 const topCoreCats = [...storeCategories]
                   .filter((c) => {
@@ -1105,16 +1170,16 @@ export default function Header() {
                     if (diff !== 0) return diff;
                     return (categoryCounts[b.name.toLowerCase()] || 0) - (categoryCounts[a.name.toLowerCase()] || 0);
                   })
-                  .slice(0, 3);
+                  .slice(0, 4);
 
                 if (topCoreCats.length === 0) {
                   return (
                     <>
-                      <Link href="/products?search=cricket" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                      <Link href="/products?search=cricket" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition">
                         {t("nav.cricket", "Cricket")}
                       </Link>
                       {hasPopulatedCategory("football") && (
-                        <Link href="/products?search=football" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+                        <Link href="/products?search=football" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition">
                           {t("nav.football", "Football")}
                         </Link>
                       )}
@@ -1125,26 +1190,31 @@ export default function Header() {
                   <Link
                     key={cat._id}
                     href={`/products?category=${encodeURIComponent(cat.name)}`}
-                    className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition font-medium"
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition shrink-0"
                   >
-                    {cat.name}
+                    {cat.image && (
+                      <span className="w-4 h-4 rounded-full overflow-hidden shrink-0 inline-block relative bg-white">
+                        <ProductImage product={cat.image} alt="" fill disableAspectRatio sizes="16px" className="object-cover" />
+                      </span>
+                    )}
+                    <span>{cat.name}</span>
                   </Link>
                 ));
               })()}
 
-              <Link href="/bat-finder" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/bat-finder" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] hover:bg-[#F97316] hover:text-white font-semibold transition shrink-0">
                 Bat Finder
               </Link>
-              <Link href="/bundles" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/bundles" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition shrink-0">
                 Bundles
               </Link>
-              <Link href="/sale" className="text-[#EA580C] dark:text-[#F97316] hover:text-orange-600 font-bold transition">
+              <Link href="/sale" className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold transition shrink-0">
                 Deals
               </Link>
-              <Link href="/wholesale" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/wholesale" className="hidden xl:inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition shrink-0">
                 {t("nav.wholesale", "Wholesale")}
               </Link>
-              <Link href="/blog" className="text-slate-700 dark:text-slate-200 hover:text-[#F97316] transition">
+              <Link href="/blog" className="hidden xl:inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition shrink-0">
                 Guides
               </Link>
             </div>
@@ -1165,182 +1235,6 @@ export default function Header() {
             </div>
           </div>
         </nav>
-
-        {/* Full-Width Decathlon-Style White Mega-Menu Panel */}
-        {isMenuOpen && (
-          <div
-            role="region"
-            aria-label="All Sports Mega Menu"
-            className="absolute left-0 right-0 top-full bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 shadow-2xl z-50"
-          >
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 mb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-white">
-                    Explore All Sports &amp; Categories
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-                    Browse all categories and subcategories stocked in Handwara &amp; Sangam
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Link
-                    href="/sports"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] hover:opacity-90 text-xs font-bold transition whitespace-nowrap"
-                  >
-                    All Sports
-                  </Link>
-                  <Link
-                    href="/products"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="px-3.5 py-1.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold transition whitespace-nowrap"
-                  >
-                    Shop All Products
-                  </Link>
-                  <Link
-                    href="/categories"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="px-3.5 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#0F172A] dark:text-white text-xs font-bold transition whitespace-nowrap"
-                  >
-                    All Categories
-                  </Link>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 max-h-[72vh] overflow-y-auto pr-1">
-                {storeCategories.length > 0 ? (
-                  [...storeCategories]
-                    .sort((a, b) => {
-                      const diff =
-                        (categoryCounts[b.name.toLowerCase()] || 0) -
-                        (categoryCounts[a.name.toLowerCase()] || 0);
-                      return diff !== 0 ? diff : a.name.localeCompare(b.name);
-                    })
-                    .map((cat) => {
-                      const count = categoryCounts[cat.name.toLowerCase()] || 0;
-                      const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
-                      return (
-                        <div
-                          key={cat._id}
-                          className="rounded-xl bg-[#F8FAFC] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 hover:border-[#F97316]/50 p-2.5 transition flex flex-col justify-between gap-2"
-                        >
-                          <Link
-                            href={`/products?category=${encodeURIComponent(cat.name)}`}
-                            onClick={() => setIsMenuOpen(false)}
-                            className="flex items-center justify-between gap-2 group"
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              {cat.image && (
-                                <span className="w-6 h-6 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative bg-slate-100 dark:bg-slate-800">
-                                  <ProductImage
-                                    product={cat.image}
-                                    alt={cat.name}
-                                    fill
-                                    sizes="24px"
-                                    className="w-full h-full object-cover"
-                                  />
-                                </span>
-                              )}
-                              <span className="text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#F97316] transition truncate">
-                                {cat.name}
-                              </span>
-                            </span>
-                            {count > 0 && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700 shrink-0">
-                                {count}
-                              </span>
-                            )}
-                          </Link>
-                          {subs.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {subs.map((sub) => (
-                                <Link
-                                  key={sub}
-                                  href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
-                                  onClick={() => setIsMenuOpen(false)}
-                                  className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-[#F97316] hover:text-white hover:border-[#F97316] transition"
-                                >
-                                  {sub}
-                                </Link>
-                              ))}
-                            </div>
-                          ) : (
-                            <Link
-                              href={`/products?category=${encodeURIComponent(cat.name)}`}
-                              onClick={() => setIsMenuOpen(false)}
-                              className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-[#F97316] transition block"
-                            >
-                              Browse all {cat.name} →
-                            </Link>
-                          )}
-                        </div>
-                      );
-                    })
-                ) : (
-                  [
-                    { label: "Cricket Willow & Bats", href: "/products?search=cricket" },
-                    { label: "Football & Team Gear", href: "/products?search=football" },
-                    { label: "Badminton & Rackets", href: "/products?search=badminton" },
-                    { label: "Gym & Fitness", href: "/products?search=gym" },
-                    { label: "Running & Footwear", href: "/products?search=running" },
-                    { label: "Sports Wear & Kits", href: "/products?search=wear" },
-                  ].map((fallback) => (
-                    <div
-                      key={fallback.label}
-                      className="rounded-xl bg-[#F8FAFC] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-2.5 space-y-1"
-                    >
-                      <Link
-                        href={fallback.href}
-                        onClick={() => setIsMenuOpen(false)}
-                        className="block text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-white hover:text-[#F97316] transition"
-                      >
-                        {fallback.label}
-                      </Link>
-                      <Link
-                        href={fallback.href}
-                        onClick={() => setIsMenuOpen(false)}
-                        className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-[#F97316] transition block"
-                      >
-                        Browse gear →
-                      </Link>
-                    </div>
-                  ))
-                )}
-
-                {/* Store Quick Links & Collections Card */}
-                <div className="rounded-xl bg-orange-50/70 dark:bg-[#131C2E] border border-orange-200/70 dark:border-[#F97316]/30 p-2.5 space-y-1.5">
-                  <p className="text-xs sm:text-[13px] font-bold text-[#0F172A] dark:text-white">
-                    In The Spotlight
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    <Link href="/sale" onClick={() => setIsMenuOpen(false)} className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F97316] text-white hover:bg-[#EA580C] transition">
-                      Deals &amp; Offers
-                    </Link>
-                    <Link href="/new-arrivals" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
-                      New Arrivals
-                    </Link>
-                    <Link href="/bat-finder" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
-                      Bat Finder
-                    </Link>
-                    <Link href="/bundles" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
-                      Combo Bundles
-                    </Link>
-                    <Link href="/wholesale" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
-                      Wholesale
-                    </Link>
-                    <Link href="/about" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
-                      Workshop Story
-                    </Link>
-                    <Link href="/blog" onClick={() => setIsMenuOpen(false)} className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#F97316] transition">
-                      Care Guides
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Lazy-Loaded Side Drawer, Pincode Picker, and Search Modals */}

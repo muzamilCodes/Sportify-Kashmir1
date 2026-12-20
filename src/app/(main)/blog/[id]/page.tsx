@@ -532,7 +532,7 @@ export default function SinglePostPage({ params }: PageProps) {
                 Authentic Kashmir Artisan Craftsmanship
               </h4>
               <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                All bats and sports gear featured in our guides are hand-crafted by certified Kashmiri artisans in Sangam, Bijbehara, and Srinagar. Every blade is tested for grain alignment and sweet-spot rebound before shipping.
+                All bats and sports gear featured in our guides are hand-crafted by certified Kashmiri artisans in Handwara, Kashmir. Every blade is tested for grain alignment and sweet-spot rebound before shipping.
               </p>
             </div>
           </div>

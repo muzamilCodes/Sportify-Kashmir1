@@ -278,7 +278,7 @@ export default function Product3DViewer({ product, onClose }: Product3DViewerPro
           <span className="text-[9px] text-zinc-500">Feather-light Pickup</span>
         </div>
         <div className="p-2 rounded-xl bg-zinc-850 border border-zinc-800">
-          <span className="text-[11px] font-bold text-zinc-300 block">Sangam Crafted</span>
+          <span className="text-[11px] font-bold text-zinc-300 block">Handwara Crafted</span>
           <span className="text-[9px] text-zinc-500">100% Genuine Certified</span>
         </div>
       </div>

@@ -3,7 +3,7 @@ export const STORE_CONFIG = {
   tagline: "Handcrafted Kashmir Willow Cricket Bats & Sports Gear",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://sportify-kashmir1.vercel.app",
   dispatchOrigin: "Handwara, Kashmir",
-  workshopOrigin: "Sangam & Anantnag, Kashmir",
+  workshopOrigin: "Handwara, Kashmir",
   addressShort: "Main Market Qalamabad, Handwara, Kashmir 193221",
   phoneDisplay: "+91 9682645127",
   whatsappNumber: "919682645127",

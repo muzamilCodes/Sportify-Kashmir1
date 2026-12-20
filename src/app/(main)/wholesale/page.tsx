@@ -371,7 +371,7 @@ export default function WholesalePage() {
               <ul className="space-y-3 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
                 <li className="flex items-start gap-2.5">
                   <CheckCircle size={16} className="text-orange-500 shrink-0 mt-0.5" />
-                  <span><strong>100% Genuine Handcrafted Willow:</strong> Direct from Sangam & Halmulla bat clusters without middlemen markup.</span>
+                  <span><strong>100% Genuine Handcrafted Willow:</strong> Direct from Handwara, Kashmir without middlemen markup.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle size={16} className="text-orange-500 shrink-0 mt-0.5" />

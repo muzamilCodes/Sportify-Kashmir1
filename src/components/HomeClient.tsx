@@ -225,9 +225,8 @@ export default function HomeClient({
         });
       }, 1500);
 
-      // Sync active Flash Deals & shared timer directly so admin changes reflect immediately
-      fetch(`${API_URL}/product/sale?_t=${Date.now()}`, { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
+      // Sync active Flash Deals & shared timer via cache instead of busting cache on every visit
+      cachedJson<any>(`${API_URL}/product/sale`, 30_000)
         .then((json) => {
           if (json?.success && Array.isArray(json.data)) {
             if ("flashSaleEndsAt" in json) {
@@ -409,8 +408,8 @@ export default function HomeClient({
 
         {/* 4. Pro Sports Essentials */}
         {proGearProducts.length > 0 && (
-          <section aria-labelledby="pro-gear-heading" className="cv-auto rounded-2xl bg-[#F4F4F5] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-8">
-            <div className="flex justify-between items-end mb-6 gap-4">
+          <section aria-labelledby="pro-gear-heading" className="cv-auto rounded-2xl bg-[#F4F4F5] dark:bg-[#131C2E] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-8">
+            <div className="flex justify-between items-end mb-4 sm:mb-6 gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F97316]">
                   New Arrivals &amp; Match Gear
@@ -427,7 +426,7 @@ export default function HomeClient({
                 <ChevronRight size={15} />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4 items-stretch">
               {proGearProducts.map((product) => (
                 <ProductCard
                   key={product._id}
@@ -461,7 +460,7 @@ export default function HomeClient({
                 <ChevronRight size={15} />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-4">
               {brands.slice(0, 6).map((brand) => {
                 const slug = brand.name
                   .toLowerCase()

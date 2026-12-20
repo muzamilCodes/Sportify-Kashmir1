@@ -10,7 +10,7 @@ import HomeReviewsSection, {
 import type { WebsiteReviewItem } from "@/components/WebsiteReviewModal";
 import HomeBlogSection from "@/components/HomeBlogSection";
 
-export const revalidate = 30;
+export const revalidate = 60;
 
 async function safeServerFetch<T>(url: string): Promise<T | null> {
   try {

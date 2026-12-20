@@ -55,7 +55,7 @@ export const KASHMIR_PINCODES: Record<string, PincodeData> = {
   "191203": { location: "Lar / Manasbal, Ganderbal", district: "Ganderbal", areas: ["Lar Main Town", "Manasbal Lake Belt"], speed: "1–3 Business Days • Kashmir Express", express: true },
   "192101": { location: "Anantnag Main / Lal Chowk", district: "Anantnag", areas: ["Anantnag Head Post Office", "KP Road", "Lal Chowk Anantnag"], speed: "1–2 Business Days • Workshop Direct", express: true },
   "192102": { location: "Janglat Mandi / Ashajipora, Anantnag", district: "Anantnag", areas: ["Janglat Mandi", "Nai Basti", "Ashajipora"], speed: "1–2 Business Days • Workshop Direct", express: true },
-  "192121": { location: "Sangam Bat Market / Pampore", district: "Pulwama / Anantnag", areas: ["Sangam Bat Market", "Pampore Saffron Town", "Halmulla"], speed: "1–2 Business Days • Direct Workshop Dispatch", express: true },
+  "192121": { location: "Pampore / Anantnag", district: "Pulwama / Anantnag", areas: ["Pampore Saffron Town", "Halmulla"], speed: "1–2 Business Days • Direct Workshop Dispatch", express: true },
   "192122": { location: "Awantipora / Bijbehara", district: "Pulwama / Anantnag", areas: ["Awantipora Town", "IUST Campus", "Bijbehara"], speed: "1–2 Business Days • Kashmir Express", express: true },
   "192123": { location: "Tral Main Town, Pulwama", district: "Pulwama", areas: ["Tral Main Town", "Dadsara", "Lurgam"], speed: "1–3 Business Days • Kashmir Express", express: true },
   "192124": { location: "Sethar / Halmulla Bat Cluster", district: "Anantnag", areas: ["Sethar Cricket Bat Cluster", "Halmulla", "Bijbehara"], speed: "1–2 Business Days • Direct Workshop Dispatch", express: true },

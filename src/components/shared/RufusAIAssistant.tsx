@@ -440,7 +440,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           "Side-by-side comparison for players choosing between **Kashmir Willow** and **English Willow**:";
         comparison = {
           itemA: {
-            title: "Kashmir Willow (Sangam)",
+            title: "Kashmir Willow (Handwara)",
             pros: [
               "Denser, tougher timber built for heavy match & tennis impact",
               "Handles Kashmir cold & damp pitch conditions reliably",

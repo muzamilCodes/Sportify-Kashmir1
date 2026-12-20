@@ -494,7 +494,7 @@ export function QrScannerModal({ isOpen, onClose }: QrScannerModalProps) {
     setTimeout(() => {
       setIsScanning(false);
       setAiDetectedProduct({
-        name: "Authentic Sangam Kashmir Willow Cricket Bat",
+        name: "Authentic Handwara Kashmir Willow Cricket Bat",
         category: "Cricket Willow",
         confidence: 99.4,
         price: 1899,

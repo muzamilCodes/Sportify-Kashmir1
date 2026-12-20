@@ -215,7 +215,7 @@ export default function AboutPage() {
     {
       icon: <Award className="w-7 h-7" />,
       title: "Workshop Cleft Selection",
-      description: "Crafted and pressed in Sangam & Anantnag for tournament durability.",
+      description: "Crafted and pressed in Handwara for tournament durability.",
       color: "from-[#F97316] to-[#EA580C]",
       stat: "Crafted",
     },
@@ -260,7 +260,7 @@ export default function AboutPage() {
               <span className="text-[#F97316]">sports in Kashmir</span>
             </h1>
             <p className="text-sm sm:text-lg text-slate-300 max-w-xl mx-auto leading-relaxed">
-              Hand-seasoned Sangam willow cricket bats and authentic match gear, tested for athletes and academies across India.
+              Hand-seasoned Handwara willow cricket bats and authentic match gear, tested for athletes and academies across India.
             </p>
             <div className="pt-2 flex flex-wrap justify-center gap-3">
               <Link href="/products" className="sk-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm">
@@ -380,18 +380,18 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Sangam & Anantnag Workshop Story, Photos & Video */}
+      {/* Handwara Workshop Story, Photos & Video */}
       <section aria-labelledby="workshop-media-heading" className="py-16 bg-[#F5E9D3] dark:bg-[#1E293B]">
         <div className="container mx-auto px-4 max-w-6xl space-y-8">
           <div className="text-center max-w-2xl mx-auto">
             <span className="inline-block px-3 py-1 rounded-full bg-[#0F172A] text-white text-xs font-bold mb-3">
-              Sangam &amp; Anantnag Workshops
+              Handwara Workshops
             </span>
             <h2 id="workshop-media-heading" className="font-display text-3xl font-extrabold text-[#0F172A] dark:text-white">
               Inside Our Kashmir Willow Crafting Process
             </h2>
             <p className="text-sm text-[#0F172A]/80 dark:text-slate-300 mt-2">
-              Hand-curing willow clefts in Sangam and Anantnag before final balance checks and dispatch from Handwara, Qalamabad.
+              Hand-curing willow clefts before final balance checks and dispatch from Handwara, Qalamabad.
             </p>
           </div>
 
@@ -433,7 +433,7 @@ export default function AboutPage() {
           <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 max-w-xl">
               <h3 className="font-display text-xl font-bold">
-                Watch Bat Making &amp; Knocking-In From Sangam Workshops
+                Watch Bat Making &amp; Knocking-In From Handwara Workshops
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                 See cleft shaping, mallet knocking, linseed oiling, and ping tests on our YouTube channel or book a live workshop video call on WhatsApp before your bat ships.
@@ -449,7 +449,7 @@ export default function AboutPage() {
                 Watch Workshop Videos
               </a>
               <a
-                href="https://wa.me/919682645127?text=Assalamu%20Alaikum%20Sportify%20Kashmir!%20Please%20share%20a%20live%20workshop%20video%20of%20your%20Sangam%20bats."
+                href="https://wa.me/919682645127?text=Assalamu%20Alaikum%20Sportify%20Kashmir!%20Please%20share%20a%20live%20workshop%20video%20of%20your%20Handwara%20bats."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="sk-btn-cart px-5 py-2.5 text-xs sm:text-sm inline-flex items-center"

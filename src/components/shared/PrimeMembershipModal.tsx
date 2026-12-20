@@ -430,7 +430,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     {
       icon: <Award className="text-orange-500" size={20} />,
       title: "FREE Kashmir Master Bat Knocking & Oiling",
-      desc: "15,000+ heavy machine knocks, linseed oiling, scuff sheet and chevron grip applied by Sangam bat masters for FREE (Worth ₹500).",
+      desc: "15,000+ heavy machine knocks, linseed oiling, scuff sheet and chevron grip applied by Handwara bat masters for FREE (Worth ₹500).",
       badge: "WORTH ₹500",
     },
     {
@@ -448,7 +448,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     {
       icon: <Sparkles className="text-purple-500" size={20} />,
       title: "Early Access to Season Drops",
-      desc: "Get early access to fresh Sangam cricket willow batches and seasonal clearance offers.",
+      desc: "Get early access to fresh Handwara cricket willow batches and seasonal clearance offers.",
       badge: "EARLY ACCESS",
     },
     {

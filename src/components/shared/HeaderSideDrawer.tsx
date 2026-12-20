@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { X, User, ChevronRight, Goal, Dumbbell, Shirt, Activity, Globe, MapPin, Sun, Moon, Sparkles } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { X, User, ChevronRight, ChevronDown, Goal, Dumbbell, Shirt, Activity, Globe, MapPin, Sun, Moon, Sparkles } from "lucide-react";
 import { STORE_CONFIG } from "@/lib/storeConfig";
 import { LANGUAGES, useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -51,9 +53,14 @@ export default function HeaderSideDrawer({
 }: HeaderSideDrawerProps) {
   const { language, setLanguage } = useLanguage();
   const { theme, setTheme, systemTheme } = useTheme();
+  const pathname = usePathname();
   const currentTheme = theme === "system" ? systemTheme : theme;
+  const [expandedCatId, setExpandedCatId] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname?.startsWith(`${href.split("?")[0]}/`);
 
   const hasPopulatedCategory = (keyword: string) => {
     const key = keyword.toLowerCase();
@@ -67,10 +74,14 @@ export default function HeaderSideDrawer({
   });
 
   return (
-    <div className="fixed inset-0 z-[60] flex" role="dialog" aria-modal="true" aria-label="Navigation Menu">
-      <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={onClose} />
+    <div id="mobile-navigation-drawer" className="fixed inset-0 z-[70] flex" role="dialog" aria-modal="true" aria-label="Navigation Menu">
+      <div
+        className="fixed inset-0 bg-black/60 backdrop-blur-[2px] transition-opacity"
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
-      <div className="relative w-[88vw] max-w-[360px] sm:w-[380px] bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white h-[100dvh] shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200 overflow-x-hidden">
+      <div className="relative w-[86vw] max-w-[340px] sm:w-[360px] bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white h-[100dvh] shadow-2xl z-10 flex flex-col overflow-x-hidden transition-transform duration-200 ease-out">
         <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between sticky top-0 z-20 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white">
@@ -97,7 +108,7 @@ export default function HeaderSideDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overflow-x-hidden py-2 divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain py-2 divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           {/* Mobile Quick Actions (Assistant, Delivery Pincode, Segmented Theme, Language) */}
           <div className="p-4 space-y-3 bg-[#FAFAFA] dark:bg-[#0B1120]">
             {onOpenAssistant && (
@@ -221,32 +232,57 @@ export default function HeaderSideDrawer({
               </Link>
             </div>
             {storeCategories.length > 0 ? (
-              storeCategories.map((cat) => (
-                <div key={cat._id} className="px-5 py-2 border-b border-slate-100 dark:border-slate-800/60 last:border-b-0">
-                  <Link
-                    href={`/products?category=${encodeURIComponent(cat.name)}`}
-                    onClick={onClose}
-                    className="flex items-center justify-between py-1 text-gray-900 dark:text-white hover:text-[#F97316] font-bold transition"
-                  >
-                    <span>{cat.name}</span>
-                    <ChevronRight size={16} className="text-gray-400 shrink-0" />
-                  </Link>
-                  {Array.isArray(cat.subcategories) && cat.subcategories.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {cat.subcategories.map((sub) => (
-                        <Link
-                          key={sub}
-                          href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
-                          onClick={onClose}
-                          className="text-[11px] px-2.5 py-1 rounded-full bg-[#F5F4F5] dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#F97316] hover:text-white transition"
+              storeCategories.map((cat) => {
+                const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+                const isExpanded = expandedCatId === cat._id;
+                return (
+                  <div key={cat._id} className="border-b border-slate-100 dark:border-slate-800/60 last:border-b-0">
+                    <div className="flex items-center px-5">
+                      <Link
+                        href={`/products?category=${encodeURIComponent(cat.name)}`}
+                        onClick={onClose}
+                        className="flex-1 min-w-0 py-3 text-gray-900 dark:text-white hover:text-[#F97316] font-bold transition truncate"
+                      >
+                        {cat.name}
+                      </Link>
+                      {subs.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedCatId(isExpanded ? null : cat._id)}
+                          aria-expanded={isExpanded}
+                          aria-label={`Toggle ${cat.name} subcategories`}
+                          className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-500 hover:text-[#F97316] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
                         >
-                          {sub}
+                          <ChevronDown size={16} className={`transition-transform duration-150 ${isExpanded ? "rotate-180" : ""}`} />
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/products?category=${encodeURIComponent(cat.name)}`}
+                          onClick={onClose}
+                          aria-label={`Open ${cat.name}`}
+                          className="min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-400 shrink-0"
+                        >
+                          <ChevronRight size={16} />
                         </Link>
-                      ))}
+                      )}
                     </div>
-                  )}
-                </div>
-              ))
+                    {subs.length > 0 && isExpanded && (
+                      <div className="px-5 pb-3 flex flex-wrap gap-1.5">
+                        {subs.map((sub) => (
+                          <Link
+                            key={sub}
+                            href={`/products?category=${encodeURIComponent(cat.name)}&search=${encodeURIComponent(sub)}`}
+                            onClick={onClose}
+                            className="text-xs px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#F97316] hover:text-white transition"
+                          >
+                            {sub}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
             ) : (
               visibleDetailedCategories.map((cat) => (
                 <Link key={cat.id} href={cat.href} onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-orange-600 font-medium transition">
@@ -262,7 +298,7 @@ export default function HeaderSideDrawer({
               Programs &amp; Workshop
             </div>
             <Link href="/about" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
-              <span>Our Sangam Workshop Story</span>
+              <span>Our Handwara Workshop Story</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
             <Link href="/profile?tab=wallet" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
@@ -294,15 +330,15 @@ export default function HeaderSideDrawer({
             </Link>
           </div>
 
-          <div className="py-2 pb-16">
+          <div className="py-2 pb-24 safe-bottom">
             <div className="px-5 py-1 text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
               Account &amp; Orders
             </div>
-            <Link href="/profile" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+            <Link href="/profile" onClick={onClose} className={`flex items-center justify-between px-5 py-3 hover:bg-gray-100 dark:hover:bg-slate-800 transition ${isActive("/profile") ? "text-[#F97316] font-bold bg-orange-50/70 dark:bg-[#F97316]/10" : "text-gray-700 dark:text-gray-300"}`}>
               <span>My Account</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>
-            <Link href="/orders" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+            <Link href="/orders" onClick={onClose} className={`flex items-center justify-between px-5 py-3 hover:bg-gray-100 dark:hover:bg-slate-800 transition ${isActive("/orders") ? "text-[#F97316] font-bold bg-orange-50/70 dark:bg-[#F97316]/10" : "text-gray-700 dark:text-gray-300"}`}>
               <span>My Orders</span>
               <ChevronRight size={16} className="text-gray-400" />
             </Link>

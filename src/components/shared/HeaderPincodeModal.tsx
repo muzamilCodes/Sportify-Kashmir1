@@ -143,7 +143,6 @@ export default function HeaderPincodeModal({ isOpen, onClose, apiUrl }: HeaderPi
               {[
                 { pin: "193221", label: "Handwara (193221)" },
                 { pin: "190001", label: "Srinagar (190001)" },
-                { pin: "192121", label: "Sangam (192121)" },
                 { pin: "192101", label: "Anantnag (192101)" },
                 { pin: "193201", label: "Sopore (193201)" },
                 { pin: "180001", label: "Jammu (180001)" },

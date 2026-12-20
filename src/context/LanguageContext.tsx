@@ -50,7 +50,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   // Hero Slides
   "hero.slide1.title": "Handcrafted Kashmir",
   "hero.slide1.highlight": "Willow Cricket Bats",
-  "hero.slide1.subtitle": "Hand-selected clefts from Sangam & Anantnag workshops, dispatched from Handwara, Kashmir.",
+  "hero.slide1.subtitle": "Hand-selected clefts from Handwara workshops, dispatched from Handwara, Kashmir.",
   "hero.slide1.badge": "Handcrafted in Kashmir Workshops",
   "hero.slide1.button": "Shop Cricket Bats",
 
@@ -84,7 +84,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   "home.expressDelivery": "Express Kashmir Dispatch",
   "home.expressDeliveryDesc": "Dispatched from Handwara, Kashmir with 1–3 business day Valley delivery.",
   "home.genuineWillow": "Handcrafted Kashmir Willow",
-  "home.genuineWillowDesc": "Selected willow billets finished in Sangam & Anantnag workshops.",
+  "home.genuineWillowDesc": "Selected willow billets finished in Handwara workshops.",
   "home.securePayments": "UPI, Cards & Cash on Delivery",
   "home.securePaymentsDesc": "Pay via Razorpay UPI (GPay, PhonePe, Paytm), Cards or COD.",
   "home.authenticQuality": "Verified Support & 7-Day Returns",
@@ -97,7 +97,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   "features.genuineGear.desc": "Clear weights, willow grades, grain info, and transparent GST billing.",
   "features.support.title": "WhatsApp Expert Help",
   "features.support.desc": "Direct specialist advice on handle size, weight & knocking-in at +91 9682645127.",
-  "features.authenticWillow.title": "Sangam & Anantnag Craft",
+  "features.authenticWillow.title": "Handwara Craft",
   "features.authenticWillow.desc": "Seasoned Kashmir willow bats backed by a 7-day replacement guarantee.",
 
   // Product Card
@@ -125,7 +125,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
 
   // Footer
   "footer.about": "About Sportify Kashmir",
-  "footer.aboutDesc": "Handwara-based Kashmir willow cricket bat & sports store craft-finished in Sangam & Anantnag workshops.",
+  "footer.aboutDesc": "Handwara-based Kashmir willow cricket bat & sports store craft-finished in Handwara, Kashmir.",
   "footer.quickLinks": "Quick Links",
   "footer.customerService": "Customer Support",
   "footer.trackOrder": "Track Order",

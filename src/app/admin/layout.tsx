@@ -198,6 +198,24 @@ export default function AdminLayout({
     };
   }, [router, API_URL, fetchUnreadCount, verifyAttempt]);
 
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isMobile || !sidebarOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isMobile, sidebarOpen]);
+
   const handleLogout = async () => {
     try {
       await fetch(`${API_URL}/user/logout`, { method: "POST" });
@@ -336,9 +354,11 @@ export default function AdminLayout({
       <header className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[#0F172A] text-white z-40 px-3.5 flex items-center justify-between border-b border-slate-800 shadow-md">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 rounded-xl hover:bg-slate-800 text-slate-200 transition"
-            aria-label="Toggle Menu"
+            type="button"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            aria-expanded={sidebarOpen}
+            className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl hover:bg-slate-800 text-slate-200 active:scale-95 transition cursor-pointer"
+            aria-label={sidebarOpen ? "Close menu" : "Open menu"}
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -409,21 +429,18 @@ export default function AdminLayout({
       )}
 
       {/* Mobile Sidebar Overlay */}
-      {isMobile && sidebarOpen && (
+      {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-screen bg-[#0F172A] text-white z-50 transition-transform duration-300 w-64 flex flex-col border-r border-slate-800/90 ${
-          isMobile
-            ? sidebarOpen
-              ? "translate-x-0 shadow-2xl"
-              : "-translate-x-full"
-            : "translate-x-0"
+        className={`fixed top-0 left-0 h-[100dvh] bg-[#0F172A] text-white z-50 transition-transform duration-200 ease-out w-64 max-w-[82vw] flex flex-col border-r border-slate-800/90 ${
+          sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         {/* Sidebar Header */}

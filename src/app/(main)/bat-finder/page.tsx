@@ -87,7 +87,7 @@ export default function BatFinderPage() {
         <div className="rounded-2xl bg-[#F5F4F5] dark:bg-[#131C2E] text-[#0F172A] dark:text-white p-5 sm:p-10 border border-slate-200 dark:border-slate-800">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#F97316]/20 border border-slate-200 dark:border-transparent text-[#EA580C] dark:text-[#F5E9D3] text-xs font-bold mb-3">
             <Compass size={14} className="text-[#F97316]" />
-            <span>Sangam &amp; Handwara Bat Sizing Guide</span>
+            <span>Handwara Bat Sizing Guide</span>
           </div>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight">
             Find Your Perfect Cricket Bat

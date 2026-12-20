@@ -281,7 +281,7 @@ export default function LiveOrderTracker({
             </p>
             <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white mt-1 flex items-start gap-1.5">
               <MapPin className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
-              <span>{order.trackingLocation || "Order Received • Sangam Warehouse, Kashmir"}</span>
+              <span>{order.trackingLocation || "Order Received • Handwara Warehouse, Kashmir"}</span>
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200/80 dark:border-zinc-700/60">
