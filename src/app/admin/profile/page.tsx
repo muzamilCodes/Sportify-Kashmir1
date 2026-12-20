@@ -1,30 +1,30 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  User,
+  Calendar,
+  Camera,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  LogOut,
   Mail,
   Phone,
   Shield,
-  Camera,
-  Upload,
-  X,
-  Check,
-  Loader2,
-  Lock,
-  Eye,
-  EyeOff,
-  Calendar,
-  Key,
-  ExternalLink,
-  Sparkles,
-  Award,
+  ShieldCheck,
+  User,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import ProfileAvatar from "@/components/shared/ProfileAvatar";
 import { getApiUrl } from "@/lib/api";
+import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from "@/lib/passwordPolicy";
+import PasswordRulesChecklist from "@/components/auth/PasswordRulesChecklist";
 
 interface AdminUser {
   _id: string;
@@ -47,6 +47,7 @@ export default function AdminProfilePage() {
     username: "",
     email: "",
     mobile: "",
+    currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
@@ -54,27 +55,18 @@ export default function AdminProfilePage() {
   const [showPassword, setShowPassword] = useState(false);
   const [selectedPic, setSelectedPic] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [imageError, setImageError] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
-
-  const resolveImg = (url?: string) => {
-    if (!url) return null;
-    const clean = url.trim().replace(/\\/g, "/");
-    if (!clean) return null;
-    if (clean.startsWith("http") || clean.startsWith("data:") || clean.startsWith("blob:")) return clean;
-    if (clean.startsWith("/uploads/")) return `${API_URL}${clean}`;
-    if (clean.startsWith("uploads/")) return `${API_URL}/${clean}`;
-    return `${API_URL}/uploads/${clean.replace(/^\/+/, "")}`;
-  };
+  const API_URL = getApiUrl();
 
   useEffect(() => {
-    setImageError(false);
-  }, [admin?.profilePic, previewUrl]);
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
-    fetchAdminProfile();
+    void fetchAdminProfile();
   }, []);
 
   const fetchAdminProfile = async () => {
@@ -91,15 +83,18 @@ export default function AdminProfilePage() {
       });
       const result = await res.json();
 
-      if (result.success && result.payload) {
+      if (res.ok && result.success && result.payload) {
         setAdmin(result.payload);
         setForm({
           username: result.payload.username || "",
           email: result.payload.email || "",
           mobile: result.payload.mobile || "",
+          currentPassword: "",
           newPassword: "",
           confirmPassword: "",
         });
+      } else if (res.status === 401) {
+        router.push("/login");
       } else {
         router.push("/");
       }
@@ -111,7 +106,6 @@ export default function AdminProfilePage() {
     }
   };
 
-  // Direct Photo Upload
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -125,11 +119,11 @@ export default function AdminProfilePage() {
       return;
     }
 
-    setImageError(false);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    const nextPreview = URL.createObjectURL(file);
     setSelectedPic(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    setPreviewUrl(nextPreview);
 
-    // Instant upload
     const token = localStorage.getItem("token");
     if (!token) return;
 
@@ -139,7 +133,7 @@ export default function AdminProfilePage() {
     try {
       const formData = new FormData();
       formData.append("username", form.username || admin?.username || "Admin");
-      formData.append("email", form.email || admin?.email || "");
+      formData.append("email", admin?.email || form.email || "");
       if (form.mobile || admin?.mobile) {
         formData.append("mobile", form.mobile || admin?.mobile || "");
       }
@@ -156,7 +150,7 @@ export default function AdminProfilePage() {
       clearTimeout(timeoutId);
 
       const result = await response.json();
-      if (result.success) {
+      if (response.ok && result.success) {
         const updated = result.payload || {
           ...admin,
           profilePic: result.profilePic || result.data?.profilePic,
@@ -165,9 +159,8 @@ export default function AdminProfilePage() {
         localStorage.setItem("user", JSON.stringify(updated));
         window.dispatchEvent(new Event("authUpdated"));
         window.dispatchEvent(new Event("userUpdated"));
-        setPreviewUrl(null);
         setSelectedPic(null);
-        setImageError(false);
+        setPreviewUrl(null);
         toast.success("Admin photo updated successfully!", { id: toastId });
       } else {
         setPreviewUrl(null);
@@ -175,11 +168,17 @@ export default function AdminProfilePage() {
       }
     } catch {
       setPreviewUrl(null);
-      toast.error("Upload timed out or server is waking up. Please try again in a moment.", { id: toastId });
+      toast.error("Upload timed out or server is waking up. Please try again.", { id: toastId });
     } finally {
       setUploadingPhoto(false);
     }
   };
+
+  const emailChanged =
+    Boolean(admin?.email) &&
+    form.email.trim().toLowerCase() !== String(admin?.email || "").toLowerCase();
+  const passwordChanging = form.newPassword.trim().length > 0;
+  const requiresCurrentPassword = emailChanged || passwordChanging;
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,14 +191,24 @@ export default function AdminProfilePage() {
       toast.error("Please enter a valid email");
       return;
     }
-
-    if (form.newPassword) {
-      if (form.newPassword.length < 6) {
-        toast.error("Password must be at least 6 characters");
+    if (form.mobile.trim()) {
+      const digits = form.mobile.replace(/\D/g, "");
+      if (digits.length < 10) {
+        toast.error("Please enter a valid 10-digit mobile number");
+        return;
+      }
+    }
+    if (requiresCurrentPassword && !form.currentPassword.trim()) {
+      toast.error("Enter your current password to change admin email or password");
+      return;
+    }
+    if (passwordChanging) {
+      if (!isStrongPassword(form.newPassword)) {
+        toast.error(PASSWORD_POLICY_MESSAGE);
         return;
       }
       if (form.newPassword !== form.confirmPassword) {
-        toast.error("Passwords do not match");
+        toast.error("New passwords do not match");
         return;
       }
     }
@@ -208,13 +217,15 @@ export default function AdminProfilePage() {
     const toastId = toast.loading("Saving admin profile...");
 
     try {
-      const API_URL = getApiUrl();
       const token = localStorage.getItem("token");
       const formData = new FormData();
       formData.append("username", form.username.trim());
       formData.append("email", form.email.trim().toLowerCase());
-      if (form.mobile) formData.append("mobile", form.mobile.trim());
-      if (form.newPassword) {
+      if (form.mobile.trim()) formData.append("mobile", form.mobile.trim());
+      if (requiresCurrentPassword) {
+        formData.append("currentPassword", form.currentPassword);
+      }
+      if (passwordChanging) {
         formData.append("newPassword", form.newPassword);
       }
       if (selectedPic) {
@@ -232,23 +243,32 @@ export default function AdminProfilePage() {
       clearTimeout(timeoutId);
 
       const result = await response.json();
-      if (result.success) {
+      if (response.ok && result.success) {
         const updated = result.payload || {
           ...admin,
-          username: form.username,
-          email: form.email,
-          mobile: form.mobile,
+          username: form.username.trim(),
+          email: form.email.trim().toLowerCase(),
+          mobile: form.mobile.trim(),
           profilePic: result.profilePic || admin?.profilePic,
         };
         setAdmin(updated);
         localStorage.setItem("user", JSON.stringify(updated));
         window.dispatchEvent(new Event("authUpdated"));
         window.dispatchEvent(new Event("userUpdated"));
-        toast.success("Admin profile updated successfully!", { id: toastId });
-        setForm((prev) => ({ ...prev, newPassword: "", confirmPassword: "" }));
+        toast.success(
+          requiresCurrentPassword
+            ? "Admin profile updated securely! Security alert emailed."
+            : "Admin profile updated successfully!",
+          { id: toastId }
+        );
+        setForm((prev) => ({
+          ...prev,
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: "",
+        }));
         setSelectedPic(null);
         setPreviewUrl(null);
-        setImageError(false);
       } else {
         toast.error(result.message || "Failed to update profile", { id: toastId });
       }
@@ -257,6 +277,19 @@ export default function AdminProfilePage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSafeLogout = async () => {
+    try {
+      await fetch(`${API_URL}/user/logout`, { method: "POST" });
+    } catch {
+      // proceed with client logout
+    }
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.dispatchEvent(new Event("authUpdated"));
+    toast.success("Logged out safely");
+    router.push("/login");
   };
 
   if (loading) {
@@ -268,40 +301,47 @@ export default function AdminProfilePage() {
     );
   }
 
-  const profileImageUrl = previewUrl || resolveImg(admin?.profilePic);
-
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* ── Page Header ── */}
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200 dark:border-gray-700">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
-            <span>Admin Profile &amp; Account</span>
-            <span className="text-xs bg-gradient-to-r from-orange-500 to-red-500 text-white px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
-              Super Admin
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
+            <span>Admin Profile &amp; Security</span>
+            <span className="text-[11px] bg-gradient-to-r from-orange-500 to-red-500 text-white px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
+              Protected Admin
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Manage your administrator avatar, personal credentials, and security settings.
+            Manage your administrator avatar, credentials, and account safety protections.
           </p>
         </div>
 
-        <Link
-          href="/"
-          target="_blank"
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold transition"
-        >
-          <span>View Public Store</span>
-          <ExternalLink size={13} />
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/"
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold transition"
+          >
+            <span>Public Store</span>
+            <ExternalLink size={13} />
+          </Link>
+          <button
+            type="button"
+            onClick={handleSafeLogout}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 dark:bg-red-950/40 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 dark:border-red-800 rounded-xl text-xs font-bold transition cursor-pointer"
+          >
+            <LogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
 
-      {/* ── Admin Hero Banner & Avatar Upload Card ── */}
+      {/* Admin Hero Card */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 sm:p-8 border border-gray-200 dark:border-gray-700 shadow-sm relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-orange-500/10 via-red-500/5 to-transparent rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10">
-          {/* Avatar with Camera Badge */}
           <div className="relative group shrink-0">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br from-gray-800 to-gray-900 border-4 border-orange-500 shadow-xl overflow-hidden flex items-center justify-center">
               {uploadingPhoto ? (
@@ -335,15 +375,14 @@ export default function AdminProfilePage() {
             />
           </div>
 
-          {/* Info & Badges */}
           <div className="flex-1 text-center sm:text-left space-y-2">
             <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
               <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
                 {admin?.username || "Administrator"}
               </h2>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 px-2.5 py-0.5 rounded-full">
-                <Shield size={12} />
-                <span>Verified Admin</span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-full">
+                <ShieldCheck size={12} />
+                <span>Verified &amp; Safe</span>
               </span>
             </div>
 
@@ -361,7 +400,7 @@ export default function AdminProfilePage() {
               {admin?.createdAt && (
                 <span className="flex items-center gap-1.5">
                   <Calendar size={13} className="text-orange-500" />
-                  <span>Admin since {new Date(admin.createdAt).toLocaleDateString()}</span>
+                  <span>Admin since {new Date(admin.createdAt).toLocaleDateString("en-IN")}</span>
                 </span>
               )}
             </div>
@@ -370,52 +409,89 @@ export default function AdminProfilePage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-1.5 bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 rounded-xl text-xs font-bold hover:bg-orange-100 transition inline-flex items-center gap-1.5 cursor-pointer"
+                disabled={uploadingPhoto}
+                className="px-4 py-1.5 bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 rounded-xl text-xs font-bold hover:bg-orange-100 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Camera size={13} />
-                <span>Upload New Profile Photo</span>
+                <span>{uploadingPhoto ? "Uploading..." : "Upload New Profile Photo"}</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── Edit Admin Profile Form ── */}
+      {/* Admin Safety & Protection Status */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          {
+            title: "Account Protected",
+            desc: "Admin account cannot be deleted or deactivated.",
+            icon: Shield,
+          },
+          {
+            title: "Password Verification",
+            desc: "Current password required to change email or password.",
+            icon: Lock,
+          },
+          {
+            title: "Security Email Alerts",
+            desc: "Alerts sent to your previous email on credential edits.",
+            icon: CheckCircle2,
+          },
+        ].map((item) => (
+          <div
+            key={item.title}
+            className="bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 rounded-2xl p-4 flex items-start gap-3"
+          >
+            <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0">
+              <item.icon className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
+                {item.title}
+              </p>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80 mt-0.5 leading-snug">
+                {item.desc}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Edit Admin Profile Form */}
       <form onSubmit={handleSaveProfile} className="space-y-6">
         <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 sm:p-8 border border-gray-200 dark:border-gray-700 shadow-sm space-y-5">
           <div className="flex items-center gap-2 pb-3 border-b border-gray-100 dark:border-gray-700">
             <User className="w-5 h-5 text-orange-500" />
             <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-              Edit Administrator Information
+              Administrator Information
             </h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Username */}
             <div>
               <label className="block text-xs font-bold uppercase text-gray-600 dark:text-gray-300 mb-1">
                 Admin Username / Full Name *
               </label>
               <div className="relative">
-                <User className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="text"
                   required
                   value={form.username}
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
-                  placeholder="e.g. warmuzamil"
+                  placeholder="e.g. War Muzamil"
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
                 />
               </div>
             </div>
 
-            {/* Email */}
             <div>
               <label className="block text-xs font-bold uppercase text-gray-600 dark:text-gray-300 mb-1">
                 Official Admin Email Address *
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="email"
                   required
@@ -427,13 +503,12 @@ export default function AdminProfilePage() {
               </div>
             </div>
 
-            {/* Mobile */}
             <div className="md:col-span-2">
               <label className="block text-xs font-bold uppercase text-gray-600 dark:text-gray-300 mb-1">
                 Admin Mobile / Phone Number
               </label>
               <div className="relative">
-                <Phone className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="tel"
                   value={form.mobile}
@@ -446,13 +521,13 @@ export default function AdminProfilePage() {
           </div>
         </div>
 
-        {/* ── Security & Password Change ── */}
+        {/* Security & Password Change */}
         <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 sm:p-8 border border-gray-200 dark:border-gray-700 shadow-sm space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
             <div className="flex items-center gap-2">
               <Lock className="w-5 h-5 text-orange-500" />
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                Change Admin Password (Optional)
+                Security &amp; Password
               </h3>
             </div>
             <button
@@ -465,18 +540,38 @@ export default function AdminProfilePage() {
             </button>
           </div>
 
+          <div
+            className={`rounded-2xl p-4 border ${
+              requiresCurrentPassword
+                ? "bg-amber-50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800"
+                : "bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700"
+            }`}
+          >
+            <label className="block text-xs font-bold uppercase text-gray-700 dark:text-gray-300 mb-1">
+              Current Password {requiresCurrentPassword ? "* (Required for Email / Password Change)" : "(Optional)"}
+            </label>
+            <input
+              type={showPassword ? "text" : "password"}
+              value={form.currentPassword}
+              onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
+              placeholder="Enter current password to verify identity"
+              className="w-full p-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase text-gray-600 dark:text-gray-300 mb-1">
-                New Password (Min 6 characters)
+                New Password (8+ chars, A–Z, a–z, 0–9, @)
               </label>
               <input
                 type={showPassword ? "text" : "password"}
                 value={form.newPassword}
                 onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
                 placeholder="Leave blank to keep current password"
-                className="w-full p-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-sm text-gray-900 dark:text-white outline-none"
+                className="w-full p-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
               />
+              {passwordChanging && <PasswordRulesChecklist password={form.newPassword} />}
             </div>
             <div>
               <label className="block text-xs font-bold uppercase text-gray-600 dark:text-gray-300 mb-1">
@@ -486,14 +581,25 @@ export default function AdminProfilePage() {
                 type={showPassword ? "text" : "password"}
                 value={form.confirmPassword}
                 onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                placeholder="Confirm password"
-                className="w-full p-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-sm text-gray-900 dark:text-white outline-none"
+                placeholder="Re-enter new password"
+                className="w-full p-2.5 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-600 rounded-xl text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 outline-none"
               />
+              {form.confirmPassword && (
+                <p
+                  className={`mt-1.5 text-[11px] font-bold ${
+                    form.newPassword === form.confirmPassword ? "text-emerald-600" : "text-rose-600"
+                  }`}
+                >
+                  {form.newPassword === form.confirmPassword
+                    ? "Passwords match"
+                    : "Passwords do not match"}
+                </p>
+              )}
             </div>
           </div>
         </div>
 
-        {/* ── Submit Button ── */}
+        {/* Submit */}
         <div className="flex justify-end pt-2">
           <button
             type="submit"

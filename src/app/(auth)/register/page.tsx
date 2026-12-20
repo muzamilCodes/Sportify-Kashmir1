@@ -18,6 +18,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { getApiUrl } from "@/lib/api";
+import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from "@/lib/passwordPolicy";
+import PasswordRulesChecklist from "@/components/auth/PasswordRulesChecklist";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -75,8 +79,8 @@ export default function RegisterPage() {
       return;
     }
 
-    if (formData.password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!isStrongPassword(formData.password)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
 
@@ -89,9 +93,6 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-      const cleanApiUrl = apiUrl.replace(/\/$/, "");
-
       const formDataToSend = new FormData();
       formDataToSend.append("username", formData.username.trim());
       formDataToSend.append("email", formData.email.trim().toLowerCase());
@@ -102,7 +103,7 @@ export default function RegisterPage() {
         formDataToSend.append("profilePic", profilePicture);
       }
 
-      const response = await fetch(`${cleanApiUrl}/user/register`, {
+      const response = await fetch(`${getApiUrl()}/user/register`, {
         method: "POST",
         body: formDataToSend,
       });
@@ -150,6 +151,20 @@ export default function RegisterPage() {
         </div>
 
         <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md rounded-3xl shadow-xl p-6 sm:p-7 border border-gray-200 dark:border-gray-700">
+          <div className="mb-5 space-y-4">
+            <GoogleSignInButton mode="signup" />
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-200 dark:border-gray-700" />
+              </div>
+              <div className="relative flex justify-center text-[11px] font-semibold">
+                <span className="px-3 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                  Or sign up with email
+                </span>
+              </div>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* ─── Profile Picture Upload Section (Always Visible & Prominent) ─── */}
             <div className="p-3.5 bg-gray-50 dark:bg-gray-750/80 rounded-2xl border border-dashed border-gray-300 dark:border-gray-600 hover:border-orange-500 transition">
@@ -257,26 +272,29 @@ export default function RegisterPage() {
             </div>
 
             {/* Password */}
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                required
-                autoComplete="new-password"
-                placeholder="Password * (min 6 characters)"
-                value={formData.password}
-                onChange={handleChange}
-                className="w-full pl-10 pr-11 py-2.5 sm:py-3 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-xs sm:text-sm text-gray-900 dark:text-white outline-none transition"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer p-1"
-                aria-label="Toggle password visibility"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
+            <div>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  required
+                  autoComplete="new-password"
+                  placeholder="Password * (e.g. Sportify@123)"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-11 py-2.5 sm:py-3 bg-gray-50 dark:bg-gray-750 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-xs sm:text-sm text-gray-900 dark:text-white outline-none transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer p-1"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              <PasswordRulesChecklist password={formData.password} />
             </div>
 
             {/* Terms checkbox */}

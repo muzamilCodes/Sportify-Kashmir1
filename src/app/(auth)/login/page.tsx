@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Lock, Mail, LogIn, Sparkles, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
+import { getApiUrl } from "@/lib/api";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,8 +32,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-      const response = await fetch(`${apiUrl}/user/login`, {
+      const response = await fetch(`${getApiUrl()}/user/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -42,6 +43,8 @@ export default function LoginPage() {
       if (result.success) {
         localStorage.setItem("token", result.token);
         localStorage.setItem("user", JSON.stringify(result.user));
+        window.dispatchEvent(new Event("authUpdated"));
+        window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Login successful!");
         
         if (result.user?.isAdmin) {
@@ -83,6 +86,20 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/5 dark:shadow-black/30 p-8 border border-white/50 dark:border-gray-700/50">
+          <div className="mb-6 space-y-4">
+            <GoogleSignInButton mode="signin" />
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-200 dark:border-gray-700" />
+              </div>
+              <div className="relative flex justify-center text-xs font-semibold">
+                <span className="px-3 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                  Or sign in with email
+                </span>
+              </div>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-1">
               <label className="text-sm font-semibold text-[var(--color-text-primary)] ml-1">Email Address</label>
@@ -131,6 +148,9 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 ml-1 pt-1">
+                Password standard: 8+ chars with A–Z, a–z, 0–9 &amp; special symbol (@, !, #).
+              </p>
             </div>
 
             <button

@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
+import { getApiUrl } from "@/lib/api";
+import { isStrongPassword, PASSWORD_POLICY_MESSAGE } from "@/lib/passwordPolicy";
+import PasswordRulesChecklist from "@/components/auth/PasswordRulesChecklist";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -31,8 +34,8 @@ export default function ResetPasswordPage() {
       toast.error("Enter 6-digit OTP");
       return;
     }
-    if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!isStrongPassword(newPassword)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -41,7 +44,7 @@ export default function ResetPasswordPage() {
     }
     setLoading(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+      const apiUrl = getApiUrl();
       // ✅ Use separate endpoint for reset OTP (doesn't check isVerified)
       const verifyRes = await fetch(`${apiUrl}/user/verify-reset-otp`, {
         method: "POST",
@@ -122,7 +125,7 @@ export default function ResetPasswordPage() {
                   autoComplete="new-password"
                   value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="•••••• (min 6 characters)"
+                    placeholder="e.g. Sportify@123"
                     className="w-full pl-10 pr-10 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500"
                     required
                   />
@@ -134,6 +137,7 @@ export default function ResetPasswordPage() {
                     {showPassword ? <EyeOff className="w-5 h-5 text-gray-400" /> : <Eye className="w-5 h-5 text-gray-400" />}
                   </button>
                 </div>
+                <PasswordRulesChecklist password={newPassword} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
