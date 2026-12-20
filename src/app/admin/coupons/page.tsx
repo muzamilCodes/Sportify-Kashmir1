@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Ticket, Plus, Calendar, Trash2, Loader2, X, Check, Power } from "lucide-react";
 import toast from "react-hot-toast";
+import { getApiUrl } from "@/lib/api";
 
 interface Coupon {
   _id: string;
@@ -38,7 +39,7 @@ export default function CouponsPage() {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/coupon/all`, {
+      const response = await fetch(`${getApiUrl()}/coupon/all`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const result = await response.json();
@@ -65,7 +66,7 @@ export default function CouponsPage() {
     try {
       setSaving(true);
       const token = localStorage.getItem("token");
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/coupon/add`, {
+      const res = await fetch(`${getApiUrl()}/coupon/add`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -106,7 +107,7 @@ export default function CouponsPage() {
   const handleToggleStatus = async (id: string) => {
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/coupon/toggle/${id}`, {
+      const res = await fetch(`${getApiUrl()}/coupon/toggle/${id}`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -127,7 +128,7 @@ export default function CouponsPage() {
     try {
       setDeletingId(id);
       const token = localStorage.getItem("token");
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/coupon/delete/${id}`, {
+      const res = await fetch(`${getApiUrl()}/coupon/delete/${id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });

@@ -3,6 +3,7 @@
 import { Edit, Filter, Search, Trash2, UserCheck, UserX, CreditCard, QrCode, Landmark, Eye, X, ShieldCheck, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { getApiUrl } from "@/lib/api";
 
 interface SavedCard {
   _id: string;
@@ -78,7 +79,7 @@ export default function AdminUsersPage() {
       setLoading(true);
       const token = localStorage.getItem("token");
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/user/getAll`,
+        `${getApiUrl()}/user/getAll`,
         {
           headers: { Authorization: `Bearer ${token}` },
         },
@@ -126,7 +127,7 @@ export default function AdminUsersPage() {
     try {
       const token = localStorage.getItem("token");
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/user/${userId}`,
+        `${getApiUrl()}/user/${userId}`,
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
@@ -151,7 +152,7 @@ export default function AdminUsersPage() {
     try {
       const token = localStorage.getItem("token");
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/user/${userId}`,
+        `${getApiUrl()}/user/${userId}`,
         {
           method: "PUT",
           headers: {

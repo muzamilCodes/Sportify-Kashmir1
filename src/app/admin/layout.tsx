@@ -33,12 +33,14 @@ import toast from "react-hot-toast";
 import AdminNotificationCenter from "@/components/admin/AdminNotificationCenter";
 import ProfileAvatar from "@/components/shared/ProfileAvatar";
 import ThemeToggle from "@/components/shared/ThemeToggle";
+import { getApiUrl } from "@/lib/api";
 
 interface AdminUser {
   id: string;
   username: string;
   email: string;
   profileImg?: string;
+  profilePic?: string;
   isAdmin: boolean;
 }
 
@@ -69,7 +71,7 @@ export default function AdminLayout({
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [verifyAttempt, setVerifyAttempt] = useState(0);
 
-  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+  const API_URL = getApiUrl();
 
   const getAvatarUrl = (path?: string) => {
     if (!path) return null;
@@ -319,7 +321,7 @@ export default function AdminLayout({
     );
   }
 
-  const avatarUrl = getAvatarUrl(adminUser?.profileImg);
+  const avatarUrl = getAvatarUrl(adminUser?.profilePic || adminUser?.profileImg);
 
   const mobileQuickLinks = [
     { href: "/admin", label: "Home", icon: <LayoutDashboard size={19} /> },

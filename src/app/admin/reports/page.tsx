@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BarChart3, Users, IndianRupee, Download, Loader2, Package, ShoppingBag, TrendingUp } from "lucide-react";
 import toast from "react-hot-toast";
+import { getApiUrl } from "@/lib/api";
 
 interface CategoryReport {
   category: string;
@@ -49,11 +50,12 @@ export default function ReportsPage() {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
+      const apiUrl = getApiUrl();
       const [repRes, chartRes] = await Promise.all([
-        fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/reports?days=${days}`, {
+        fetch(`${apiUrl}/admin/reports?days=${days}`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
-        fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/revenue-chart?days=${days}`, {
+        fetch(`${apiUrl}/admin/revenue-chart?days=${days}`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);

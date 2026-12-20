@@ -28,6 +28,7 @@ import toast from "react-hot-toast";
 import ProductImage from "@/components/ProductImage";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { getCancellationInfo } from "@/lib/returnPolicy";
+import { getApiUrl } from "@/lib/api";
 
 interface Order {
   _id: string;
@@ -142,7 +143,7 @@ export default function AdminOrdersPage() {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/orders/fetchAllOrders`, {
+      const response = await fetch(`${getApiUrl()}/orders/fetchAllOrders`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -171,7 +172,7 @@ export default function AdminOrdersPage() {
     setUpdatingStatus(orderId);
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/orders/${newStatus}/${orderId}`, {
+      const response = await fetch(`${getApiUrl()}/orders/${newStatus}/${orderId}`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,

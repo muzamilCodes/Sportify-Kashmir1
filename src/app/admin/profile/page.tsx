@@ -24,6 +24,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import ProfileAvatar from "@/components/shared/ProfileAvatar";
+import { getApiUrl } from "@/lib/api";
 
 interface AdminUser {
   _id: string;
@@ -207,11 +208,15 @@ export default function AdminProfilePage() {
     const toastId = toast.loading("Saving admin profile...");
 
     try {
+      const API_URL = getApiUrl();
       const token = localStorage.getItem("token");
       const formData = new FormData();
       formData.append("username", form.username.trim());
       formData.append("email", form.email.trim().toLowerCase());
       if (form.mobile) formData.append("mobile", form.mobile.trim());
+      if (form.newPassword) {
+        formData.append("newPassword", form.newPassword);
+      }
       if (selectedPic) {
         formData.append("profilePic", selectedPic);
       }

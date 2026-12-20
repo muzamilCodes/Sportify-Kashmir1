@@ -1,6 +1,15 @@
 import axios from "axios";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export function getApiUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_API_URL ||
+    (process.env.NODE_ENV === "production"
+      ? "https://sportify-kashmir1.onrender.com"
+      : "http://localhost:4000");
+  return raw.replace(/\/$/, "");
+}
+
+const API_BASE_URL = getApiUrl();
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
