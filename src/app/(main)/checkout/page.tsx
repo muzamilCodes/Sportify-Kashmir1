@@ -112,6 +112,7 @@ export default function CheckoutPage() {
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   // Temporary Saved Payment & Account Details checkout mode (auto-disables when Razorpay keys are active)
+  const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
   const [tempSavedCheckoutEnabled, setTempSavedCheckoutEnabled] = useState(false);
   const [loadingSavedMethods, setLoadingSavedMethods] = useState(false);
   const [savedCards, setSavedCards] = useState<
@@ -330,14 +331,20 @@ export default function CheckoutPage() {
       }
       if (!cfgRes.ok) return;
       const cfgJson = await cfgRes.json();
+      const isRzpReady = Boolean(cfgJson?.data?.razorpayConfigured);
       const useTempMode = Boolean(cfgJson?.data?.tempSavedCheckoutEnabled);
+      setRazorpayConfigured(isRzpReady);
       setTempSavedCheckoutEnabled(useTempMode);
 
-      if (!useTempMode) return;
+      if (!isRzpReady && !useTempMode) {
+        setPaymentMethod((prev) => (prev === "razorpay" ? "cod" : prev));
+      }
 
       const token = localStorage.getItem("token");
       if (!token) return;
 
+      // Always fetch wallet balance (works in both live and temp modes);
+      // saved cards/UPI/banks are only used in temporary express mode.
       setLoadingSavedMethods(true);
       const res = await fetch(`${API_URL}/user/payment-methods`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -345,27 +352,30 @@ export default function CheckoutPage() {
       });
       const json = await res.json();
       if (json?.success && json.data) {
-        const cards = json.data.savedCards || [];
-        const upis = json.data.savedUpi || [];
-        const banks = json.data.savedBankAccounts || [];
         const bal = typeof json.data.walletBalance === "number" ? json.data.walletBalance : 0;
-        setSavedCards(cards);
-        setSavedUpi(upis);
-        setSavedBankAccounts(banks);
         setWalletBalance(bal);
 
-        if (cards.length > 0) {
-          setSelectedSavedType("card");
-          setSelectedSavedId(cards[0]._id);
-        } else if (upis.length > 0) {
-          setSelectedSavedType("upi");
-          setSelectedSavedId(upis[0]._id);
-        } else if (banks.length > 0) {
-          setSelectedSavedType("bank");
-          setSelectedSavedId(banks[0]._id);
-        } else if (bal > 0) {
-          setSelectedSavedType("wallet");
-          setSelectedSavedId("wallet");
+        if (useTempMode) {
+          const cards = json.data.savedCards || [];
+          const upis = json.data.savedUpi || [];
+          const banks = json.data.savedBankAccounts || [];
+          setSavedCards(cards);
+          setSavedUpi(upis);
+          setSavedBankAccounts(banks);
+
+          if (cards.length > 0) {
+            setSelectedSavedType("card");
+            setSelectedSavedId(cards[0]._id);
+          } else if (upis.length > 0) {
+            setSelectedSavedType("upi");
+            setSelectedSavedId(upis[0]._id);
+          } else if (banks.length > 0) {
+            setSelectedSavedType("bank");
+            setSelectedSavedId(banks[0]._id);
+          } else if (bal > 0) {
+            setSelectedSavedType("wallet");
+            setSelectedSavedId("wallet");
+          }
         }
       }
     } catch (err) {
@@ -1192,7 +1202,13 @@ const processRazorpayPayment = async () => {
     }
   };
 
-  const processSavedMethodCheckout = async () => {
+  const processSavedMethodCheckout = async (
+    overrideType?: "card" | "upi" | "bank" | "wallet",
+    overrideId?: string
+  ) => {
+    const activeType = overrideType || selectedSavedType;
+    const activeId = overrideId !== undefined ? overrideId : selectedSavedId;
+
     if (!selectedAddress) {
       toast.error("Please select a delivery address");
       return;
@@ -1213,20 +1229,20 @@ const processRazorpayPayment = async () => {
       return;
     }
 
-    if (selectedSavedType !== "wallet" && !selectedSavedId) {
+    if (activeType !== "wallet" && !activeId) {
       const labelMap = {
         card: "an ATM / Debit Card",
         upi: "a UPI ID",
         bank: "a Bank Account",
       };
-      toast.error(`Please select or add ${labelMap[selectedSavedType]} first`);
-      setShowQuickAddForm(selectedSavedType);
+      toast.error(`Please select or add ${labelMap[activeType]} first`);
+      setShowQuickAddForm(activeType);
       return;
     }
 
-    if (selectedSavedType === "wallet" && walletBalance < grandTotal) {
+    if (activeType === "wallet" && walletBalance < grandTotal) {
       toast.error(
-        `Insufficient wallet balance (₹${walletBalance.toLocaleString("en-IN")}). Please choose ATM Card, UPI, Bank Account, or top up Wallet.`
+        `Insufficient wallet balance (₹${walletBalance.toLocaleString("en-IN")}). Please choose Cash on Delivery or top up Wallet.`
       );
       return;
     }
@@ -1241,8 +1257,8 @@ const processRazorpayPayment = async () => {
         },
         body: JSON.stringify({
           shippingAddressId: selectedAddress._id,
-          instrumentType: selectedSavedType,
-          instrumentId: selectedSavedType === "wallet" ? undefined : selectedSavedId,
+          instrumentType: activeType,
+          instrumentId: activeType === "wallet" ? undefined : activeId,
           ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
         }),
       });
@@ -1264,13 +1280,19 @@ const processRazorpayPayment = async () => {
     }
   };
 
+const onlinePaymentAvailable = tempSavedCheckoutEnabled || razorpayConfigured === true;
+const onlinePaymentUnavailable = razorpayConfigured === false && !tempSavedCheckoutEnabled;
+
 const handlePayment = () => {
   if (paymentMethod === "cod") {
     placeOrderCOD();
   } else if (paymentMethod === "wallet") {
     setSelectedSavedType("wallet");
     setSelectedSavedId("wallet");
-    void processSavedMethodCheckout();
+    void processSavedMethodCheckout("wallet", "wallet");
+  } else if (onlinePaymentUnavailable) {
+    toast.error("Online payments are temporarily unavailable. Please choose Cash on Delivery.");
+    setPaymentMethod("cod");
   } else if (tempSavedCheckoutEnabled) {
     void processSavedMethodCheckout();
   } else {
@@ -1545,30 +1567,46 @@ return (
           </div>
 
           {/* Payment Method Section */}
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-6">
-            <div className="flex items-center gap-2 mb-5">
-              <CreditCard className="w-5 h-5 text-orange-500" />
-              <h2 className="font-display font-semibold text-gray-900 dark:text-white text-lg">Payment Method</h2>
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2 mb-4 sm:mb-5">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-orange-500 shrink-0" />
+                <h2 className="font-display font-semibold text-gray-900 dark:text-white text-base sm:text-lg">Payment Method</h2>
+              </div>
+              {razorpayConfigured === true && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  Secured by Razorpay
+                </span>
+              )}
             </div>
 
             <div className="space-y-3">
-              <div className={`border rounded-xl transition-all ${paymentMethod === "razorpay" ? "border-orange-500 bg-orange-50/70 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
-                <label className="flex items-center gap-4 p-4 cursor-pointer">
+              <div
+                className={`border rounded-xl transition-all ${
+                  onlinePaymentUnavailable
+                    ? "border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 opacity-75"
+                    : paymentMethod === "razorpay"
+                    ? "border-orange-500 bg-orange-50/70 dark:bg-orange-950/20"
+                    : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"
+                }`}
+              >
+                <label className={`flex items-start sm:items-center gap-3 p-3.5 sm:p-4 ${onlinePaymentUnavailable ? "cursor-not-allowed" : "cursor-pointer"}`}>
                   <input
                     type="radio"
                     name="payment"
                     value="razorpay"
+                    disabled={onlinePaymentUnavailable}
                     checked={paymentMethod === "razorpay"}
                     onChange={(e) => setPaymentMethod(e.target.value as "razorpay")}
-                    className="w-4 h-4 text-orange-500"
+                    className="w-4 h-4 mt-1 sm:mt-0 text-orange-500 shrink-0"
                   />
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <Wallet className="w-5 h-5 text-orange-600" />
-                        <span className="font-medium text-gray-900 dark:text-white">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 text-orange-600 shrink-0" />
+                        <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white">
                           {tempSavedCheckoutEnabled
-                            ? "Online Payment (ATM Cards, UPI, Bank & Wallet)"
+                            ? "Online Payment (Cards, UPI, Bank)"
                             : "Online Payment (UPI / Cards)"}
                         </span>
                       </div>
@@ -1577,11 +1615,18 @@ return (
                           Temporary Express Mode
                         </span>
                       )}
+                      {onlinePaymentUnavailable && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                          Temporarily Unavailable
+                        </span>
+                      )}
                     </div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                      {tempSavedCheckoutEnabled
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
+                      {onlinePaymentUnavailable
+                        ? "Online gateway setup is pending. Please select Cash on Delivery (COD) to complete your order."
+                        : tempSavedCheckoutEnabled
                         ? "Use your saved ATM Cards, UPI IDs, Bank Accounts or Sportify Wallet until live Razorpay keys are enabled"
-                        : "Google Pay, PhonePe, Paytm, BHIM UPI & All Credit/Debit Cards (Visa, Mastercard, RuPay, Amex), NetBanking"}
+                        : "Google Pay, PhonePe, Paytm, BHIM UPI & All Credit/Debit Cards, NetBanking"}
                     </p>
                   </div>
                 </label>
@@ -1985,7 +2030,7 @@ return (
                 )}
               </div>
 
-              <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "wallet" ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
+              <label className={`flex items-start sm:items-center gap-3 p-3.5 sm:p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "wallet" ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
                 <input
                   type="radio"
                   name="payment"
@@ -1996,53 +2041,55 @@ return (
                     setSelectedSavedType("wallet");
                     setSelectedSavedId("wallet");
                   }}
-                  className="w-4 h-4 text-emerald-600"
+                  className="w-4 h-4 mt-1 sm:mt-0 text-emerald-600 shrink-0"
                 />
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <Wallet className="w-5 h-5 text-emerald-600" />
-                      <span className="font-medium text-gray-900 dark:text-white">Sportify Pay Wallet</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Wallet className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                      <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white">Sportify Pay Wallet</span>
                     </div>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${walletBalance >= grandTotal ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"}`}>
                       ₹{walletBalance.toLocaleString("en-IN")}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {walletBalance >= grandTotal
-                      ? `Pay ₹${grandTotal.toFixed(2)} from your verified wallet balance`
-                      : `Need ₹${Math.max(0, grandTotal - walletBalance).toFixed(2)} more — top up before placing this order`}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 flex-wrap mt-1">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {walletBalance >= grandTotal
+                        ? `Pay ₹${grandTotal.toFixed(2)} from your verified wallet balance`
+                        : `Need ₹${Math.max(0, grandTotal - walletBalance).toFixed(2)} more — top up before paying`}
+                    </p>
+                    <Link
+                      href="/profile?tab=wallet"
+                      onClick={(event) => event.stopPropagation()}
+                      className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/20 transition"
+                    >
+                      Top up
+                    </Link>
+                  </div>
                 </div>
-                <Link
-                  href="/profile?tab=wallet"
-                  onClick={(event) => event.stopPropagation()}
-                  className="shrink-0 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
-                >
-                  Top up
-                </Link>
               </label>
 
-              <label className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "cod" ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
+              <label className={`flex items-start sm:items-center gap-3 p-3.5 sm:p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "cod" ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
                 <input
                   type="radio"
                   name="payment"
                   value="cod"
                   checked={paymentMethod === "cod"}
                   onChange={(e) => setPaymentMethod(e.target.value as "cod")}
-                  className="w-4 h-4 text-orange-500"
+                  className="w-4 h-4 mt-1 sm:mt-0 text-orange-500 shrink-0"
                 />
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <IndianRupee className="w-5 h-5 text-green-600" />
-                      <span className="font-medium text-gray-900 dark:text-white">Cash on Delivery (COD)</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <IndianRupee className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 shrink-0" />
+                      <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white">Cash on Delivery (COD)</span>
                     </div>
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300">
                       {codFee > 0 ? `+₹${codFee} COD Fee` : "Free COD"}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                     {codFee > 0
                       ? `Pay cash at your doorstep (₹${codFee} COD handling fee applies)`
                       : "Pay cash when your parcel arrives at your doorstep"}
@@ -2065,8 +2112,8 @@ return (
               <div className="flex items-center gap-3">
                 <Shield className="w-5 h-5 text-blue-600" />
                 <div>
-                  <p className="text-sm font-medium text-gray-900">Secure Payment</p>
-                  <p className="text-xs text-gray-500">100% secure transactions</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-white">Secure Payment</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">100% secure transactions</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -2210,14 +2257,21 @@ return (
               </div>
             </div>
 
-            <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-500">Estimated Delivery</p>
-              <p className="text-sm font-medium text-gray-900">{deliveryDate}</p>
+            <div className="mt-4 p-3 bg-gray-50 dark:bg-zinc-800 rounded-lg border border-transparent dark:border-zinc-700">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Estimated Delivery</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">{deliveryDate}</p>
             </div>
 
             <button
               onClick={handlePayment}
-              disabled={loading || cartItems.length === 0 || !selectedAddress || hasUnavailableItems}
+              disabled={
+                loading ||
+                cartItems.length === 0 ||
+                !selectedAddress ||
+                hasUnavailableItems ||
+                (paymentMethod === "wallet" && walletBalance < grandTotal) ||
+                (paymentMethod === "razorpay" && onlinePaymentUnavailable)
+              }
               className="sk-btn-primary w-full mt-6 py-3 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {loading ? (
@@ -2230,9 +2284,16 @@ return (
                   <IndianRupee className="w-5 h-5" />
                   Place Order (COD • ₹{grandTotal.toFixed(0)})
                 </>
-              ) : (
+              ) : paymentMethod === "wallet" ? (
                 <>
                   <Wallet className="w-5 h-5" />
+                  {walletBalance >= grandTotal
+                    ? `Pay from Wallet • ₹${grandTotal.toFixed(2)}`
+                    : "Insufficient Wallet Balance"}
+                </>
+              ) : (
+                <>
+                  <CreditCard className="w-5 h-5" />
                   Pay ₹{grandTotal.toFixed(2)}
                 </>
               )}
@@ -2437,7 +2498,13 @@ return (
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold text-[#64748B] dark:text-slate-300 truncate">
-            {paymentMethod === "cod" ? "Cash on Delivery" : "Online / UPI"}
+            {paymentMethod === "cod"
+              ? "Cash on Delivery"
+              : paymentMethod === "wallet"
+              ? "Sportify Pay Wallet"
+              : tempSavedCheckoutEnabled
+              ? "Saved Payment (Express)"
+              : "Online / UPI"}
           </p>
           <p className="text-base font-black text-[#0F172A] dark:text-white leading-tight">
             ₹{grandTotal.toFixed(0)}
@@ -2446,13 +2513,22 @@ return (
         <button
           type="button"
           onClick={handlePayment}
-          disabled={loading || cartItems.length === 0 || !selectedAddress || hasUnavailableItems}
+          disabled={
+            loading ||
+            cartItems.length === 0 ||
+            !selectedAddress ||
+            hasUnavailableItems ||
+            (paymentMethod === "wallet" && walletBalance < grandTotal) ||
+            (paymentMethod === "razorpay" && onlinePaymentUnavailable)
+          }
           className="sk-btn-primary px-5 py-2.5 min-h-[48px] text-sm font-extrabold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shrink-0"
         >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : paymentMethod === "cod" ? (
             <span>Place Order</span>
+          ) : paymentMethod === "wallet" ? (
+            <span>{walletBalance >= grandTotal ? `Pay Wallet` : "Low Balance"}</span>
           ) : (
             <span>Pay ₹{grandTotal.toFixed(0)}</span>
           )}

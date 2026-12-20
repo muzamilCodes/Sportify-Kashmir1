@@ -64,7 +64,7 @@ interface Order {
   codFee?: number;
   tax?: number;
   totalAmount?: number;
-  paymentMethod: "cod" | "razorpay";
+  paymentMethod: "cod" | "razorpay" | "upi" | "stripe" | string;
   paymentStatus: "pending" | "paid" | "failed" | "refunded";
   orderStatus: "pending" | "processing" | "confirmed" | "shipped" | "out_for_delivery" | "delivered" | "cancelled";
   refundStatus?: string;
@@ -288,7 +288,13 @@ export default function AdminOrdersPage() {
       return <span className="text-xs text-orange-600 font-medium">Cash on Delivery</span>;
     }
     if (status === "paid") {
-      return <span className="text-xs text-green-600 font-medium">Paid (Online)</span>;
+      const label =
+        method === "upi"
+          ? "Paid (UPI)"
+          : method === "stripe"
+          ? "Paid (Card)"
+          : "Paid (Online)";
+      return <span className="text-xs text-green-600 font-medium">{label}</span>;
     }
     return <span className="text-xs text-yellow-600 font-medium">Pending Payment</span>;
   };
@@ -1057,7 +1063,15 @@ export default function AdminOrdersPage() {
                 </div>
                 <div className="flex justify-between items-center py-2">
                   <span className="text-gray-600">Payment Method</span>
-                  <span className="text-gray-900">{selectedOrder.paymentMethod === "cod" ? "Cash on Delivery" : "Online Payment (Razorpay)"}</span>
+                  <span className="text-gray-900 dark:text-white">
+                    {selectedOrder.paymentMethod === "cod"
+                      ? "Cash on Delivery"
+                      : selectedOrder.paymentMethod === "upi"
+                      ? "UPI Payment"
+                      : selectedOrder.paymentMethod === "stripe"
+                      ? "Card Payment"
+                      : "Online Payment (Razorpay)"}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2">
                   <span className="text-gray-600">Payment Status</span>
