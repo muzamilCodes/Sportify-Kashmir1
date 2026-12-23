@@ -14,7 +14,7 @@ const STORE_INFO = {
   dispatchOrigin: "Handwara, Kashmir",
   phone: "+91 9682645127",
   whatsapp: "919682645127",
-  email: "sportify68@gmail.com",
+  email: "sportifykashmir68@gmail.com",
   siteUrl: "https://sportify-kashmir1.vercel.app",
 };
 

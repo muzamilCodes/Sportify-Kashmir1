@@ -9,7 +9,7 @@ require("dotenv").config();
  * Get the designated primary Admin email address
  */
 async function getAdminEmails() {
-  const adminEmail = (process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || "warmuzamil68@gmail.com").trim().toLowerCase();
+  const adminEmail = (process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || "sportifykashmir68@gmail.com").trim().toLowerCase();
   return [adminEmail];
 }
 

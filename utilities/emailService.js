@@ -57,8 +57,8 @@ class EnhancedEmailService {
     }
 
     // 2. Primary Gmail SMTP - Direct Port 465 SSL (Crucial for Cloud Hosts that block Port 587)
-    const gmailUser = process.env.SMTP_USER || process.env.GMAIL_USER || "warmuzamil68@gmail.com";
-    const gmailPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "kbjv fdru ctul bixg";
+    const gmailUser = (process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
+    const gmailPass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
     if (gmailUser && gmailPass) {
       try {
         this.transporters.push({
@@ -94,9 +94,9 @@ class EnhancedEmailService {
       }
     }
 
-    // 3. Fallback Gmail SMTP (Alternative App Password with Port 465 SSL)
-    const fallbackGmailUser = process.env.GMAIL_USER || "ilsimperia.official@gmail.com";
-    const fallbackGmailPass = process.env.GMAIL_APP_PASSWORD || "ftci bfwk yhtd ycdg";
+    // 3. Fallback Gmail SMTP (Only if a separate GMAIL_USER is explicitly configured)
+    const fallbackGmailUser = (process.env.GMAIL_USER || "").trim();
+    const fallbackGmailPass = String(process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
     if (fallbackGmailUser && fallbackGmailPass && fallbackGmailUser !== gmailUser) {
       try {
         this.transporters.push({
@@ -120,7 +120,7 @@ class EnhancedEmailService {
 
     // 4. Brevo SMTP (Port 587 / 465)
     const brevoKey = process.env.BREVO_API_KEY || process.env.BREVO_SMTP_PASS;
-    const brevoEmail = process.env.BREVO_SENDER_EMAIL || process.env.BREVO_SMTP_USER || "warmuzamil68@gmail.com";
+    const brevoEmail = process.env.BREVO_SENDER_EMAIL || process.env.BREVO_SMTP_USER || "sportifykashmir68@gmail.com";
     if (brevoKey) {
       try {
         this.transporters.push({
@@ -196,7 +196,7 @@ class EnhancedEmailService {
     // 1. Brevo REST API (Primary - 100% Free, sends to ANY recipient email)
     if (process.env.BREVO_API_KEY) {
       try {
-        const senderEmail = process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || "warmuzamil68@gmail.com";
+        const senderEmail = process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || "sportifykashmir68@gmail.com";
         const res = await fetch("https://api.brevo.com/v3/smtp/email", {
           method: "POST",
           headers: {
@@ -1178,9 +1178,9 @@ sendEmail.getRefundStatusTemplate = (details) => serviceInstance.getRefundStatus
 sendEmail.getConfig = () => ({
   providersConfigured: serviceInstance.transporters.map((t) => t.name),
   sesConfigured: Boolean(process.env.AWS_SES_ACCESS_KEY && process.env.AWS_SES_SECRET_KEY),
-  gmailConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
+  gmailConfigured: Boolean((process.env.SMTP_USER || process.env.GMAIL_USER) && (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD)),
   hostingerConfigured: Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS),
-  from: process.env.EMAIL_FROM || "warmuzamil68@gmail.com",
+  from: process.env.EMAIL_FROM || "sportifykashmir68@gmail.com",
 });
 sendEmail.service = serviceInstance;
 

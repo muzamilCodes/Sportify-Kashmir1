@@ -8,7 +8,7 @@ const settingSchema = new mongoose.Schema(
     },
     siteEmail: {
       type: String,
-      default: "sportify68@gmail.com",
+      default: "sportifykashmir68@gmail.com",
     },
     sitePhone: {
       type: String,

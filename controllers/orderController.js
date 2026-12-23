@@ -1497,7 +1497,7 @@ exports.getOrderInvoice = async (req, res) => {
       seller: {
         name: "Sportify Kashmir",
         address: "Handwara, Qalamabad, Kashmir 193221",
-        contact: "+91 9682645127 | sportify68@gmail.com",
+        contact: "+91 9682645127 | sportifykashmir68@gmail.com",
         gst: "GSTIN-01SPORTIFYKMR",
       },
       items,
