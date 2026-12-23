@@ -10,6 +10,8 @@ require("dotenv").config();
 class EnhancedEmailService {
   constructor() {
     this.transporters = [];
+    this.recentSends = new Map();
+    this.inFlightSends = new Set();
     this.initTransporters();
   }
 
@@ -70,9 +72,9 @@ class EnhancedEmailService {
             secure: true,
             auth: { user: gmailUser, pass: gmailPass },
             tls: { rejectUnauthorized: false },
-            connectionTimeout: 5000,
-            greetingTimeout: 5000,
-            socketTimeout: 8000,
+            connectionTimeout: 8000,
+            greetingTimeout: 8000,
+            socketTimeout: 15000,
           }),
         });
         this.transporters.push({
@@ -84,9 +86,9 @@ class EnhancedEmailService {
             secure: false,
             auth: { user: gmailUser, pass: gmailPass },
             tls: { rejectUnauthorized: false },
-            connectionTimeout: 5000,
-            greetingTimeout: 5000,
-            socketTimeout: 8000,
+            connectionTimeout: 8000,
+            greetingTimeout: 8000,
+            socketTimeout: 15000,
           }),
         });
       } catch (e) {
@@ -274,57 +276,93 @@ class EnhancedEmailService {
     }
 
     const cleanTo = String(to).trim().toLowerCase();
+    const dedupKey = `${cleanTo}|${String(subject || "").trim()}`;
+    const now = Date.now();
+    // Prune expired dedup entries
+    for (const [k, exp] of this.recentSends) {
+      if (exp <= now) this.recentSends.delete(k);
+    }
+    if (this.inFlightSends.has(dedupKey) || (this.recentSends.get(dedupKey) || 0) > now) {
+      console.log(`ℹ️ [EMAIL-DEDUP] Skipping duplicate email to ${cleanTo} (${subject})`);
+      return true;
+    }
+
+    this.inFlightSends.add(dedupKey);
     const failures = [];
+    let timerId = null;
 
-    // First attempt REST API if available (fastest on live cloud)
-    if (process.env.RESEND_API_KEY || process.env.BREVO_API_KEY) {
-      const restOk = await this.sendViaRestApi(cleanTo, subject, html, options.from, failures);
-      if (restOk) return true;
-    }
-
-    // Ensure transporters are ready
-    if (!this.transporters || this.transporters.length === 0) {
-      this.initTransporters();
-    }
-
-    for (const { name, from, transporter } of this.transporters) {
-      try {
-        const mailOptions = {
-          from: options.from || from,
-          to: cleanTo,
-          subject: subject,
-          html: html,
-          headers: {
-            "X-Priority": "1",
-            "X-MSMail-Priority": "High",
-            "Importance": "High",
-            "X-Mailer": "SportifyKashmir-NotificationEngine",
-            ...(options.headers || {}),
-          },
-        };
-
-        // 5 second timeout race per transporter so request never hangs
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`${name} connection timed out after 5000ms`)), 5000)
-        );
-
-        const info = await Promise.race([
-          transporter.sendMail(mailOptions),
-          timeoutPromise,
-        ]);
-
-        console.log(`✅ [EMAIL-DELIVERY-SUCCESS] Sent via [${name}] to: ${cleanTo} | ID: ${info.messageId || "ok"}`);
-        return true;
-      } catch (err) {
-        console.warn(`⚠️ [EMAIL-RETRY] Provider [${name}] failed for ${cleanTo}: ${err.message}`);
-        failures.push(`${name}: ${err.message}`);
-        // Continues to next transporter immediately
+    try {
+      // Ensure transporters are ready
+      if (!this.transporters || this.transporters.length === 0) {
+        this.initTransporters();
       }
-    }
 
-    this.lastError = failures.join(" | ") || "All email providers failed";
-    console.error(`❌ [EMAIL-DELIVERY-FAILED] All email providers failed for ${cleanTo}: ${this.lastError}`);
-    return false;
+      // 1. Try configured SMTP transporters first (uses authenticated sportifykashmir68@gmail.com directly)
+      for (const { name, from, transporter } of this.transporters) {
+        try {
+          const mailOptions = {
+            from: options.from || from,
+            to: cleanTo,
+            subject: subject,
+            html: html,
+            headers: {
+              "X-Priority": "1",
+              "X-MSMail-Priority": "High",
+              "Importance": "High",
+              "X-Mailer": "SportifyKashmir-NotificationEngine",
+              ...(options.headers || {}),
+            },
+          };
+
+          // 15s timeout race so slow SMTP handshakes don't prematurely retry and send duplicates
+          const timeoutPromise = new Promise((_, reject) => {
+            timerId = setTimeout(
+              () => reject(new Error(`${name} connection timed out after 15000ms`)),
+              15000
+            );
+          });
+
+          const info = await Promise.race([
+            transporter.sendMail(mailOptions),
+            timeoutPromise,
+          ]);
+          clearTimeout(timerId);
+          timerId = null;
+
+          this.recentSends.set(dedupKey, Date.now() + 30_000);
+          console.log(`✅ [EMAIL-DELIVERY-SUCCESS] Sent via [${name}] to: ${cleanTo} | ID: ${info.messageId || "ok"}`);
+          return true;
+        } catch (err) {
+          if (timerId) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
+          console.warn(`⚠️ [EMAIL-RETRY] Provider [${name}] failed for ${cleanTo}: ${err.message}`);
+          failures.push(`${name}: ${err.message}`);
+          // Stop retrying the same Gmail account if the socket already timed out mid-send
+          if (name === "Gmail-SSL-465" && /timed out/i.test(err.message)) {
+            break;
+          }
+          // Continues to next transporter on connection/auth errors
+        }
+      }
+
+      // 2. Fallback to REST APIs if SMTP ports are blocked (e.g., on some cloud hosts)
+      if (process.env.RESEND_API_KEY || process.env.BREVO_API_KEY) {
+        const restOk = await this.sendViaRestApi(cleanTo, subject, html, options.from, failures);
+        if (restOk) {
+          this.recentSends.set(dedupKey, Date.now() + 30_000);
+          return true;
+        }
+      }
+
+      this.lastError = failures.join(" | ") || "All email providers failed";
+      console.error(`❌ [EMAIL-DELIVERY-FAILED] All email providers failed for ${cleanTo}: ${this.lastError}`);
+      return false;
+    } finally {
+      if (timerId) clearTimeout(timerId);
+      this.inFlightSends.delete(dedupKey);
+    }
   }
 
   /**

@@ -1,6 +1,7 @@
 const sendEmail = require("./emailService");
 const Order = require("../models/orderModel");
 const { User } = require("../models/userModel");
+const { Address } = require("../models/addressModel");
 const {
   sendAdminNewOrderNotification,
   sendUserOrderCreatedNotification,
@@ -43,20 +44,32 @@ function getOrderNumber(order) {
   return order?.orderId || order?._id?.toString().slice(-8) || "unknown";
 }
 
+function getAddressObject(order) {
+  return order?.shippingAddress && typeof order.shippingAddress === "object" && order.shippingAddress.mobile
+    ? order.shippingAddress
+    : null;
+}
+
 function getCustomerName(order, user) {
   if (user?.username) return user.username;
+  const addr = getAddressObject(order);
+  if (addr?.firstName) return [addr.firstName, addr.lastName].filter(Boolean).join(" ").trim();
   if (order?.guestAddress?.fullName) return order.guestAddress.fullName;
   return "Customer";
 }
 
 function getCustomerEmail(order, user) {
   if (user?.email) return user.email;
+  const addr = getAddressObject(order);
+  if (addr?.email) return addr.email;
   if (order?.guestAddress?.email) return order.guestAddress.email;
   return "";
 }
 
 function getCustomerMobile(order, user) {
   if (user?.mobile) return user.mobile;
+  const addr = getAddressObject(order);
+  if (addr?.mobile) return addr.mobile;
   if (order?.guestAddress?.mobileNumber) return order.guestAddress.mobileNumber;
   return "";
 }
@@ -238,27 +251,33 @@ function buildOrderNotification(order, status, type) {
 }
 
 async function getRecipientForOrder(order) {
-  if (order?.userId && typeof order.userId === "object") {
-    return {
-      email: getCustomerEmail(order, order.userId),
-      mobile: getCustomerMobile(order, order.userId),
-      name: getCustomerName(order, order.userId),
-    };
-  }
+  const userObj =
+    order?.userId && typeof order.userId === "object"
+      ? order.userId
+      : order?.userId
+      ? await User.findById(order.userId).select("username email mobile")
+      : null;
 
-  if (order?.userId) {
-    const user = await User.findById(order.userId).select("username email mobile");
-    return {
-      email: getCustomerEmail(order, user),
-      mobile: getCustomerMobile(order, user),
-      name: getCustomerName(order, user),
-    };
+  let addrMobile = getAddressObject(order)?.mobile || "";
+  let addrEmail = getAddressObject(order)?.email || "";
+  let addrName = "";
+
+  if (!addrMobile && order?.shippingAddress && typeof order.shippingAddress !== "object") {
+    const addrDoc = await Address.findById(order.shippingAddress)
+      .select("firstName lastName email mobile")
+      .lean()
+      .catch(() => null);
+    if (addrDoc) {
+      addrMobile = addrDoc.mobile || "";
+      addrEmail = addrDoc.email || "";
+      addrName = [addrDoc.firstName, addrDoc.lastName].filter(Boolean).join(" ").trim();
+    }
   }
 
   return {
-    email: getCustomerEmail(order),
-    mobile: getCustomerMobile(order),
-    name: getCustomerName(order),
+    email: getCustomerEmail(order, userObj) || addrEmail,
+    mobile: getCustomerMobile(order, userObj) || addrMobile,
+    name: getCustomerName(order, userObj) || addrName || "Customer",
   };
 }
 
@@ -284,7 +303,9 @@ async function updateNotificationResult(orderId, eventKey, result) {
 }
 
 async function notifyOrderEventInternal(orderId, { type = "status", status = "pending" } = {}) {
-  const order = await Order.findById(orderId).populate("userId", "username email mobile isAdmin");
+  const order = await Order.findById(orderId)
+    .populate("userId", "username email mobile isAdmin")
+    .populate("shippingAddress", "firstName lastName email mobile");
   if (!order) {
     return { success: false, skipped: false, message: "Order not found" };
   }
