@@ -1349,7 +1349,7 @@ return (
         {/* Left Column */}
         <div className="lg:col-span-2 space-y-5 sm:space-y-6">
           {/* Delivery Address Section */}
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-4 sm:p-6">
+          <div id="checkout-address-section" className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-4 sm:p-6 scroll-mt-24">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-orange-500" />
@@ -2274,6 +2274,27 @@ return (
               <p className="text-sm font-medium text-gray-900 dark:text-white">{deliveryDate}</p>
             </div>
 
+            {!selectedAddress && cartItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (addresses.length === 0) {
+                    setShowAddressModal(true);
+                  } else {
+                    document.getElementById("checkout-address-section")?.scrollIntoView({ behavior: "smooth" });
+                  }
+                }}
+                className="w-full mt-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-left text-xs font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-2 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition cursor-pointer"
+              >
+                <MapPin className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {addresses.length === 0
+                    ? "Delivery address missing — click here to add your address and place this order."
+                    : "Please select a delivery address above to enable Place Order."}
+                </span>
+              </button>
+            )}
+
             <button
               onClick={handlePayment}
               disabled={
@@ -2290,6 +2311,11 @@ return (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
                   Processing...
+                </>
+              ) : !selectedAddress && cartItems.length > 0 ? (
+                <>
+                  <MapPin className="w-5 h-5" />
+                  {addresses.length === 0 ? "Add Delivery Address First" : "Select Delivery Address First"}
                 </>
               ) : paymentMethod === "cod" ? (
                 <>
@@ -2537,6 +2563,8 @@ return (
         >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
+          ) : !selectedAddress && cartItems.length > 0 ? (
+            <span>Add Address</span>
           ) : paymentMethod === "cod" ? (
             <span>Place Order</span>
           ) : paymentMethod === "wallet" ? (
