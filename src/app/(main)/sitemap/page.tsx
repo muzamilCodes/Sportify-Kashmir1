@@ -114,7 +114,7 @@ export default function SitemapPage() {
           { name: "Shopping Cart", href: "/cart" },
           { name: "Checkout", href: "/checkout" },
           { name: "Transactions & Wallet", href: "/transactions" },
-          { name: "Refunds & Returns", href: "/efunds" },
+          { name: "Sportify Pay & E-Funds Wallet", href: "/efunds" },
           { name: "Notifications", href: "/notifications" },
           { name: "Order Confirmation", href: "/order-success" },
           { name: "Payment Confirmation", href: "/payment-success" },
@@ -145,9 +145,7 @@ export default function SitemapPage() {
           { name: "Exchange Policy", href: "/exchange-policy" },
           { name: "Cancellation Policy", href: "/cancellation-policy" },
           { name: "Privacy Policy", href: "/privacy-policy" },
-          { name: "Privacy Summary", href: "/privacy" },
           { name: "Terms & Conditions", href: "/terms-conditions" },
-          { name: "Terms Summary", href: "/terms" },
         ],
       },
       {

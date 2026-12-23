@@ -307,11 +307,11 @@ export default function RegisterPage() {
               />
               <label htmlFor="terms" className="text-[11px] text-gray-600 dark:text-gray-400">
                 I agree to the{" "}
-                <Link href="/terms" className="text-orange-600 dark:text-orange-400 font-semibold hover:underline">
+                <Link href="/terms-conditions" className="text-orange-600 dark:text-orange-400 font-semibold hover:underline">
                   Terms of Service
                 </Link>{" "}
                 and{" "}
-                <Link href="/privacy" className="text-orange-600 dark:text-orange-400 font-semibold hover:underline">
+                <Link href="/privacy-policy" className="text-orange-600 dark:text-orange-400 font-semibold hover:underline">
                   Privacy Policy
                 </Link>
               </label>

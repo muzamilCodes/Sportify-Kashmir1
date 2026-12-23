@@ -112,6 +112,25 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/privacy',
+        destination: '/privacy-policy',
+        permanent: true,
+      },
+      {
+        source: '/terms',
+        destination: '/terms-conditions',
+        permanent: true,
+      },
+      {
+        source: '/admin/products/add',
+        destination: '/admin/products/new',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     if (isDev) {
       return [
@@ -128,7 +147,7 @@ const nextConfig = {
     }
 
     const scriptSource =
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.razorpay.com https://*.razorpay.com https://pay.google.com https://accounts.google.com";
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.razorpay.com https://*.razorpay.com https://pay.google.com https://accounts.google.com https://www.googletagmanager.com https://*.googletagmanager.com";
 
     return [
       {
@@ -175,7 +194,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               "img-src 'self' data: blob: https: http: http://localhost:4000 http://127.0.0.1:4000 https://res.cloudinary.com https://sportify-kashmir1.onrender.com https://images.unsplash.com https://plus.unsplash.com https://cdn.razorpay.com https://*.razorpay.com",
-              "connect-src 'self' http://localhost:4000 http://127.0.0.1:4000 ws: wss: https://sportify-kashmir1.onrender.com https://api.postalpincode.in https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://*.razorpay.com https://pay.google.com https://accounts.google.com https://www.google.com https://nominatim.openstreetmap.org",
+              "connect-src 'self' http://localhost:4000 http://127.0.0.1:4000 ws: wss: https://sportify-kashmir1.onrender.com https://api.postalpincode.in https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://*.razorpay.com https://pay.google.com https://accounts.google.com https://www.google.com https://nominatim.openstreetmap.org https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
               "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com https://pay.google.com https://accounts.google.com https://www.google.com https:",
               "form-action 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com https:",
               process.env.NODE_ENV === 'production' ? 'upgrade-insecure-requests' : '',

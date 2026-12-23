@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Poppins, Inter } from "next/font/google";
 import Footer from "@/components/shared/Footer";
 import Header from "@/components/shared/Header";
@@ -20,6 +21,7 @@ const inter = Inter({
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sportify-kashmir1.vercel.app";
+const GA_ID = (process.env.NEXT_PUBLIC_GA_ID || "G-MSCQX9L6DD").trim();
 
 /* ─── SEO & PWA Metadata ───────────────────────────────────────── */
 export const metadata: Metadata = {
@@ -189,7 +191,17 @@ export default function RootLayout({
           </main>
           <Footer />
         </ClientProviders>
-
+        {GA_ID ? (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`}
+              strategy="afterInteractive"
+            />
+            <Script id="google-analytics" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(GA_ID)});`}
+            </Script>
+          </>
+        ) : null}
       </body>
     </html>
   );
