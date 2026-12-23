@@ -78,7 +78,7 @@ function PaymentSuccessContent() {
         {orderId && <LiveOrderTracker orderId={orderId} initialOrder={order} showProducts showHistory />}
 
         <p className="text-center text-xs text-zinc-600 dark:text-zinc-400">
-          Need help? Email <a href="mailto:sportify68@gmail.com" className="text-orange-600 font-semibold hover:underline">sportify68@gmail.com</a> or call +91 9682645127.
+          Need help? Email <a href="mailto:sportifykashmir68@gmail.com" className="text-orange-600 font-semibold hover:underline">sportifykashmir68@gmail.com</a> or call +91 9682645127.
         </p>
       </div>
     </div>

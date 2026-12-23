@@ -40,7 +40,7 @@ interface StoreSettings {
 
 const DEFAULT_SETTINGS: StoreSettings = {
   siteName: "Sportify Kashmir",
-  siteEmail: "sportify68@gmail.com",
+  siteEmail: "sportifykashmir68@gmail.com",
   sitePhone: "+91 9682645127",
   siteAddress: "Handwara, Qalamabad, Kashmir 193221",
   currency: "INR",

@@ -74,7 +74,7 @@ export default function ReturnPolicyPage() {
             <div className="bg-gray-50 rounded-xl p-4">
               <h3 className="font-semibold text-gray-900 mb-2">How to Return an Item?</h3>
               <ol className="space-y-2 list-decimal list-inside text-gray-600">
-                <li>Contact our support team at sportify68@gmail.com</li>
+                <li>Contact our support team at sportifykashmir68@gmail.com</li>
                 <li>Provide your order ID and reason for return</li>
                 <li>Pack the item securely in original packaging</li>
                 <li>Ship the item back to our address</li>

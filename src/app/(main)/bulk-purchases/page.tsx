@@ -175,8 +175,8 @@ export default function BulkPurchasesPage() {
             <a href="tel:+919682645127" className="flex items-center gap-2 hover:text-orange-600">
               <Phone className="w-4 h-4 text-orange-500" /> +91 9682645127
             </a>
-            <a href="mailto:sportify68@gmail.com" className="flex items-center gap-2 hover:text-orange-600">
-              <Mail className="w-4 h-4 text-orange-500" /> sportify68@gmail.com
+            <a href="mailto:sportifykashmir68@gmail.com" className="flex items-center gap-2 hover:text-orange-600">
+              <Mail className="w-4 h-4 text-orange-500" /> sportifykashmir68@gmail.com
             </a>
           </div>
         </div>

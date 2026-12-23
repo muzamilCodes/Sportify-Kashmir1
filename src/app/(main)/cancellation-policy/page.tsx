@@ -36,7 +36,7 @@ export default function CancellationPolicyPage() {
 
             <div className="bg-gray-50 rounded-xl p-4">
               <h3 className="font-semibold text-gray-900 mb-2">How to Cancel?</h3>
-              <p className="text-gray-600">Contact our support team at <strong>sportify68@gmail.com</strong> with your order ID</p>
+              <p className="text-gray-600">Contact our support team at <strong>sportifykashmir68@gmail.com</strong> with your order ID</p>
             </div>
           </div>
         </div>

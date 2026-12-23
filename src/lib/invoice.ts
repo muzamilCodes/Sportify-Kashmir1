@@ -303,7 +303,7 @@ export function generateAndDownloadInvoice(order: InvoiceOrder): "opened" | "dow
     <div>
       <h1 class="brand-title">SPORTIFY KASHMIR</h1>
       <div class="brand-subtitle">Handwara, Qalamabad, Kashmir 193221</div>
-      <div class="brand-subtitle">sportify68@gmail.com | +91 96826 45127</div>
+      <div class="brand-subtitle">sportifykashmir68@gmail.com | +91 96826 45127</div>
     </div>
     <div class="invoice-badge">
       <span class="badge">TAX INVOICE</span>
@@ -387,7 +387,7 @@ export function generateAndDownloadInvoice(order: InvoiceOrder): "opened" | "dow
 
   <div class="footer">
     <p>Thank you for shopping with <strong>Sportify Kashmir</strong>!</p>
-    <p>7-Day Return &amp; Replacement Policy applies from delivery date. Support: <strong>sportify68@gmail.com</strong></p>
+    <p>7-Day Return &amp; Replacement Policy applies from delivery date. Support: <strong>sportifykashmir68@gmail.com</strong></p>
   </div>
 
   <script>

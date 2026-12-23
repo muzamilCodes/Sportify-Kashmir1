@@ -3038,7 +3038,7 @@ function ProfileContent() {
                       </div>
                       <div className="py-2 flex justify-between items-center">
                         <span className="text-gray-600 dark:text-gray-400 font-semibold">Linked Email:</span>
-                        <span className="font-bold text-gray-900 dark:text-white truncate max-w-[200px]">{user?.email || "warmuzamil68@gmail.com"}</span>
+                        <span className="font-bold text-gray-900 dark:text-white truncate max-w-[200px]">{user?.email || "Not available"}</span>
                       </div>
                       <div className="py-2 flex justify-between items-center">
                         <span className="text-gray-600 dark:text-gray-400 font-semibold">KYC Status:</span>

@@ -87,7 +87,7 @@ export default function ContactPage() {
     {
       icon: <Mail className="w-6 h-6" />,
       title: "Email Us",
-      details: ["sportify68@gmail.com", "support@sportifykashmir.com"],
+      details: ["sportifykashmir68@gmail.com", "support@sportifykashmir.com"],
       color: "from-blue-500 to-indigo-500",
     },
     {
@@ -351,7 +351,7 @@ export default function ContactPage() {
                   <Phone className="w-5 h-5" />
                 </a>
                 <a
-                  href="mailto:sportify68@gmail.com"
+                  href="mailto:sportifykashmir68@gmail.com"
                   aria-label="Email Sportify Kashmir"
                   className="w-12 h-12 bg-gradient-to-r from-sky-500 to-blue-600 rounded-full flex items-center justify-center text-white hover:scale-110 transition"
                 >
@@ -381,7 +381,7 @@ export default function ContactPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <Mail className="w-5 h-5 text-orange-500" />
-                  <p className="text-gray-600 text-sm">sportify68@gmail.com</p>
+                  <p className="text-gray-600 text-sm">sportifykashmir68@gmail.com</p>
                 </div>
               </div>
               <div className="bg-white rounded-xl p-4">

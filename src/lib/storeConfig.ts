@@ -7,7 +7,7 @@ export const STORE_CONFIG = {
   addressShort: "Main Market Qalamabad, Handwara, Kashmir 193221",
   phoneDisplay: "+91 9682645127",
   whatsappNumber: "919682645127",
-  email: "sportify68@gmail.com",
+  email: "sportifykashmir68@gmail.com",
   // Replace /hero-banner-*.webp with your workshop or custom product photos in /public/
   heroImages: {
     primary: process.env.NEXT_PUBLIC_HERO_IMAGE_1 || "/hero-banner-1.webp",

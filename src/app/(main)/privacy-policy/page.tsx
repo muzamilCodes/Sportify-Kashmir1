@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
 
             <div className="bg-gray-50 rounded-xl p-4">
               <h3 className="font-semibold text-gray-900 mb-2">Contact Us</h3>
-              <p className="text-gray-600">If you have questions about this Privacy Policy, please contact us at: <strong>sportify68@gmail.com</strong></p>
+              <p className="text-gray-600">If you have questions about this Privacy Policy, please contact us at: <strong>sportifykashmir68@gmail.com</strong></p>
             </div>
           </div>
         </div>

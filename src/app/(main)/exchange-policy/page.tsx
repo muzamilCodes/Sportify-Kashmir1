@@ -47,7 +47,7 @@ export default function ExchangePolicyPage() {
             <div className="bg-gray-50 rounded-xl p-4">
               <h3 className="font-semibold text-gray-900 mb-2">How to Exchange?</h3>
               <ol className="space-y-2 list-decimal list-inside text-gray-600">
-                <li>Contact us at sportify68@gmail.com within 7 days</li>
+                <li>Contact us at sportifykashmir68@gmail.com within 7 days</li>
                 <li>Provide your order ID and exchange request</li>
                 <li>Ship the product back to our Handwara store</li>
                 <li>Once received, we'll ship the exchanged product</li>
