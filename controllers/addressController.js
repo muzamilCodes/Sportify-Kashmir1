@@ -200,19 +200,26 @@ exports.getUserAddresses = async (req, res) => {
   try {
     const userId = req.userId;
 
-    const addresses = await Address.find({ userId });
+    const addresses = await Address.find({ userId }).sort({ isDefault: -1, createdAt: -1 });
 
-    // Transform addresses to match frontend interface
-    const transformedAddresses = addresses.map(addr => ({
+    // Transform addresses to match frontend interfaces (both checkout/address & legacy keys)
+    const transformedAddresses = addresses.map((addr) => ({
       _id: addr._id,
-      fullName: `${addr.firstName} ${addr.lastName}`.trim(),
-      mobileNumber: addr.mobile,
-      street: addr.street,
-      city: addr.city,
-      state: addr.state,
-      country: addr.country,
-      postalCode: addr.pincode,
-      isDefault: false, // You can add isDefault field to Address model if needed
+      firstName: addr.firstName || "",
+      lastName: addr.lastName || "",
+      fullName: `${addr.firstName || ""} ${addr.lastName || ""}`.trim(),
+      mobile: addr.mobile || "",
+      mobileNumber: addr.mobile || "",
+      street: addr.street || "",
+      city: addr.city || "",
+      district: addr.district || addr.city || "",
+      state: addr.state || "",
+      country: addr.country || "India",
+      pincode: addr.pincode || "",
+      postalCode: addr.pincode || "",
+      landmark: addr.landmark || "",
+      addressType: addr.addressType || "home",
+      isDefault: Boolean(addr.isDefault),
     }));
 
     if (transformedAddresses.length > 0) {
