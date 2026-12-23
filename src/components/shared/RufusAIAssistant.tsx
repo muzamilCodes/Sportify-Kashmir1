@@ -138,17 +138,19 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
   const [dbProducts, setDbProducts] = useState<DbProduct[]>([]);
   const [blogGuides, setBlogGuides] = useState<BlogSummary[]>([]);
   const [codFee, setCodFee] = useState<number>(0);
+  const [aiBadgeLabel, setAiBadgeLabel] = useState<string>("AI");
+  const [fullAiEnabled, setFullAiEnabled] = useState<boolean>(false);
 
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "init",
       sender: "rufus",
-      text: `Salaam! I am **Sportify Assistant**, trained on our live Handwara inventory, Kashmir willow bat specs, sizing, care guides, delivery, and orders.\n\nAsk me anything — e.g. *"Best leather bat under ₹2500"*, *"Bat size for 5'8\" player"*, *"How to knock in a bat"*, or *"COD & delivery time"*.`,
+      text: `Salaam! I am **Sportify AI**, your smart assistant for **Sportify Kashmir (Handwara)**.\n\nSay **hello**, ask **anything** in English or Hinglish — cricket & sports tips, live product recommendations, sizing, bat care, delivery, COD, returns, or your order status!`,
       followUps: [
-        "Best bat for leather ball",
+        "Hello! How are you?",
+        "Best bat under ₹2500",
         "Kashmir vs English Willow",
-        "Bat size & weight guide",
-        "Shipping, COD & returns",
+        "Mera order kahan hai?",
       ],
       actions: [
         { label: "Take Bat Finder Quiz", href: "/bat-finder" },
@@ -170,12 +172,18 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
     let active = true;
     const loadStoreKnowledge = async () => {
       try {
-        const [prodRes, settingRes, postRes] = await Promise.all([
+        const [prodRes, settingRes, postRes, aiStatusRes] = await Promise.all([
           fetch(`${API_URL}/product/getAll?limit=200`).then((r) => r.json()).catch(() => null),
           fetch(`${API_URL}/admin/public/settings`).then((r) => r.json()).catch(() => null),
           fetch(`${API_URL}/posts/getAll`).then((r) => r.json()).catch(() => null),
+          fetch(`${API_URL}/assistant/status`).then((r) => r.json()).catch(() => null),
         ]);
         if (!active) return;
+
+        if (aiStatusRes?.success && aiStatusRes.data) {
+          setFullAiEnabled(Boolean(aiStatusRes.data.fullAiEnabled));
+          setAiBadgeLabel(aiStatusRes.data.fullAiEnabled ? "AI" : "Smart AI");
+        }
 
         if (settingRes?.success && settingRes.data) {
           if (typeof settingRes.data.codFee === "number") {
@@ -253,6 +261,15 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
   const toggleVoiceInput = () => {
     if (isListening) {
       recognitionRef.current?.stop();
@@ -319,11 +336,12 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
       {
         id: Date.now().toString(),
         sender: "rufus",
-        text: "Chat cleared. Ask me about Kashmir willow bats, sizes, care, delivery, or track your order!",
+        text: "Chat cleared! Say **hello** or ask me anything — cricket bats, sizes, sports tips, delivery, COD, or your order status.",
         followUps: [
+          "Hello! Kaise ho?",
           "Best bat under ₹2500",
           "Leather vs Tennis ball bat",
-          "Track my order & returns",
+          "Mera order kahan hai?",
         ],
       },
     ]);
@@ -390,9 +408,17 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
     router.push(href);
   };
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const query = (textToSend ?? input).trim();
-    if (!query) return;
+    if (!query || isTyping) return;
+
+    const historyPayload = messages
+      .filter((m) => m.id !== "init")
+      .slice(-10)
+      .map((m) => ({
+        role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+        content: m.text,
+      }));
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -405,366 +431,159 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
     if (!textToSend) setInput("");
     setIsTyping(true);
 
-    setTimeout(() => {
-      const lower = query.toLowerCase();
-      const budgetMax = extractBudgetMax(lower);
-      let replyText = "";
-      let products: RecommendedProduct[] | undefined;
-      let actions: ActionLink[] | undefined;
-      let followUps: string[] = [];
-      let comparison: Message["comparison"] | undefined;
+    // 1. Primary path: call backend conversational AI (/assistant/chat)
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
 
-      // 1. Greeting / Capabilities
-      if (/^(hi|hello|hey|salaam|assalam|salam|namaste|help|start)\b/i.test(lower)) {
-        replyText =
-          "Wa Alaikum Assalam! Here is how I can help you right away:\n• **Bat & Gear Finder** by ball type, height, weight, or budget (e.g. *'bat under ₹2000'*)\n• **Bat Care** (knocking-in, oiling, moisture storage)\n• **Delivery, COD & UPI** checks + live order tracking\n• **10% Combo Bundles** & **Academy Wholesale**";
-        followUps = [
-          "Best bat under ₹2500",
-          "Kashmir vs English Willow",
-          "How to knock in a bat",
-          "Shipping & COD fee",
-        ];
-        actions = [
-          { label: "Open Bat Finder Quiz", href: "/bat-finder" },
-          { label: "Shop All Products", href: "/products" },
-        ];
-      }
-      // 2. Kashmir vs English Willow
-      else if (
-        lower.includes("kashmir vs english") ||
-        lower.includes("english willow") ||
-        lower.includes("willow vs") ||
-        (lower.includes("difference") && lower.includes("willow"))
-      ) {
-        replyText =
-          "Side-by-side comparison for players choosing between **Kashmir Willow** and **English Willow**:";
-        comparison = {
-          itemA: {
-            title: "Kashmir Willow (Handwara)",
-            pros: [
-              "Denser, tougher timber built for heavy match & tennis impact",
-              "Handles Kashmir cold & damp pitch conditions reliably",
-              "Ideal for club players & all-rounders",
-              "Great value across Grade 1 / 2 / 3 clefts",
-            ],
-          },
-          itemB: {
-            title: "English Willow (Pro)",
-            pros: [
-              "Lighter natural density with crisp ping & rebound",
-              "Softer fibers tailored for season leather match balls",
-              "Requires regular knocking-in & anti-scuff sheet care",
-              "Higher tournament price bracket",
-            ],
-          },
-        };
-        products = matchDbProducts(["willow", "bat", "cricket"], 2, budgetMax);
-        actions = [{ label: "Compare Saved Products", href: "/compare" }];
-        followUps = [
-          "Leather ball vs heavy tennis bat",
-          "Bat size & weight guide",
-          "How to knock in & oil a bat",
-        ];
-      }
-      // 3. Leather vs Tennis Ball Bats
-      else if (
-        (lower.includes("leather") && lower.includes("tennis")) ||
-        lower.includes("heavy tennis") ||
-        lower.includes("soft tennis")
-      ) {
-        replyText = "Choosing between a **Leather Ball** and **Tennis Ball** Kashmir Willow blade:";
-        comparison = {
-          itemA: {
-            title: "Leather Ball Bat",
-            pros: [
-              "Double-pressed dense face to withstand 156g cork/leather balls",
-              "Thick 38–42mm edges + pronounced spine",
-              "Needs 4,000–6,000 mallet knocks before match play",
-            ],
-          },
-          itemB: {
-            title: "Heavy / Soft Tennis Bat",
-            pros: [
-              "Lighter blade scoop/profile for fast swing speed",
-              "Wider sweet spot tuned for Nivia/Cosco heavy tennis",
-              "Ready to play quickly with minimal knocking",
-            ],
-          },
-        };
-        const kw = lower.includes("tennis") ? ["tennis", "bat", "willow"] : ["leather", "bat", "willow"];
-        products = matchDbProducts(kw, 3, budgetMax);
-        actions = [{ label: "Take 60s Bat Finder Quiz", href: "/bat-finder" }];
-        followUps = ["Bat size for my height", "Custom name on bat (+₹199)"];
-      }
-      // 4. Size, Age, Height & Weight / Handle Guide
-      else if (
-        lower.includes("size") ||
-        lower.includes("height") ||
-        lower.includes("age") ||
-        lower.includes("weight") ||
-        lower.includes("harrow") ||
-        lower.includes("short handle") ||
-        lower.includes("long handle") ||
-        lower.includes("grains") ||
-        lower.includes("grade") ||
-        lower.includes("gram")
-      ) {
-        replyText =
-          "**Cricket Bat Size, Height & Weight Guide:**\n• **Size 4–5 (Age 8–11 | 4'6\"–5'0\"):** ~850g–980g\n• **Size 6 (Age 11–13 | 5'0\"–5'3\"):** ~980g–1050g\n• **Harrow (Age 12–14 | 5'3\"–5'6\"):** ~1060g–1120g\n• **Short Handle / SH (5'6\"–6'1\"):** Standard adult — Light `1140g–1170g`, Balanced `1180g–1220g`, Power `1230g+`\n• **Long Handle / LH (6'1\"+):** Extra 1-inch cane reach.\n\n**Grades:** Grade 1 has straight clean 7–10+ grains & minimal blemish; Grade 2/3 offer the same durable willow punch at lower prices.";
-        products = matchDbProducts(["bat", "willow", "cricket"], 2, budgetMax);
-        actions = [
-          { label: "Bat Finder Quiz", href: "/bat-finder" },
-          { label: "View Size Guide", href: "/size-guide" },
-        ];
-        followUps = ["How to knock in & oil a bat?", "Show Kashmir Willow bats"];
-      }
-      // 5. Bat Care: Knocking, Oiling, Storing
-      else if (
-        lower.includes("knock") ||
-        lower.includes("oil") ||
-        lower.includes("linseed") ||
-        lower.includes("care") ||
-        lower.includes("maintain") ||
-        lower.includes("crack") ||
-        lower.includes("toe guard") ||
-        lower.includes("store")
-      ) {
-        replyText =
-          "**Kashmir Willow Bat Care Steps:**\n1. **Oiling:** Apply 1–2 teaspoons of *raw linseed oil* lightly on face, edges, and back (avoiding the splice & labels). Let dry horizontally for 24 hrs.\n2. **Knocking-In:** Gently tap edges, toe, and face with a wooden bat mallet for ~45–60 mins total over 2–3 days before hitting hard leather balls.\n3. **Protection:** Fit an anti-scuff sheet + rubber **toe guard** to block damp pitch moisture.\n4. **Storage:** Store flat or upright in a cool dry room — never inside a hot car trunk or damp shed.";
-        const carePost = blogGuides.find((b) =>
-          /knock|oil|care|bat|willow|maint/i.test(b.postTitle || "")
-        );
-        actions = [
-          ...(carePost
-            ? [{ label: `Read: ${carePost.postTitle.slice(0, 28)}...`, href: `/blog/${carePost._id}` }]
-            : []),
-          { label: "All Care & Maintenance Guides", href: "/blog" },
-        ];
-        followUps = ["Show Combo Kits (Bat + Toe Guard)", "Best leather ball bat"];
-      }
-      // 6. Customization (Name / Sticker +₹199)
-      else if (
-        lower.includes("custom") ||
-        lower.includes("name") ||
-        lower.includes("sticker") ||
-        lower.includes("print")
-      ) {
-        replyText =
-          "**Custom Bat Name / Sticker Add-On (+₹199):**\nOn eligible cricket bats, open any bat's product page and enter your **Custom Name (up to 24 characters)** before tapping *Add to Cart*. Our Handwara workshop applies it before dispatch.";
-        products = matchDbProducts(["bat", "willow"], 2, budgetMax);
-        followUps = ["Build 10% Combo Bundle", "Delivery time for custom bats"];
-      }
-      // 7. Combo Bundles & Kits
-      else if (
-        lower.includes("bundle") ||
-        lower.includes("combo") ||
-        lower.includes("kit")
-      ) {
-        replyText =
-          "**Complete Match Kit Combo (Save 10%):**\nPick any in-stock Kashmir Willow bat and pair it with a Grip, Match Ball, and Toe Guard in our Bundle Builder for an automatic **10% combo savings**.";
-        actions = [{ label: "Open Combo Bundle Builder", href: "/bundles" }];
-        products = matchDbProducts(["bat", "ball", "grip", "kit"], 3, budgetMax);
-        followUps = ["Show today's deals", "Shipping & COD policy"];
-      }
-      // 8. Wholesale / Academies / Bulk
-      else if (
-        lower.includes("wholesale") ||
-        lower.includes("bulk") ||
-        lower.includes("academy") ||
-        lower.includes("school") ||
-        lower.includes("club") ||
-        lower.includes("team")
-      ) {
-        replyText =
-          "**Academy, School & Club Wholesale:**\nWe supply bulk Kashmir Willow bats, match balls, stumps, and team jerseys across Kashmir & India with volume pricing.";
-        actions = [
-          { label: "Open Wholesale Enquiry", href: "/wholesale" },
-          {
-            label: "WhatsApp Bulk Desk",
-            href: buildWhatsAppUrl("Assalamu Alaikum! I need academy/school bulk wholesale pricing."),
-            external: true,
-          },
-        ];
-        followUps = ["Show cricket bats", "Delivery times"];
-      }
-      // 9. Orders, Tracking, Returns, Invoice
-      else if (
-        lower.includes("track") ||
-        lower.includes("order") ||
-        lower.includes("return") ||
-        lower.includes("replace") ||
-        lower.includes("refund") ||
-        lower.includes("cancel") ||
-        lower.includes("invoice") ||
-        lower.includes("bill")
-      ) {
-        replyText =
-          "**Orders, Tracking & 7-Day Replacement Policy:**\n• **Live Tracking & Invoice:** Open **My Orders** to track dispatch status in real time and download your order invoice.\n• **Returns:** Covered by our **7-Day Replacement Guarantee** on unused items in original packaging.\n• **Cancellation:** Eligible pending orders can be cancelled straight from your order details page.";
-        actions = [
-          { label: "Track My Orders", href: "/orders" },
-          { label: "7-Day Return Policy", href: "/return-policy" },
-        ];
-        followUps = ["Delivery times & COD fee", "Chat on WhatsApp"];
-      }
-      // 10. Delivery, Shipping, Pincode, COD & UPI Payments
-      else if (
-        lower.includes("srinagar") ||
-        lower.includes("handwara") ||
-        lower.includes("delivery") ||
-        lower.includes("pincode") ||
-        lower.includes("shipping") ||
-        lower.includes("cod") ||
-        lower.includes("cash") ||
-        lower.includes("upi") ||
-        lower.includes("razorpay") ||
-        lower.includes("gpay") ||
-        lower.includes("phonepe") ||
-        lower.includes("paytm") ||
-        lower.includes("payment")
-      ) {
-        const codLine =
-          codFee > 0
-            ? `Cash on Delivery (COD, ₹${codFee} handling fee)`
-            : "Cash on Delivery (COD, no extra fee)";
-        replyText = `**Shipping & Payment Info (${STORE_CONFIG.dispatchOrigin}):**\n• **Kashmir Valley:** 1–3 Business Days.\n• **Jammu Region:** 2–4 Business Days.\n• **Rest of India:** 4–7 Business Days.\n• **Payments:** ${codLine}, UPI (Google Pay, PhonePe, Paytm), Cards & Wallet.`;
-        actions = [
-          { label: "View Shipping Policy", href: "/shipping-policy" },
-          { label: "Go to Cart", href: "/cart" },
-        ];
-        followUps = ["Track my order", "Show deals under ₹2000"];
-      }
-      // 11. Deals, Coupons, Spin & Win
-      else if (
-        lower.includes("deal") ||
-        lower.includes("discount") ||
-        lower.includes("offer") ||
-        lower.includes("sale") ||
-        lower.includes("coupon") ||
-        lower.includes("spin") ||
-        lower.includes("cheap") ||
-        lower.includes("sasta")
-      ) {
-        const discounted = dbProducts.filter((p) => {
-          const matchesBudget = budgetMax ? getFinalPrice(p) <= budgetMax : true;
-          return matchesBudget && (p.discount || 0) > 0;
-        });
-        replyText = budgetMax
-          ? `Here are live discounted items under **₹${budgetMax.toLocaleString("en-IN")}**:`
-          : "Here are live discounted products currently in stock (plus try our **Spin & Win** reward button or **10% Combo Bundles**!):";
-        products = (discounted.length > 0 ? discounted : dbProducts)
-          .slice(0, 3)
-          .map((p) => {
-            const pricing = calculateProductPricing(p.price, p.discount);
-            return {
-              id: p._id,
-              name: p.name,
-              price: pricing.finalPrice,
-              originalPrice: pricing.isDiscounted ? pricing.originalPrice : undefined,
-              tag: pricing.isDiscounted ? `-${pricing.discountPercent}%` : "Deal",
-              image: resolveProductImage(p),
-              specs: p.subcategory || "In Stock",
-            };
-          });
-        actions = [
-          { label: "Explore All Deals", href: "/sale" },
-          { label: "Build Combo Bundle (10% Off)", href: "/bundles" },
-        ];
-        followUps = ["Show Kashmir Willow bats", "Delivery timelines"];
-      }
-      // 12. Human Support / Contact / WhatsApp
-      else if (
-        lower.includes("whatsapp") ||
-        lower.includes("phone") ||
-        lower.includes("call") ||
-        lower.includes("contact") ||
-        lower.includes("human") ||
-        lower.includes("agent") ||
-        lower.includes("support")
-      ) {
-        replyText =
-          "You can reach our Handwara team directly on **WhatsApp (+91 9682645127)** or via our Contact page for instant bat photos, custom sizing, or order assistance.";
-        actions = [
-          {
-            label: "Chat on WhatsApp (+91 9682645127)",
-            href: buildWhatsAppUrl("Assalamu Alaikum Sportify Kashmir! Need help from Sportify Assistant."),
-            external: true,
-          },
-          { label: "Contact Page", href: "/contact" },
-        ];
-        followUps = ["Shipping & COD info", "Track my order"];
-      }
-      // 13. Budget or Category/Catalog Keyword Match (handles "bat under 2000", "gym", "football", "badminton", "shoes", etc.)
-      else {
-        const stopWords = new Set([
-          "show",
-          "me",
-          "best",
-          "for",
-          "the",
-          "and",
-          "with",
-          "under",
-          "below",
-          "above",
-          "from",
-          "want",
-          "need",
-          "buy",
-          "price",
-          "chahiye",
-          "kaunsa",
-          "hai",
-          "in",
-          "of",
-          "to",
-          "a",
-        ]);
-        const tokens = lower
-          .replace(/[^\w\s]/g, " ")
-          .split(/\s+/)
-          .filter((w) => w.length >= 2 && !stopWords.has(w) && !/^\d+$/.test(w));
+      const res = await fetch(`${API_URL}/assistant/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ message: query, history: historyPayload }),
+        signal: AbortSignal.timeout(15_000),
+      });
 
-        products = matchDbProducts(tokens.length > 0 ? tokens : [lower], 3, budgetMax);
-
-        if (budgetMax && products.length > 0) {
-          replyText = `Here are the best in-stock matches under **₹${budgetMax.toLocaleString("en-IN")}** for *"${query}"*:`;
-        } else if (products.length > 0) {
-          replyText = `Here are matching in-stock items from our live catalog for **"${query}"**:`;
-        } else {
-          replyText = `I couldn't find an exact in-stock match for **"${query}"**${
-            budgetMax ? ` under ₹${budgetMax.toLocaleString("en-IN")}` : ""
-          }. Browse our full catalog or chat with our Handwara team on WhatsApp:`;
-          actions = [
-            { label: "Browse All Products", href: "/products" },
-            {
-              label: "Ask on WhatsApp",
-              href: buildWhatsAppUrl(`Assalamu Alaikum! Looking for: ${query}`),
-              external: true,
-            },
-          ];
+      if (res.ok) {
+        const json = await res.json();
+        const ai = json?.data;
+        if (json?.success && ai?.reply) {
+          if (typeof ai.fullAiEnabled === "boolean") {
+            setFullAiEnabled(ai.fullAiEnabled);
+            setAiBadgeLabel(ai.fullAiEnabled ? "AI" : "Smart AI");
+          }
+          const products: RecommendedProduct[] | undefined = Array.isArray(ai.products) && ai.products.length > 0
+            ? ai.products.map((p: RecommendedProduct) => ({
+                ...p,
+                image: resolveProductImage(p.image),
+              }))
+            : undefined;
+          const botMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            sender: "rufus",
+            text: ai.reply,
+            comparison: ai.comparison,
+            products,
+            actions: Array.isArray(ai.actions) && ai.actions.length > 0 ? ai.actions : undefined,
+            followUps: Array.isArray(ai.followUps) ? ai.followUps : [],
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          };
+          setMessages((prev) => [...prev, botMsg]);
+          setIsTyping(false);
+          return;
         }
-
-        followUps = [
-          "Kashmir vs English Willow",
-          "Bat size & weight guide",
-          "Delivery & COD details",
-        ];
       }
+    } catch {
+      // Fall through cleanly to local offline assistant when backend is unreachable
+    }
 
-      const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: "rufus",
-        text: replyText,
-        comparison,
-        products,
-        actions,
-        followUps,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    // 2. Offline fallback if backend is unreachable
+    const lower = query.toLowerCase();
+    const budgetMax = extractBudgetMax(lower);
+    let replyText = "";
+    let products: RecommendedProduct[] | undefined;
+    let actions: ActionLink[] | undefined;
+    let followUps: string[] = [];
+    let comparison: Message["comparison"] | undefined;
+
+    if (/^(hi+|hello+|helo+|hlo+|hey+|hy+|sala+m\w*|assalam\w*|aslam\w*|aoa|namaste|good\s*(morning|afternoon|evening|night))\b/i.test(lower)) {
+      replyText = /\b(assalam\w*|aslam\w*|salam\w*|sala+m\w*|aoa)\b/i.test(lower)
+        ? "**Wa Alaikum Assalam!** 😊 Welcome to **Sportify Kashmir (Handwara)**! Ask me about bats, sizes, care, delivery, COD, or any sports question."
+        : "**Hello!** 👋 Welcome to **Sportify Kashmir (Handwara)**! Ask me about Kashmir willow bats, budget deals, bat care, delivery, COD, or your orders.";
+      followUps = ["Best bat under ₹2500", "Kashmir vs English Willow", "Shipping & COD fee"];
+      actions = [{ label: "Shop All Products", href: "/products" }];
+    } else if (/\b(how are you|kaise ho|kya haal|what'?s up)\b/i.test(lower)) {
+      replyText = "Main bilkul badhiya hoon! 😄 Bataiye aaj kis sports gear ya sawal mein madad karoon?";
+      followUps = ["Best bat under ₹2500", "All products", "Shipping & COD info"];
+    } else if (/\b(thank|thanks|shukriya|dhanyavad)\b/i.test(lower)) {
+      replyText = "Aapka bahut shukriya! 😊 Koi bhi aur help chahiye ho to pooch lena.";
+    } else if (
+      lower.includes("kashmir vs english") ||
+      lower.includes("english willow") ||
+      lower.includes("willow vs") ||
+      (lower.includes("difference") && lower.includes("willow"))
+    ) {
+      replyText = "Side-by-side comparison for players choosing between **Kashmir Willow** and **English Willow**:";
+      comparison = {
+        itemA: {
+          title: "Kashmir Willow (Handwara)",
+          pros: [
+            "Denser, tougher timber built for heavy match & tennis impact",
+            "Handles Kashmir cold & damp pitch conditions reliably",
+            "Ideal for club players & all-rounders",
+            "Great value across Grade 1 / 2 / 3 clefts",
+          ],
+        },
+        itemB: {
+          title: "English Willow (Pro)",
+          pros: [
+            "Lighter natural density with crisp ping & rebound",
+            "Softer fibers tailored for season leather match balls",
+            "Requires regular knocking-in & anti-scuff sheet care",
+            "Higher tournament price bracket",
+          ],
+        },
       };
+      products = matchDbProducts(["willow", "bat", "cricket"], 2, budgetMax);
+      actions = [{ label: "Compare Saved Products", href: "/compare" }];
+      followUps = ["Leather ball vs heavy tennis bat", "Bat size & weight guide"];
+    } else if (
+      lower.includes("size") ||
+      lower.includes("height") ||
+      lower.includes("weight") ||
+      lower.includes("grade")
+    ) {
+      replyText =
+        "**Cricket Bat Size Guide:** Size 4–5 (4'6\"–5'0\"), Size 6 (5'0\"–5'3\"), Harrow (5'3\"–5'6\"), Short Handle/SH (5'6\"–6'1\"), Long Handle/LH (6'1\"+).";
+      products = matchDbProducts(["bat", "willow", "cricket"], 2, budgetMax);
+      actions = [{ label: "Bat Finder Quiz", href: "/bat-finder" }];
+    } else if (lower.includes("knock") || lower.includes("oil") || lower.includes("care")) {
+      replyText =
+        "**Bat Care:** Apply light raw linseed oil (dry 24h), knock in edges & face for 45–60 min, fit an anti-scuff sheet + toe guard, and store in a cool dry room.";
+      const carePost = blogGuides.find((b) => /knock|oil|care|bat|willow|maint/i.test(b.postTitle || ""));
+      actions = [
+        ...(carePost ? [{ label: `Read: ${carePost.postTitle.slice(0, 28)}...`, href: `/blog/${carePost._id}` }] : []),
+        { label: "All Care Guides", href: "/blog" },
+      ];
+    } else if (lower.includes("order") || lower.includes("return") || lower.includes("refund")) {
+      replyText =
+        "Track orders & download invoices in **My Orders**. Eligible products have a **7-day replacement guarantee**, and approved refunds email a 24-hour notice.";
+      actions = [
+        { label: "My Orders", href: "/orders" },
+        { label: "Return Policy", href: "/return-policy" },
+      ];
+    } else if (lower.includes("delivery") || lower.includes("shipping") || lower.includes("cod") || lower.includes("payment")) {
+      const codLine = codFee > 0 ? `COD (₹${codFee} fee)` : "Free COD";
+      replyText = `**Shipping (${STORE_CONFIG.dispatchOrigin}):** Kashmir 1–3 days, Jammu 2–4 days, Rest of India 4–7 days. Payments: ${codLine}, UPI & Cards via Razorpay.`;
+      actions = [{ label: "Shipping Policy", href: "/shipping-policy" }];
+    } else {
+      const tokens = lower
+        .replace(/[^\w\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 2);
+      products = matchDbProducts(tokens.length > 0 ? tokens : [lower], 3, budgetMax);
+      replyText = products.length > 0
+        ? `Here are matching in-stock items for **"${query}"**:`
+        : `I'm temporarily having trouble reaching the AI server for **"${query}"**. Please try again in a moment or message our Handwara team on WhatsApp:`;
+      actions = [
+        { label: "Browse All Products", href: "/products" },
+        { label: "Ask on WhatsApp", href: buildWhatsAppUrl(`Assalamu Alaikum! Looking for: ${query}`), external: true },
+      ];
+    }
 
-      setMessages((prev) => [...prev, botMsg]);
-      setIsTyping(false);
-    }, 450);
+    const botMsg: Message = {
+      id: (Date.now() + 1).toString(),
+      sender: "rufus",
+      text: replyText,
+      comparison,
+      products,
+      actions,
+      followUps,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+
+    setMessages((prev) => [...prev, botMsg]);
+    setIsTyping(false);
   };
 
   if (!isOpen) return null;
@@ -774,7 +593,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
       className="fixed inset-0 z-[60] flex flex-col justify-end sm:items-center sm:justify-center bg-[#0F172A]/65 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Sportify Assistant Guide"
+      aria-label="Sportify AI Assistant"
     >
       <div className="bg-white dark:bg-[#0B1120] w-full sm:max-w-xl h-[100dvh] sm:h-[680px] sm:rounded-3xl flex flex-col shadow-2xl border-0 sm:border sm:border-slate-200 dark:sm:border-slate-800 overflow-hidden">
         {/* ─── Top Navy Header ─── */}
@@ -789,13 +608,13 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
                   Sportify Assistant
                 </span>
                 <span className="text-[10px] bg-[#F97316]/20 border border-[#F97316]/40 text-[#F97316] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                  Guide
+                  {aiBadgeLabel}
                 </span>
               </div>
               <span className="text-[11px] text-slate-400 block truncate">
                 {dbProducts.length > 0
-                  ? `${dbProducts.length} in-stock products indexed • Handwara`
-                  : "Handwara Sports Gear Helper"}
+                  ? `${fullAiEnabled ? "Full AI" : "Smart AI"} • ${dbProducts.length} in-stock items • Handwara`
+                  : `${fullAiEnabled ? "Full AI" : "Smart AI"} • Handwara Sports Assistant`}
               </span>
             </div>
           </div>
@@ -999,8 +818,8 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           ))}
 
           {isTyping && (
-            <div className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#131C2E] text-xs w-32 border border-slate-200 dark:border-slate-800">
-              <span className="text-[11px] font-semibold text-slate-500 mr-1">Assistant</span>
+            <div className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#131C2E] text-xs w-fit border border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] font-semibold text-slate-500 mr-1">Thinking</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] animate-bounce" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] animate-bounce [animation-delay:0.15s]" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] animate-bounce [animation-delay:0.3s]" />
@@ -1028,7 +847,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
 
           <input
             type="text"
-            placeholder={isListening ? "Listening..." : "Ask about bats, budget, care, delivery..."}
+            placeholder={isListening ? "Listening..." : "Say hello or ask anything..."}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
@@ -1038,7 +857,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
           <button
             type="button"
             onClick={() => handleSend()}
-            disabled={!input.trim() && !isListening}
+            disabled={isTyping || (!input.trim() && !isListening)}
             aria-label="Send message"
             className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-[#0F172A] disabled:opacity-40 flex items-center justify-center transition cursor-pointer shrink-0"
           >

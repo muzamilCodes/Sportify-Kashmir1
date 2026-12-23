@@ -36,7 +36,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { STORE_CONFIG, calculateProductPricing } from "@/lib/storeConfig";
+import { STORE_CONFIG, calculateProductPricing, saveLocationSelection } from "@/lib/storeConfig";
 import { computeCheckoutShipping, getSavedSpinCoupon, saveSpinCoupon } from "@/lib/spinWheelConfig";
 
 declare global {
@@ -705,6 +705,18 @@ export default function CheckoutPage() {
 
       const result = await response.json();
       if (result.success) {
+        const cleanPin = String(addressForm.pincode || "").replace(/\D/g, "").slice(0, 6);
+        if (/^\d{6}$/.test(cleanPin)) {
+          const area = (addressForm.city || "Delivery Location").trim();
+          const isJK = cleanPin.startsWith("19") || cleanPin.startsWith("18");
+          saveLocationSelection({
+            pincode: cleanPin,
+            area,
+            label: `${area} ${cleanPin}`,
+            speed: isJK ? "1–3 Business Days • Kashmir Express" : "4–7 Business Days • Courier",
+            express: isJK,
+          });
+        }
         toast.success("Address saved successfully!");
         setShowAddressModal(false);
         setAddressForm({

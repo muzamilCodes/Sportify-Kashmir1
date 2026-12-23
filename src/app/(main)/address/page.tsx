@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { saveLocationSelection } from "@/lib/storeConfig";
 
 interface Address {
   _id: string;
@@ -191,6 +192,18 @@ export default function AddressPage() {
 
       const result = await response.json();
       if (result.success) {
+        const cleanPin = String(addressData.pincode || "").replace(/\D/g, "").slice(0, 6);
+        if (/^\d{6}$/.test(cleanPin)) {
+          const area = (addressData.city || addressData.district || "Delivery Location").trim();
+          const isJK = cleanPin.startsWith("19") || cleanPin.startsWith("18");
+          saveLocationSelection({
+            pincode: cleanPin,
+            area,
+            label: `${area} ${cleanPin}`,
+            speed: isJK ? "1–3 Business Days • Kashmir Express" : "4–7 Business Days • Courier",
+            express: isJK,
+          });
+        }
         toast.success(
           editingAddress
             ? "Address updated successfully"
