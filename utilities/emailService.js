@@ -20,7 +20,7 @@ class EnhancedEmailService {
     const sesKey = process.env.AWS_SES_ACCESS_KEY;
     const sesSecret = process.env.AWS_SES_SECRET_KEY;
     const sesRegion = process.env.AWS_SES_REGION || "ap-south-1";
-    const sesFrom = process.env.AWS_SES_VERIFIED_EMAIL || "info@ilsimperia.com";
+    const sesFrom = (process.env.AWS_SES_VERIFIED_EMAIL || process.env.EMAIL_FROM || "sportifykashmir68@gmail.com").trim();
     if (sesKey && sesSecret) {
       try {
         this.transporters.push({

@@ -88,9 +88,11 @@ async function sendWhatsAppNotification(mobile, message) {
   if (twilioSid && twilioToken && twilioFrom) {
     try {
       const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`;
+      const cleanFrom = String(twilioFrom).replace(/\s+/g, "");
+      const cleanTo = String(recipient).replace(/\s+/g, "");
       const payload = new URLSearchParams({
-        From: twilioFrom.startsWith("whatsapp:") ? twilioFrom : `whatsapp:${twilioFrom}`,
-        To: recipient.startsWith("whatsapp:") ? recipient : `whatsapp:${recipient}`,
+        From: cleanFrom.startsWith("whatsapp:") ? cleanFrom : `whatsapp:${cleanFrom}`,
+        To: cleanTo.startsWith("whatsapp:") ? cleanTo : `whatsapp:${cleanTo}`,
       });
 
       // WhatsApp production traffic must use an approved template outside the

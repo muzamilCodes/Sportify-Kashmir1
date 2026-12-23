@@ -115,14 +115,14 @@ function detectProvider() {
   if (String(process.env.GEMINI_API_KEY || "").trim()) {
     return {
       provider: "gemini",
-      model: String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim(),
+      model: String(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim(),
       label: "Gemini AI",
     };
   }
   if (String(process.env.GROQ_API_KEY || "").trim()) {
     return {
       provider: "groq",
-      model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile").trim(),
+      model: String(process.env.GROQ_MODEL || "openai/gpt-oss-20b").trim(),
       label: "Groq AI",
     };
   }
@@ -526,8 +526,9 @@ function parseLlmPayload(rawText, snapshot) {
 async function callGemini(systemPrompt, history, message) {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   const models = [
-    String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim(),
-    "gemini-2.0-flash",
+    String(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim(),
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash",
   ].filter((m, i, a) => m && a.indexOf(m) === i);
 
   const contents = [
@@ -602,27 +603,41 @@ async function callOpenAiCompatible({ url, apiKey, model, provider, label, extra
 }
 
 async function tryExternalLlm(systemPrompt, history, message) {
-  try {
-    if (String(process.env.GEMINI_API_KEY || "").trim()) {
+  if (String(process.env.GEMINI_API_KEY || "").trim()) {
+    try {
       const r = await callGemini(systemPrompt, history, message);
       if (r) return r;
+    } catch (err) {
+      console.warn("[assistant] Gemini fallback:", err?.message || err);
     }
-    if (String(process.env.GROQ_API_KEY || "").trim()) {
-      const r = await callOpenAiCompatible(
-        {
-          url: "https://api.groq.com/openai/v1/chat/completions",
-          apiKey: String(process.env.GROQ_API_KEY).trim(),
-          model: String(process.env.GROQ_MODEL || "llama-3.3-70b-versatile").trim(),
-          provider: "groq",
-          label: "Groq AI",
-        },
-        systemPrompt,
-        history,
-        message
-      );
-      if (r) return r;
+  }
+  if (String(process.env.GROQ_API_KEY || "").trim()) {
+    const groqModels = [
+      String(process.env.GROQ_MODEL || "openai/gpt-oss-20b").trim(),
+      "qwen/qwen3.8-27b",
+    ].filter((m, i, a) => m && a.indexOf(m) === i);
+    for (const groqModel of groqModels) {
+      try {
+        const r = await callOpenAiCompatible(
+          {
+            url: "https://api.groq.com/openai/v1/chat/completions",
+            apiKey: String(process.env.GROQ_API_KEY).trim(),
+            model: groqModel,
+            provider: "groq",
+            label: "Groq AI",
+          },
+          systemPrompt,
+          history,
+          message
+        );
+        if (r) return r;
+      } catch (err) {
+        console.warn("[assistant] Groq fallback:", err?.message || err);
+      }
     }
-    if (String(process.env.OPENAI_API_KEY || "").trim()) {
+  }
+  if (String(process.env.OPENAI_API_KEY || "").trim()) {
+    try {
       const r = await callOpenAiCompatible(
         {
           url: "https://api.openai.com/v1/chat/completions",
@@ -636,8 +651,12 @@ async function tryExternalLlm(systemPrompt, history, message) {
         message
       );
       if (r) return r;
+    } catch (err) {
+      console.warn("[assistant] OpenAI fallback:", err?.message || err);
     }
-    if (String(process.env.OPENROUTER_API_KEY || "").trim()) {
+  }
+  if (String(process.env.OPENROUTER_API_KEY || "").trim()) {
+    try {
       const r = await callOpenAiCompatible(
         {
           url: "https://openrouter.ai/api/v1/chat/completions",
@@ -652,9 +671,9 @@ async function tryExternalLlm(systemPrompt, history, message) {
         message
       );
       if (r) return r;
+    } catch (err) {
+      console.warn("[assistant] OpenRouter fallback:", err?.message || err);
     }
-  } catch (err) {
-    console.warn("[assistant] External LLM fallback:", err?.message || err);
   }
   return null;
 }
