@@ -420,6 +420,12 @@ export default function AdminPostOrderHub({ initialTab = "refunds" }: { initialT
     return map;
   }, [refunds]);
 
+  const bumpAdminBell = () => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new Event("adminNotificationsUpdated"));
+    window.setTimeout(() => window.dispatchEvent(new Event("adminNotificationsUpdated")), 2000);
+  };
+
   const updateRefundStatus = async (refundId: string, status: RefundItem["status"], notes?: string) => {
     try {
       setUpdatingId(refundId);
@@ -435,6 +441,7 @@ export default function AdminPostOrderHub({ initialTab = "refunds" }: { initialT
       const result = await response.json();
       if (result.success) {
         toast.success(result.message || "Refund status updated");
+        bumpAdminBell();
       } else {
         toast.error(result.message || "Failed to update refund");
       }
@@ -458,6 +465,7 @@ export default function AdminPostOrderHub({ initialTab = "refunds" }: { initialT
       const result = await response.json();
       if (result.success) {
         toast.success(result.message || "Checked Razorpay refund status");
+        bumpAdminBell();
       } else {
         toast.error(result.message || "Could not verify refund status");
       }
@@ -489,6 +497,7 @@ export default function AdminPostOrderHub({ initialTab = "refunds" }: { initialT
       const result = await response.json();
       if (result.success) {
         toast.success(result.message || `Status updated to ${status.replace(/_/g, " ")}`);
+        bumpAdminBell();
       } else {
         toast.error(result.message || "Failed to update request");
       }

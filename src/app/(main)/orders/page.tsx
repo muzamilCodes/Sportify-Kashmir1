@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package, Loader2, Calendar, IndianRupee, Truck, Clock, CheckCircle, XCircle, ChevronRight, Download, Trash2, RotateCcw, Star, ShieldCheck, KeyRound } from "lucide-react";
+import { Package, Loader2, Calendar, IndianRupee, Truck, Clock, CheckCircle, XCircle, ChevronRight, Download, Trash2, RotateCcw, Star, ShieldCheck, KeyRound, RefreshCw, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
 import { resolveProductImage } from "@/lib/imageHelper";
@@ -72,6 +72,8 @@ export default function OrdersPage() {
   const [refundOrder, setRefundOrder] = useState<Order | null>(null);
   const [cancelOtpOrder, setCancelOtpOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ email?: string; username?: string; isAdmin?: boolean } | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -82,6 +84,16 @@ export default function OrdersPage() {
       return;
     }
     try {
+      const rawUser = localStorage.getItem("user");
+      if (rawUser) {
+        setCurrentUser(JSON.parse(rawUser));
+      }
+    } catch {
+      // ignore malformed user JSON
+    }
+    setLoadError(null);
+    setLoading(true);
+    try {
       const [res, returnsRes] = await Promise.all([
         fetch(`${API_URL}/orders/user-orders`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -90,7 +102,19 @@ export default function OrdersPage() {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null),
       ]);
-      const data = await res.json();
+      if (res.status === 401) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.dispatchEvent(new Event("authUpdated"));
+        toast.error("Session expired. Please sign in again to view your orders.");
+        router.push("/login");
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        setLoadError(data?.message || `Unable to load orders (HTTP ${res.status}).`);
+        return;
+      }
       if (returnsRes && returnsRes.ok) {
         const returnsJson = await returnsRes.json().catch(() => null);
         if (returnsJson?.success && Array.isArray(returnsJson.data)) {
@@ -152,9 +176,10 @@ export default function OrdersPage() {
 
         setOrders(rawOrders);
       } else {
-        setOrders([]);
+        setLoadError(data?.message || "Could not load your orders.");
       }
     } catch (err) {
+      setLoadError("Cannot reach the server right now. Please try again.");
       toast.error("Failed to load orders");
     } finally {
       setLoading(false);
@@ -265,17 +290,68 @@ export default function OrdersPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 text-center">
+        <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-4">
+          <AlertCircle className="w-10 h-10 text-rose-500" />
+        </div>
+        <h2 className="text-2xl font-semibold text-gray-800">Could not load your orders</h2>
+        <p className="text-gray-500 mt-2 max-w-md">{loadError}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+          <button
+            type="button"
+            onClick={() => void fetchOrders()}
+            className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-medium transition shadow-md cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" /> Retry
+          </button>
+          <Link href="/login" className="border border-gray-300 text-gray-700 hover:bg-gray-50 px-5 py-2.5 rounded-xl font-medium transition">
+            Sign In Again
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (orders.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center px-4">
+      <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 text-center">
         <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
           <Package className="w-12 h-12 text-gray-400" />
         </div>
         <h2 className="text-2xl font-semibold text-gray-700">No orders yet</h2>
-        <p className="text-gray-500 mt-2 text-center">Looks like you haven&apos;t placed any order.</p>
-        <Link href="/products" className="mt-6 bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-medium transition shadow-md">
-          Start Shopping
-        </Link>
+        <p className="text-gray-500 mt-2">
+          Looks like you haven&apos;t placed any order
+          {currentUser?.email ? (
+            <>
+              {" "}under <strong className="text-gray-700">{currentUser.email}</strong>
+            </>
+          ) : null}
+          .
+        </p>
+        {currentUser?.isAdmin && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3 max-w-md">
+            You are signed in with the <strong>Admin</strong> account. Customer orders appear under Admin Orders (or sign in with the customer account that placed the order).
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+          <Link href="/products" className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-medium transition shadow-md">
+            Start Shopping
+          </Link>
+          {currentUser?.isAdmin && (
+            <Link href="/admin/orders" className="bg-gray-900 hover:bg-gray-800 text-white px-5 py-2.5 rounded-xl font-medium transition">
+              Open Admin Orders
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => void fetchOrders()}
+            className="inline-flex items-center gap-1.5 border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2.5 rounded-xl font-medium transition cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" /> Refresh
+          </button>
+        </div>
       </div>
     );
   }
@@ -283,11 +359,23 @@ export default function OrdersPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-6 sm:py-10 pb-24 md:pb-10 px-3 sm:px-6">
       <div className="max-w-5xl mx-auto">
-        <div className="mb-6 sm:mb-8">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-800 flex items-center gap-2">
-            📦 My Orders
-          </h1>
-          <p className="text-gray-500 mt-1">Track and manage all your orders & download tax invoices</p>
+        <div className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-800 flex items-center gap-2">
+              📦 My Orders
+            </h1>
+            <p className="text-gray-500 mt-1">
+              Track and manage all your orders &amp; download tax invoices
+              {currentUser?.email ? ` • ${currentUser.email}` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchOrders()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-xs cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
         </div>
 
         <div className="space-y-5">

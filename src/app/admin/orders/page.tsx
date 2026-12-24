@@ -194,6 +194,10 @@ export default function AdminOrdersPage() {
         if (selectedOrder && selectedOrder._id === orderId) {
           setSelectedOrder(result.order || { ...selectedOrder, orderStatus: newStatus as any });
         }
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("adminNotificationsUpdated"));
+          window.setTimeout(() => window.dispatchEvent(new Event("adminNotificationsUpdated")), 2000);
+        }
         fetchOrders();
         return true;
       } else {
@@ -768,7 +772,7 @@ export default function AdminOrdersPage() {
                             <FileText size={14} />
                             <span>Invoice</span>
                           </button>
-                        {normalizeStatus(order.orderStatus) !== "cancelled" && (
+                        {!isFinalStatus && (
                             <button
                               type="button"
                               disabled={updatingStatus === order._id}
@@ -1120,23 +1124,16 @@ export default function AdminOrdersPage() {
                   </span>
                 </div>
               ) : normalizeStatus(selectedOrder.orderStatus) === "delivered" ? (
-                <>
-                  <div className="flex-1 py-2.5 px-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2 font-medium">
+                <div className="flex-1 py-2.5 px-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center justify-between gap-2 font-medium flex-wrap">
+                  <span className="inline-flex items-center gap-2">
                     <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>
-                      Delivered order — admin can cancel directly without OTP.
+                      Delivered order is permanently locked — cannot be cancelled. Manage post-delivery requests via{" "}
+                      <Link href="/admin/returns" className="underline font-bold">Returns</Link> or{" "}
+                      <Link href="/admin/replacements" className="underline font-bold">Replacements</Link>.
                     </span>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={updatingStatus === selectedOrder._id}
-                    onClick={() => updateOrderStatus(selectedOrder._id, "cancelled")}
-                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Cancel Order
-                  </button>
-                </>
+                  </span>
+                </div>
               ) : (
                 <>
                   <select
