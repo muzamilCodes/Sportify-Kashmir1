@@ -547,7 +547,7 @@ export default function RufusAIAssistant({ isOpen, onClose }: RufusAIAssistantPr
       ];
     } else if (lower.includes("order") || lower.includes("return") || lower.includes("refund")) {
       replyText =
-        "Track orders & download invoices in **My Orders**. Eligible products have a **7-day replacement guarantee**, and approved refunds email a 24-hour notice.";
+        "Track orders & download invoices in **My Orders**. Eligible products have a **7-day replacement guarantee**, and approved Razorpay refunds credit in **5–7 working days** (Wallet orders instantly).";
       actions = [
         { label: "My Orders", href: "/orders" },
         { label: "Return Policy", href: "/return-policy" },

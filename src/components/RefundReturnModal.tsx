@@ -130,7 +130,7 @@ export default function RefundReturnModal({
       toast.success(
         json.message ||
           (requestType === "refund"
-            ? "Refund request submitted! Wait 24 hours — we will send the refund to your account (check your email)."
+            ? "Refund request submitted! Eligible refunds are credited to your account in 5–7 working days (check your email)."
             : "Replacement request submitted successfully!")
       );
       onSuccess?.();
@@ -322,7 +322,7 @@ export default function RefundReturnModal({
             <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
               <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                You will receive a confirmation message on your email. Please wait <strong>24 hours</strong> — we will send the refund to your account.
+                You will receive a confirmation message on your email. Approved refunds are credited to your original payment method in <strong>5–7 working days</strong> (Wallet orders refund instantly).
               </span>
             </div>
           )}

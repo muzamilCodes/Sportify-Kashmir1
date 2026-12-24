@@ -762,7 +762,7 @@ export default function OrderDetailPage() {
                         {ret.type !== "replacement" &&
                           ["requested", "approved", "picked_up", "received"].includes(ret.status) && (
                             <p className="text-amber-700 font-semibold mt-1">
-                              Wait 24 hours — we will send the refund to your account (confirmation sent by email).
+                              Eligible refund will be credited to your account within 5–7 working days (confirmation sent by email).
                             </p>
                           )}
                       </div>

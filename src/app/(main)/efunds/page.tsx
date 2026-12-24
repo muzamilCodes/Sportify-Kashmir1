@@ -56,8 +56,8 @@ export default function EFundsPage() {
   const handleRecharge = async (e: React.FormEvent) => {
     e.preventDefault();
     const num = Number(rechargeAmount);
-    if (!num || num <= 0) {
-      toast.error("Please enter a valid recharge amount");
+    if (!Number.isFinite(num) || num < 100 || num > 10000) {
+      toast.error("Please enter a recharge amount between ₹100 and ₹10,000");
       return;
     }
     const token = localStorage.getItem("token");
@@ -187,20 +187,21 @@ export default function EFundsPage() {
               </p>
               <div className="mt-4">
                 <label htmlFor="efunds-recharge" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Amount (₹)
+                  Amount (₹100 – ₹10,000)
                 </label>
                 <input
                   id="efunds-recharge"
                   type="number"
-                  min={1}
-                  placeholder="e.g. 500"
+                  min={100}
+                  max={10000}
+                  placeholder="Min ₹100, Max ₹10,000"
                   value={rechargeAmount}
                   onChange={(e) => setRechargeAmount(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-sm font-bold text-zinc-900 dark:text-white"
                 />
               </div>
-              <div className="flex gap-2 mt-2.5">
-                {[500, 1000, 2000].map((amt) => (
+              <div className="flex flex-wrap gap-2 mt-2.5">
+                {[100, 500, 1000, 2000, 5000].map((amt) => (
                   <button
                     key={amt}
                     type="button"

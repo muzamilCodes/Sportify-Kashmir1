@@ -51,7 +51,10 @@ function loadRazorpayCheckout(): Promise<boolean> {
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.async = true;
     script.onload = () => resolve(Boolean(razorpayWindow().Razorpay));
-    script.onerror = () => resolve(false);
+    script.onerror = () => {
+      razorpayScriptPromise = null;
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
 
@@ -60,6 +63,10 @@ function loadRazorpayCheckout(): Promise<boolean> {
 
 /** Opens Razorpay and credits the wallet only after server-side signature verification. */
 export async function startWalletTopup({ apiUrl, token, amount, customer, onSuccess }: WalletTopupOptions) {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount < 100 || numericAmount > 10000) {
+    throw new Error("Enter a wallet top-up amount between ₹100 and ₹10,000.");
+  }
   if (!(await loadRazorpayCheckout())) {
     throw new Error("Could not load Razorpay Checkout. Check your internet connection or ad blocker.");
   }

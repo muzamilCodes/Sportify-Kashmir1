@@ -29,8 +29,12 @@ interface RefundItem {
     orderValue?: number;
     orderStatus?: string;
     paymentMethod?: string;
+    razorpayPaymentId?: string;
+    transactionId?: string;
   };
   orderNumber?: string;
+  refundMethod?: "razorpay" | "wallet" | "manual";
+  gatewayRefundId?: string;
   paymentId?: {
     amount: number;
     currency: string;
@@ -67,8 +71,12 @@ interface ReturnItem {
     orderValue?: number;
     orderStatus?: string;
     paymentMethod?: string;
+    razorpayPaymentId?: string;
+    transactionId?: string;
   };
   orderNumber?: string;
+  refundMethod?: "razorpay" | "wallet" | "manual";
+  gatewayRefundId?: string;
   userId?: {
     username?: string;
     email?: string;
@@ -186,10 +194,11 @@ export default function AdminRefundsPage() {
       const result = await response.json();
 
       if (result.success) {
-        toast.success("Refund status updated");
+        toast.success(result.message || "Refund status updated");
         void fetchAllData();
       } else {
         toast.error(result.message || "Failed to update refund");
+        void fetchAllData();
       }
     } catch (error) {
       console.error("Error updating refund status:", error);
@@ -214,10 +223,11 @@ export default function AdminRefundsPage() {
       const result = await response.json();
 
       if (result.success) {
-        toast.success(`Return marked as ${status}`);
+        toast.success(result.message || `Return marked as ${status}`);
         void fetchAllData();
       } else {
         toast.error(result.message || "Failed to update return request");
+        void fetchAllData();
       }
     } catch (error) {
       console.error("Error updating return status:", error);
@@ -479,6 +489,39 @@ export default function AdminRefundsPage() {
                         <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[refund.status]}`}>
                           {statusLabels[refund.status]}
                         </span>
+                        {(() => {
+                          const method =
+                            refund.refundMethod ||
+                            (refund.orderId?.razorpayPaymentId?.startsWith("pay_")
+                              ? "razorpay"
+                              : refund.orderId?.transactionId?.startsWith("WALLET_")
+                              ? "wallet"
+                              : "manual");
+                          const label =
+                            method === "razorpay"
+                              ? "Razorpay Auto"
+                              : method === "wallet"
+                              ? "Wallet Auto"
+                              : "COD / Manual";
+                          const cls =
+                            method === "razorpay"
+                              ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
+                              : method === "wallet"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                              : "bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-slate-300";
+                          return (
+                            <div className="mt-1.5 space-y-0.5">
+                              <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${cls}`}>
+                                {label}
+                              </span>
+                              {refund.gatewayRefundId && (
+                                <div className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+                                  {refund.gatewayRefundId}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-4 text-gray-600 dark:text-gray-300 max-w-[220px]">
                         <p className="truncate">{refund.reason}</p>
@@ -518,9 +561,19 @@ export default function AdminRefundsPage() {
                             </>
                           )}
                           {refund.status === "failed" && (
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
-                              <XCircle className="h-3.5 w-3.5" /> Failed
-                            </div>
+                            <>
+                              <div className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
+                                <XCircle className="h-3.5 w-3.5" /> Failed
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() => updateRefundStatus(refund._id, "processed")}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                {updatingId === refund._id ? "Retrying..." : "Retry Auto Refund"}
+                              </button>
+                            </>
                           )}
                           {refund.status === "processed" && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">

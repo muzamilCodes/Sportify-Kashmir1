@@ -871,9 +871,9 @@ function ProfileContent() {
   };
 
   const handleAddWalletMoney = async (amountToAdd?: number) => {
-    const amount = amountToAdd || parseFloat(addAmount);
-    if (!amount || isNaN(amount) || amount < 1 || amount > 50000) {
-      toast.error("Enter a recharge amount between ₹1 and ₹50,000");
+    const amount = amountToAdd ?? parseFloat(addAmount);
+    if (!Number.isFinite(amount) || amount < 100 || amount > 10000) {
+      toast.error("Enter a recharge amount between ₹100 and ₹10,000");
       return;
     }
 
@@ -2976,19 +2976,20 @@ function ProfileContent() {
                       </span>
                     </div>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Your selected UPI, card, or netbanking account is charged in Razorpay first. Balance is added only after payment verification.
+                      Add ₹100 to ₹10,000 using UPI, card, or netbanking in Razorpay. Balance is credited only after payment verification and deducted when you pay for orders.
                     </p>
 
                     {/* Quick Add Chips */}
                     <div className="flex gap-2 flex-wrap">
-                      {[100, 200, 500, 1000, 2000].map((amt) => (
+                      {[100, 500, 1000, 2000, 5000].map((amt) => (
                         <button
                           key={amt}
                           type="button"
+                          disabled={isAddingMoney}
                           onClick={() => handleAddWalletMoney(amt)}
-                          className="px-3 py-1.5 bg-white dark:bg-gray-700 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 text-gray-800 dark:text-gray-200 rounded-xl text-xs font-bold border border-gray-300 dark:border-gray-600 transition cursor-pointer active:scale-95 shadow-xs"
+                          className="px-3 py-1.5 bg-white dark:bg-gray-700 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 text-gray-800 dark:text-gray-200 rounded-xl text-xs font-bold border border-gray-300 dark:border-gray-600 transition cursor-pointer active:scale-95 shadow-xs disabled:opacity-50"
                         >
-                          + ₹{amt}
+                          + ₹{amt.toLocaleString("en-IN")}
                         </button>
                       ))}
                     </div>
@@ -2999,7 +3000,9 @@ function ProfileContent() {
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-300 font-bold text-sm">₹</span>
                         <input
                           type="number"
-                          placeholder="Enter custom amount"
+                          min={100}
+                          max={10000}
+                          placeholder="Amount (₹100 – ₹10,000)"
                           value={addAmount}
                           onChange={(e) => setAddAmount(e.target.value)}
                           className="w-full pl-8 pr-3 py-2.5 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl outline-none text-xs font-bold text-gray-900 dark:text-white placeholder-gray-400"

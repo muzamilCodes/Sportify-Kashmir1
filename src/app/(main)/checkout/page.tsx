@@ -38,6 +38,7 @@ import {
 import toast from "react-hot-toast";
 import { STORE_CONFIG, calculateProductPricing, saveLocationSelection } from "@/lib/storeConfig";
 import { computeCheckoutShipping, getSavedSpinCoupon, saveSpinCoupon } from "@/lib/spinWheelConfig";
+import { startWalletTopup } from "@/lib/walletTopup";
 
 declare global {
   interface Window {
@@ -125,6 +126,8 @@ export default function CheckoutPage() {
     Array<{ _id: string; accountHolder: string; accountNumber: string; ifscCode: string; bankName: string }>
   >([]);
   const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [walletTopupAmount, setWalletTopupAmount] = useState<string>("");
+  const [isToppingUpWallet, setIsToppingUpWallet] = useState(false);
   const [selectedSavedType, setSelectedSavedType] = useState<"card" | "upi" | "bank" | "wallet">("card");
   const [selectedSavedId, setSelectedSavedId] = useState<string>("");
   const [showQuickAddForm, setShowQuickAddForm] = useState<"card" | "upi" | "bank" | null>(null);
@@ -1214,6 +1217,62 @@ const processRazorpayPayment = async () => {
     }
   };
 
+  const handleInlineWalletTopup = async (presetAmount?: number) => {
+    const rawAmount = presetAmount ?? parseFloat(walletTopupAmount);
+    if (!Number.isFinite(rawAmount) || rawAmount < 100 || rawAmount > 10000) {
+      toast.error("Enter a wallet top-up amount between ₹100 and ₹10,000");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please sign in to add wallet money");
+      router.push("/login");
+      return;
+    }
+    try {
+      setIsToppingUpWallet(true);
+      const result = await startWalletTopup({
+        apiUrl: API_URL,
+        token,
+        amount: Math.round(rawAmount * 100) / 100,
+        customer: selectedAddress
+          ? {
+              name: `${selectedAddress.firstName} ${selectedAddress.lastName || ""}`.trim(),
+              email: selectedAddress.email || undefined,
+              contact: selectedAddress.mobile || undefined,
+            }
+          : undefined,
+        onSuccess: (data, message) => {
+          const updatedBal = Number(data.walletBalance || 0);
+          setWalletBalance(updatedBal);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("sportify_wallet_balance", String(updatedBal));
+            if (Array.isArray(data.walletTransactions)) {
+              localStorage.setItem(
+                "sportify_wallet_transactions",
+                JSON.stringify(data.walletTransactions)
+              );
+            }
+          }
+          setWalletTopupAmount("");
+          setPaymentMethod("wallet");
+          setSelectedSavedType("wallet");
+          setSelectedSavedId("wallet");
+          toast.success(
+            message || `₹${rawAmount.toLocaleString("en-IN")} added to Sportify Pay Wallet!`
+          );
+        },
+      });
+      if (result.cancelled) toast("Payment cancelled", { icon: "ℹ️" });
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not complete wallet top-up"
+      );
+    } finally {
+      setIsToppingUpWallet(false);
+    }
+  };
+
   const processSavedMethodCheckout = async (
     overrideType?: "card" | "upi" | "bank" | "wallet",
     overrideId?: string
@@ -1277,6 +1336,12 @@ const processRazorpayPayment = async () => {
 
       const result = await response.json();
       if (response.ok && result.success) {
+        if (typeof result.walletBalance === "number") {
+          setWalletBalance(result.walletBalance);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("sportify_wallet_balance", String(result.walletBalance));
+          }
+        }
         completeOrderNavigation(result.data, result.message || "Payment successful! Order placed.");
       } else {
         if (Array.isArray(result?.unavailableItems) && result.unavailableItems.length > 0) {
@@ -2042,45 +2107,122 @@ return (
                 )}
               </div>
 
-              <label className={`flex items-start sm:items-center gap-3 p-3.5 sm:p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "wallet" ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
-                <input
-                  type="radio"
-                  name="payment"
-                  value="wallet"
-                  checked={paymentMethod === "wallet"}
-                  onChange={() => {
-                    setPaymentMethod("wallet");
-                    setSelectedSavedType("wallet");
-                    setSelectedSavedId("wallet");
-                  }}
-                  className="w-4 h-4 mt-1 sm:mt-0 text-emerald-600 shrink-0"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Wallet className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
-                      <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white">Sportify Pay Wallet</span>
+              <div
+                onClick={() => {
+                  setPaymentMethod("wallet");
+                  setSelectedSavedType("wallet");
+                  setSelectedSavedId("wallet");
+                }}
+                className={`p-3.5 sm:p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "wallet" ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}
+              >
+                <div className="flex items-start sm:items-center gap-3">
+                  <input
+                    type="radio"
+                    name="payment"
+                    value="wallet"
+                    checked={paymentMethod === "wallet"}
+                    onChange={() => {
+                      setPaymentMethod("wallet");
+                      setSelectedSavedType("wallet");
+                      setSelectedSavedId("wallet");
+                    }}
+                    className="w-4 h-4 mt-1 sm:mt-0 text-emerald-600 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Wallet className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                        <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-white">Sportify Pay Wallet</span>
+                      </div>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${walletBalance >= grandTotal ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"}`}>
+                        ₹{walletBalance.toLocaleString("en-IN")}
+                      </span>
                     </div>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${walletBalance >= grandTotal ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"}`}>
-                      ₹{walletBalance.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 flex-wrap mt-1">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {walletBalance >= grandTotal
-                        ? `Pay ₹${grandTotal.toFixed(2)} from your verified wallet balance`
-                        : `Need ₹${Math.max(0, grandTotal - walletBalance).toFixed(2)} more — top up before paying`}
-                    </p>
-                    <Link
-                      href="/profile?tab=wallet"
-                      onClick={(event) => event.stopPropagation()}
-                      className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/20 transition"
-                    >
-                      Top up
-                    </Link>
+                    <div className="flex items-center justify-between gap-2 flex-wrap mt-1">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {walletBalance >= grandTotal
+                          ? `Pay ₹${grandTotal.toFixed(2)} directly from your verified wallet balance`
+                          : `Need ₹${Math.max(0, grandTotal - walletBalance).toFixed(2)} more — add ₹100–₹10,000 via Razorpay`}
+                      </p>
+                      <Link
+                        href="/profile?tab=wallet"
+                        onClick={(event) => event.stopPropagation()}
+                        className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/20 transition"
+                      >
+                        Top up
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </label>
+
+                {paymentMethod === "wallet" && walletBalance < grandTotal && razorpayConfigured !== false && (
+                  <div
+                    onClick={(event) => event.stopPropagation()}
+                    className="mt-3 pt-3 border-t border-emerald-200/80 dark:border-emerald-800/50 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                        ⚡ Add Money via Razorpay (₹100 – ₹10,000)
+                      </span>
+                      <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                        UPI / Cards / NetBanking
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {(() => {
+                        const shortfall = Math.ceil(Math.max(0, grandTotal - walletBalance));
+                        const chips = [100, 500, 1000, 2000, 5000];
+                        if (shortfall >= 100 && shortfall <= 10000 && !chips.includes(shortfall)) {
+                          return [shortfall, ...chips.slice(0, 4)];
+                        }
+                        return chips;
+                      })().map((amt) => {
+                        const isExact = amt === Math.ceil(Math.max(0, grandTotal - walletBalance));
+                        return (
+                          <button
+                            key={amt}
+                            type="button"
+                            disabled={isToppingUpWallet}
+                            onClick={() => void handleInlineWalletTopup(amt)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                              isExact
+                                ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
+                                : "bg-white dark:bg-zinc-900 text-gray-800 dark:text-gray-200 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40"
+                            }`}
+                          >
+                            +₹{amt.toLocaleString("en-IN")}{isExact ? " (Exact)" : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">₹</span>
+                        <input
+                          type="number"
+                          min={100}
+                          max={10000}
+                          value={walletTopupAmount}
+                          onChange={(e) => setWalletTopupAmount(e.target.value)}
+                          placeholder="₹100 – ₹10,000"
+                          className="w-full pl-7 pr-3 py-2 text-xs font-bold rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isToppingUpWallet}
+                        onClick={() => void handleInlineWalletTopup()}
+                        className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        {isToppingUpWallet ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                        {isToppingUpWallet ? "Opening..." : "Add via Razorpay"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <label className={`flex items-start sm:items-center gap-3 p-3.5 sm:p-4 border rounded-xl cursor-pointer transition-all ${paymentMethod === "cod" ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20" : "border-zinc-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/60"}`}>
                 <input
