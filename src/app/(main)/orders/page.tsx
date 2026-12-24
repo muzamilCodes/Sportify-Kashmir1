@@ -309,14 +309,30 @@ export default function OrdersPage() {
               hasReturnableItems &&
               !orderReturns.some((r) => r.status !== "rejected");
             const normalizedOrderStatus = normalizeStatus(order.orderStatus);
-            const canCancelOrderWithOtp =
+            // Simple rule: Before delivery = Cancel; after delivery = Return or Replacement (no Cancel)
+            const canCancelOrderPreDelivery =
               !order.rejectionDetails?.isRejected &&
               normalizedOrderStatus !== "cancelled" &&
-              (normalizedOrderStatus === "shipped" ||
-                normalizedOrderStatus === "out_for_delivery" ||
-                (normalizedOrderStatus === "delivered" &&
-                  returnPolicy.isEligible &&
-                  hasReturnableItems));
+              normalizedOrderStatus !== "delivered" &&
+              (normalizedOrderStatus === "pending" ||
+                normalizedOrderStatus === "confirmed" ||
+                normalizedOrderStatus === "processing" ||
+                normalizedOrderStatus === "shipped" ||
+                normalizedOrderStatus === "out_for_delivery");
+            const isCancelledPrepaid =
+              normalizedOrderStatus === "cancelled" &&
+              order.paymentMethod !== "cod" &&
+              (order.paymentStatus === "paid" ||
+                order.paymentStatus === "refunded" ||
+                (order.refundStatus && order.refundStatus !== "none"));
+            const cancelRefundStage =
+              order.refundStatus === "refunded" || order.paymentStatus === "refunded"
+                ? 3
+                : order.refundStatus === "processing" || order.refundStatus === "requested"
+                ? 2
+                : order.refundStatus === "failed"
+                ? -1
+                : 1;
 
             return (
               <div key={order._id} className="group bg-white rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 overflow-hidden">
@@ -350,6 +366,81 @@ export default function OrdersPage() {
                   </div>
 
                   {/* Product preview & Actions */}
+                  {isCancelledPrepaid && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                        Cancelled
+                      </span>
+                      <span className="text-gray-400">→</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full ${
+                          cancelRefundStage === 3
+                            ? "bg-emerald-600 text-white"
+                            : cancelRefundStage === -1
+                            ? "bg-red-600 text-white"
+                            : "bg-blue-600 text-white"
+                        }`}
+                      >
+                        {cancelRefundStage === -1 ? "Refund Failed" : "Refund Processing"}
+                      </span>
+                      <span className="text-gray-400">→</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full ${
+                          cancelRefundStage === 3
+                            ? "bg-emerald-600 text-white"
+                            : "bg-gray-100 text-gray-500"
+                        }`}
+                      >
+                        Refund Completed
+                      </span>
+                    </div>
+                  )}
+                  {activeReturn && activeReturn.status !== "rejected" && (() => {
+                    const isRep = activeReturn.type === "replacement";
+                    const steps = isRep
+                      ? [
+                          { key: "requested", label: "Replacement Requested" },
+                          { key: "approved", label: "Approved" },
+                          { key: "received", label: "Old Product Received" },
+                          { key: "replacement_shipped", label: "New Product Shipped" },
+                          { key: "replaced", label: "Delivered" },
+                        ]
+                      : [
+                          { key: "requested", label: "Return Requested" },
+                          { key: "approved", label: "Return Approved" },
+                          { key: "received", label: "Product Received" },
+                          { key: "refund_processing", label: "Refund Processing" },
+                          { key: "refunded", label: "Refund Completed" },
+                        ];
+                    const effectiveKey =
+                      activeReturn.status === "picked_up" ? "approved" : activeReturn.status;
+                    const activeIdx = Math.max(
+                      0,
+                      steps.findIndex((s) => s.key === effectiveKey)
+                    );
+                    return (
+                      <div className="mt-3 flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                        {steps.map((step, i) => (
+                          <span key={step.key} className="inline-flex items-center gap-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-full ${
+                                i < activeIdx || (i === activeIdx && activeIdx === steps.length - 1)
+                                  ? "bg-emerald-600 text-white"
+                                  : i === activeIdx
+                                  ? isRep
+                                    ? "bg-indigo-600 text-white"
+                                    : "bg-blue-600 text-white"
+                                  : "bg-gray-100 text-gray-500"
+                              }`}
+                            >
+                              {step.label}
+                            </span>
+                            {i < steps.length - 1 && <span className="text-gray-400">→</span>}
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <div className="flex items-center gap-4 mt-4 flex-wrap">
                     <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0 border border-gray-200 dark:border-gray-700 flex items-center justify-center">
                       <ProductImage 
@@ -393,7 +484,7 @@ export default function OrdersPage() {
                           title={`7-Day Return Policy Active (${returnPolicy.remainingDays} days left)`}
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Refund / Return ({returnPolicy.remainingDays}d left)</span>
+                          <span>Return / Replacement ({returnPolicy.remainingDays}d left)</span>
                         </button>
                       ) : returnPolicy.isDelivered && !hasReturnableItems ? (
                         <span
@@ -404,7 +495,7 @@ export default function OrdersPage() {
                         </span>
                       ) : null}
 
-                      {canCancelOrderWithOtp && (
+                      {canCancelOrderPreDelivery && (
                         <button
                           type="button"
                           onClick={() => setCancelOtpOrder(order)}

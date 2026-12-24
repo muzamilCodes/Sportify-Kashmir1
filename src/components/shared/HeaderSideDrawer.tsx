@@ -313,8 +313,8 @@ export default function HeaderSideDrawer({
               }}
               className="w-full flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition text-left cursor-pointer"
             >
-              <span>Join Sportify Plus</span>
-              <span className="text-[10px] bg-orange-500 text-white font-bold px-1.5 py-0.5 rounded-xs">Plus</span>
+              <span>Membership</span>
+              <span className="text-[10px] bg-orange-500 text-white font-bold px-1.5 py-0.5 rounded-xs">Member</span>
             </button>
             <Link href="/blog" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
               <span>Sports Blog &amp; Care Guides</span>

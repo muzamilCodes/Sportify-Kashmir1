@@ -858,6 +858,31 @@ export default function AdminOrdersPage() {
                           ? "This order was cancelled by the admin."
                           : "This order has been cancelled."}
                       </p>
+                      {selectedOrder.paymentMethod !== "cod" &&
+                        (selectedOrder.paymentStatus === "paid" ||
+                          selectedOrder.paymentStatus === "refunded" ||
+                          (selectedOrder.refundStatus && selectedOrder.refundStatus !== "none")) && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-bold px-2.5 py-0.5 rounded-full bg-white/90 text-gray-800 border border-gray-200">
+                              Cancellation Refund:{" "}
+                              {selectedOrder.refundStatus === "refunded" || selectedOrder.paymentStatus === "refunded"
+                                ? "Completed ✅"
+                                : selectedOrder.refundStatus === "processing"
+                                ? "Refund Processing"
+                                : selectedOrder.refundStatus === "failed"
+                                ? "Refund Failed"
+                                : "Pending Admin Approval"}
+                            </span>
+                            {selectedOrder.refundStatus !== "refunded" && selectedOrder.paymentStatus !== "refunded" && (
+                              <a
+                                href="/admin/refunds"
+                                className="font-bold text-indigo-700 hover:underline"
+                              >
+                                Approve Refund →
+                              </a>
+                            )}
+                          </div>
+                        )}
                       {cancelInfo.reason && (
                         <p
                           className={`text-sm mt-1 ${

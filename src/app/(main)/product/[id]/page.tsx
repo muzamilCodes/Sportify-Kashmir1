@@ -1136,7 +1136,7 @@ export default function ProductDetailPage() {
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="flex items-center bg-[#0F172A] text-white px-2 py-0.5 rounded-md text-[11px] font-black tracking-tight shrink-0">
                     <span>SPORTIFY</span>
-                    <span className="text-[#F97316] ml-1">PLUS</span>
+                    <span className="text-[#F97316] ml-1">MEMBERSHIP</span>
                   </div>
                   <div className="text-xs text-[#0F172A] dark:text-slate-200 min-w-0">
                     <span className="font-bold">{STORE_CONFIG.shippingPromiseShort}</span>
@@ -1148,7 +1148,7 @@ export default function ProductDetailPage() {
                   onClick={() => setShowPrimeModal(true)}
                   className="text-xs font-bold text-[#F97316] hover:underline whitespace-nowrap cursor-pointer shrink-0"
                 >
-                  Plus Benefits ›
+                  Membership ›
                 </button>
               </div>
               {/* Stock Info */}

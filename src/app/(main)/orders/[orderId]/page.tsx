@@ -408,15 +408,10 @@ export default function OrderDetailPage() {
 
   const canCancelWithOtp = () => {
     const status = normalizeStatus(order?.orderStatus);
-    if (order?.rejectionDetails?.isRejected || status === "cancelled") return false;
-    if (status === "shipped" || status === "out_for_delivery") return true;
-    if (status === "delivered") {
-      return (
-        getOrderReturnPolicy(order).isEligible &&
-        orderHasReturnableItems(order?.products)
-      );
+    if (order?.rejectionDetails?.isRejected || status === "cancelled" || status === "delivered") {
+      return false;
     }
-    return false;
+    return status === "shipped" || status === "out_for_delivery";
   };
 
   if (loading) {
@@ -588,6 +583,55 @@ export default function OrderDetailPage() {
                       Date: {new Date(cancelInfo.cancelledAt).toLocaleString()}
                     </p>
                   )}
+
+                  {order.paymentMethod !== "cod" &&
+                    (order.paymentStatus === "paid" ||
+                      order.paymentStatus === "refunded" ||
+                      (order.refundStatus && order.refundStatus !== "none")) && (
+                      <div className="mt-3 pt-3 border-t border-black/10 space-y-2">
+                        <p className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                          Cancellation Refund Status
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                          <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white">
+                            1. Cancelled
+                          </span>
+                          <span className="text-gray-400">→</span>
+                          <span
+                            className={`px-2.5 py-1 rounded-full ${
+                              order.refundStatus === "refunded" || order.paymentStatus === "refunded"
+                                ? "bg-emerald-600 text-white"
+                                : order.refundStatus === "failed"
+                                ? "bg-red-600 text-white"
+                                : "bg-blue-600 text-white"
+                            }`}
+                          >
+                            {order.refundStatus === "failed"
+                              ? "2. Refund Failed"
+                              : "2. Refund Processing"}
+                          </span>
+                          <span className="text-gray-400">→</span>
+                          <span
+                            className={`px-2.5 py-1 rounded-full ${
+                              order.refundStatus === "refunded" || order.paymentStatus === "refunded"
+                                ? "bg-emerald-600 text-white"
+                                : "bg-gray-200 text-gray-600"
+                            }`}
+                          >
+                            3. Refund Completed
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-700">
+                          {order.refundStatus === "refunded" || order.paymentStatus === "refunded"
+                            ? "Refund completed via original payment method (Razorpay: 5–7 working days; Sportify Pay Wallet: instant)."
+                            : order.refundStatus === "failed"
+                            ? "Refund initiation encountered an issue. Our team is retrying — contact +91 9682645127 if needed."
+                            : order.refundStatus === "processing"
+                            ? "Your cancellation refund is processing and will reach your original payment account in 5–7 working days."
+                            : "Your cancellation refund is awaiting admin approval. Once approved, Razorpay refunds credit in 5–7 working days."}
+                        </p>
+                      </div>
+                    )}
                 </div>
               </div>
             );
@@ -690,18 +734,8 @@ export default function OrderDetailPage() {
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
                     >
                       <RefreshCw className="w-4 h-4" />
-                      <span>Request Refund / Return</span>
+                      <span>Return / Replacement</span>
                     </button>
-                    {canCancelWithOtp() && (
-                      <button
-                        type="button"
-                        onClick={() => setShowCancelOtpModal(true)}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
-                      >
-                        <KeyRound className="w-4 h-4" />
-                        <span>Cancel Order</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               )}
@@ -741,43 +775,115 @@ export default function OrderDetailPage() {
               )}
 
               {orderReturns.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
                     <RefreshCw className="w-4 h-4 text-orange-500" />
-                    Return &amp; Refund Requests
+                    Return &amp; Replacement Requests
                   </h3>
-                  {orderReturns.map((ret) => (
-                    <div
-                      key={ret._id}
-                      className="rounded-xl border border-orange-200 bg-orange-50/50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-gray-900 capitalize">
-                          {ret.type} • {ret.productName || "Ordered Item"}
-                        </p>
-                        {ret.reason && <p className="text-gray-600 mt-0.5">Reason: {ret.reason}</p>}
-                        {ret.adminNote && (
-                          <p className="text-gray-700 mt-0.5 font-medium">Admin Note: {ret.adminNote}</p>
+                  {orderReturns.map((ret) => {
+                    const isRep = ret.type === "replacement";
+                    const pipeline = isRep
+                      ? [
+                          { key: "requested", label: "Replacement Requested" },
+                          { key: "approved", label: "Approved" },
+                          { key: "received", label: "Old Product Received" },
+                          { key: "replacement_shipped", label: "New Product Shipped" },
+                          { key: "replaced", label: "Delivered" },
+                        ]
+                      : [
+                          { key: "requested", label: "Return Requested" },
+                          { key: "approved", label: "Return Approved" },
+                          { key: "received", label: "Product Received" },
+                          { key: "refund_processing", label: "Refund Processing" },
+                          { key: "refunded", label: "Refund Completed" },
+                        ];
+                    const effectiveKey = ret.status === "picked_up" ? "approved" : ret.status;
+                    const activeIdx = pipeline.findIndex((s) => s.key === effectiveKey);
+                    const isRejected = ret.status === "rejected";
+                    const replacementApproved =
+                      isRep &&
+                      ["approved", "received", "replacement_shipped", "replaced"].includes(ret.status);
+
+                    return (
+                      <div
+                        key={ret._id}
+                        className="rounded-xl border border-orange-200 bg-orange-50/50 p-4 space-y-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-bold text-gray-900 capitalize">
+                              {isRep ? "Replacement" : "Return & Refund"} • {ret.productName || "Ordered Item"}
+                            </p>
+                            {ret.reason && <p className="text-gray-600 mt-0.5">Reason: {ret.reason}</p>}
+                            {ret.adminNote && (
+                              <p className="text-gray-700 mt-0.5 font-medium">Admin Note: {ret.adminNote}</p>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <span
+                              className={`inline-block px-2.5 py-1 rounded-full font-bold capitalize border ${
+                                isRejected
+                                  ? "bg-rose-50 border-rose-200 text-rose-700"
+                                  : ret.status === "refunded" || ret.status === "replaced"
+                                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                  : "bg-white border-orange-200 text-orange-700"
+                              }`}
+                            >
+                              {isRep && ret.status === "replaced"
+                                ? "Delivered"
+                                : ret.status.replace(/_/g, " ")}
+                            </span>
+                            {!isRep && Number(ret.refundAmount || 0) > 0 && (
+                              <p className="font-bold text-gray-800 mt-1">
+                                ₹{Number(ret.refundAmount).toLocaleString("en-IN")}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {!isRejected && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                            {pipeline.map((step, i) => (
+                              <span key={step.key} className="inline-flex items-center gap-1.5">
+                                <span
+                                  className={`px-2.5 py-1 rounded-full ${
+                                    i < activeIdx ||
+                                    (i === activeIdx && activeIdx === pipeline.length - 1)
+                                      ? "bg-emerald-600 text-white"
+                                      : i === activeIdx
+                                      ? isRep
+                                        ? "bg-indigo-600 text-white"
+                                        : "bg-blue-600 text-white"
+                                      : "bg-white border border-gray-200 text-gray-500"
+                                  }`}
+                                >
+                                  {i + 1}. {step.label}
+                                </span>
+                                {i < pipeline.length - 1 && <span className="text-gray-400">→</span>}
+                              </span>
+                            ))}
+                          </div>
                         )}
-                        {ret.type !== "replacement" &&
-                          ["requested", "approved", "picked_up", "received"].includes(ret.status) && (
-                            <p className="text-amber-700 font-semibold mt-1">
-                              Eligible refund will be credited to your account within 5–7 working days (confirmation sent by email).
+
+                        {replacementApproved && (
+                          <p className="text-indigo-700 font-semibold">
+                            Replacement approved — refunds are not issued once a replacement is approved.
+                          </p>
+                        )}
+
+                        {!isRep &&
+                          ["requested", "approved", "picked_up", "received", "refund_processing"].includes(
+                            ret.status
+                          ) && (
+                            <p className="text-amber-700 font-semibold">
+                              {ret.status === "refund_processing"
+                                ? "Refund processing — Razorpay credits eligible refunds within 5–7 working days (Wallet refunds are instant)."
+                                : "Once the returned product is received and verified, we will initiate your refund (5–7 working days via Razorpay; instant for Wallet)."}
                             </p>
                           )}
                       </div>
-                      <div className="text-right">
-                        <span className="inline-block px-2.5 py-1 rounded-full font-bold capitalize bg-white border border-orange-200 text-orange-700">
-                          {ret.status.replace(/_/g, " ")}
-                        </span>
-                        {Number(ret.refundAmount || 0) > 0 && (
-                          <p className="font-bold text-gray-800 mt-1">
-                            ₹{Number(ret.refundAmount).toLocaleString("en-IN")}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

@@ -116,9 +116,7 @@ export default function CancelOrderOtpModal({
       >
         <div className="bg-gradient-to-r from-rose-600 to-red-600 px-5 py-4 text-white flex items-center justify-between">
           <div>
-            <h2 className="font-bold text-base">
-              {isPostDelivery ? "Cancel Delivered Order" : "Cancel Order"}
-            </h2>
+            <h2 className="font-bold text-base">Cancel Order</h2>
             <p className="text-xs text-rose-100">
               Order #{order.orderId || order._id.slice(-8)} • ₹
               {Number(order.orderValue || 0).toFixed(2)}
@@ -135,12 +133,21 @@ export default function CancelOrderOtpModal({
         </div>
 
         <form onSubmit={handleDirectCancel} className="p-5 space-y-4">
-          <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <span>
-              Are you sure you want to cancel this order? No OTP is required. Prepaid refunds (if eligible) are credited within <strong>5–7 working days</strong>.
-            </span>
-          </div>
+          {isPostDelivery ? (
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-3 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>
+                Delivered orders cannot be cancelled. Please use <strong>Return</strong> (for a refund) or <strong>Replacement</strong> (for a new product) within 7 days of delivery.
+              </span>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                Are you sure you want to cancel this order? No OTP is required. Prepaid refunds (if eligible) are credited within <strong>5–7 working days</strong>.
+              </span>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 mb-1.5">
@@ -185,7 +192,7 @@ export default function CancelOrderOtpModal({
             </button>
             <button
               type="submit"
-              disabled={cancelling}
+              disabled={cancelling || isPostDelivery}
               className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
             >
               {cancelling ? (

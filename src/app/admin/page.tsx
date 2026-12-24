@@ -318,7 +318,7 @@ export default function AdminDashboard() {
     {
       label: "Cancelled",
       value: stats.cancelledOrders + stats.rejectedOrders,
-      href: "/admin/orders?status=cancelled",
+      href: "/admin/cancellations",
       icon: <XCircle className="w-4 h-4" />,
       color: "text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20",
     },

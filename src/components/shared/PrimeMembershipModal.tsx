@@ -141,7 +141,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
             localStorage.setItem("sportify_prime_membership", JSON.stringify(json.data));
             setPrimeData(json.data);
             window.dispatchEvent(new Event("primeMembershipUpdated"));
-            toast.success("Welcome to Sportify Plus! 30-Day Free Trial activated.");
+            toast.success("Welcome to Membership! 30-Day Free Trial activated.");
             setIsActivating(false);
             return;
           }
@@ -179,7 +179,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
       localStorage.setItem("sportify_prime_membership", JSON.stringify(trialPrime));
       setPrimeData(trialPrime);
       window.dispatchEvent(new Event("primeMembershipUpdated"));
-      toast.success("Welcome to Sportify Plus! 30-Day Free Trial activated.");
+      toast.success("Welcome to Membership! 30-Day Free Trial activated.");
       setIsActivating(false);
       return;
     }
@@ -286,7 +286,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
         const userRaw = localStorage.getItem("user");
         let userEmail = "customer@sportify.in";
         let userMobile = "9682645127";
-        let userName = "Kashmir VIP Member";
+        let userName = "Member";
         if (userRaw) {
           try {
             const u = JSON.parse(userRaw);
@@ -301,7 +301,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
           amount: planAmount * 100,
           currency: "INR",
           name: "Sportify Kashmir",
-          description: `Sportify Plus Kashmir Membership (${selectedPlan === "annual" ? "1 Year" : "3 Months"})`,
+          description: `Sportify Membership (${selectedPlan === "annual" ? "1 Year" : "3 Months"})`,
           image: "/favicon.png",
           order_id: orderId.startsWith("order_") ? orderId : undefined,
           prefill: {
@@ -352,7 +352,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
             localStorage.setItem("sportify_prime_membership", JSON.stringify(activePrime));
             setPrimeData(activePrime);
             window.dispatchEvent(new Event("primeMembershipUpdated"));
-            toast.success(`🎉 Real payment of ₹${planAmount} successful! Welcome to Kashmir VIP.`);
+            toast.success(`🎉 Real payment of ₹${planAmount} successful! Welcome to Membership.`);
             setIsActivating(false);
           },
           modal: {
@@ -379,18 +379,18 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
   };
 
   const handleCancelPrime = () => {
-    if (confirm("Are you sure you want to cancel your Sportify Plus benefits?")) {
+    if (confirm("Are you sure you want to cancel your Membership benefits?")) {
       localStorage.removeItem("sportify_prime_membership");
       setPrimeData(null);
       window.dispatchEvent(new Event("primeMembershipUpdated"));
-      toast("Sportify Plus membership has been cancelled.", { icon: "ℹ️" });
+      toast("Membership has been cancelled.", { icon: "ℹ️" });
     }
   };
 
   const plans = [
     {
       id: "trial",
-      title: "30-Day Free VIP Trial",
+      title: "30-Day Free Trial",
       price: "₹0",
       period: "Free for 30 days",
       subtext: "Then ₹499/year (Cancel anytime)",
@@ -400,7 +400,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     },
     {
       id: "annual",
-      title: "Annual VIP Master Pass",
+      title: "Annual Membership",
       price: "₹499",
       period: "per year",
       subtext: "Just ₹41/month • Save 60%",
@@ -410,7 +410,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
     },
     {
       id: "quarterly",
-      title: "Quarterly VIP Pass",
+      title: "Quarterly Membership",
       price: "₹199",
       period: "for 3 months",
       subtext: "₹66/month flexible plan",
@@ -472,26 +472,22 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
           <X size={18} />
         </button>
 
-        {/* TOP VIP HEADER */}
+        {/* TOP MEMBERSHIP HEADER */}
         <div className="bg-gradient-to-br from-[#0c1f24] via-[#003845] to-[#005f73] text-white p-5 sm:p-6 relative shrink-0">
           <div className="flex items-center gap-2 mb-2">
             <span className="bg-gradient-to-r from-amber-400 to-amber-500 text-gray-950 text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full shadow-xs flex items-center gap-1">
               <Crown size={12} className="fill-current" />
-              Kashmir VIP Member
-            </span>
-            <span className="text-[11px] text-cyan-300 font-bold flex items-center gap-1">
-              <Zap size={13} className="text-amber-400 fill-amber-400" />
-              Srinagar &amp; Valley Express
+              Membership
             </span>
           </div>
 
           <div className="flex items-baseline gap-2">
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              sportify <span className="text-orange-400">plus</span>
+              Sportify <span className="text-orange-400">Membership</span>
             </h2>
           </div>
           <p className="text-xs text-cyan-100/90 mt-1 max-w-sm leading-relaxed">
-            The official VIP membership for Kashmir cricketers, athletes &amp; sports clubs.
+            The official Membership for Kashmir cricketers, athletes &amp; sports clubs.
           </p>
         </div>
 
@@ -512,16 +508,16 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                     <div className="flex items-center gap-1.5">
                       <Crown size={16} className="text-amber-400 fill-amber-400" />
                       <span className="text-xs font-black tracking-widest uppercase text-amber-300">
-                        KASHMIR VIP PASS
+                        MEMBERSHIP PASS
                       </span>
                     </div>
                     <h3 className="text-lg font-black text-white mt-1">
-                      sportify <span className="text-orange-400">plus</span>
+                      Sportify <span className="text-orange-400">Membership</span>
                     </h3>
                   </div>
                   <div className="flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    ACTIVE VIP
+                    ACTIVE
                   </div>
                 </div>
 
@@ -552,7 +548,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
               <div className="grid grid-cols-2 gap-2">
                 <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50">
                   <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 block">
-                    Total VIP Savings
+                    Total Member Savings
                   </span>
                   <span className="text-base font-black text-emerald-800 dark:text-emerald-300">
                     ₹{primeData.savingsTotal.toLocaleString("en-IN")}
@@ -571,7 +567,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
               {/* ACTIVE PERKS CHECKLIST */}
               <div className="space-y-2 pt-1">
                 <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-                  Your Active Kashmir VIP Perks
+                  Your Active Membership Perks
                 </h4>
                 <div className="grid grid-cols-1 gap-2 text-xs">
                   <div className="flex items-center gap-2 p-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/60 dark:border-gray-700/60">
@@ -589,7 +585,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                   <div className="flex items-center gap-2 p-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/60 dark:border-gray-700/60">
                     <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
                     <span className="font-semibold text-gray-800 dark:text-gray-200">
-                      VIP Priority WhatsApp Hotline (+91 96826 45127)
+                      Priority WhatsApp Support (+91 96826 45127)
                     </span>
                   </div>
                 </div>
@@ -598,13 +594,13 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
               {/* ACTION BUTTONS */}
               <div className="pt-2 space-y-2">
                 <a
-                  href="https://wa.me/919682645127?text=Hi%20Sportify%20Kashmir,%20I%20am%20a%20Sportify%20Plus%20Member.%20Need%20expert%20assistance."
+                  href="https://wa.me/919682645127?text=Hi%20Sportify%20Kashmir,%20I%20have%20an%20active%20Membership.%20Need%20expert%20assistance."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <PhoneCall size={14} />
-                  <span>Contact VIP WhatsApp Concierge</span>
+                  <span>Contact Member WhatsApp Support</span>
                 </a>
                 <button
                   type="button"
@@ -630,7 +626,7 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                       : "text-gray-500 hover:text-gray-800"
                   }`}
                 >
-                  Select VIP Plan
+                  Select Membership Plan
                 </button>
                 <button
                   type="button"
@@ -788,12 +784,12 @@ export default function PrimeMembershipModal({ isOpen, onClose }: PrimeMembershi
                         {isActivating
                           ? "Processing Real Payment..."
                           : selectedPlan === "trial"
-                          ? "Start 30-Day Free VIP Trial (₹0)"
-                          : `Pay ₹${selectedPlan === "annual" ? 499 : 199} & Activate VIP`}
+                          ? "Start 30-Day Free Trial (₹0)"
+                          : `Pay ₹${selectedPlan === "annual" ? 499 : 199} & Activate Membership`}
                       </span>
                     </button>
                     <p className="text-[10px] text-center text-gray-400 dark:text-gray-500 mt-2">
-                      🔒 100% Secure SSL Payment &amp; Instant Kashmir VIP Activation.
+                      🔒 100% Secure SSL Payment &amp; Instant Membership Activation.
                     </p>
                   </div>
                 </>

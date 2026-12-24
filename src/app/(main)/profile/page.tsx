@@ -1089,7 +1089,7 @@ function ProfileContent() {
                     }`}
                   >
                     <Crown size={11} className={primeData?.isActive ? "fill-current" : ""} />
-                    <span>{primeData?.isActive ? "Sportify Plus Active" : "Sportify Plus"}</span>
+                    <span>{primeData?.isActive ? "Membership Active" : "Membership"}</span>
                   </button>
                 </div>
 
@@ -1357,14 +1357,14 @@ function ProfileContent() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-orange-600 transition">
-                    Sportify Plus
+                    Membership
                   </h2>
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
                     primeData?.isActive
                       ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
                       : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"
                   }`}>
-                    {primeData?.isActive ? "VIP Active" : "30-Day Trial"}
+                    {primeData?.isActive ? "Active" : "30-Day Trial"}
                   </span>
                 </div>
                 <span className="text-[11px] font-bold text-cyan-600 hover:underline">Manage ›</span>

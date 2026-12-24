@@ -155,7 +155,7 @@ export default function RefundReturnModal({
           <div className="flex items-center gap-2.5">
             <RefreshCw className="w-5 h-5" />
             <div>
-              <h2 className="font-bold text-base">Request Refund / 7-Day Return</h2>
+              <h2 className="font-bold text-base">7-Day Return or Replacement</h2>
               <p className="text-xs text-orange-100">
                 Order #{order.orderId || order._id.slice(-8)}
               </p>
@@ -318,12 +318,29 @@ export default function RefundReturnModal({
             />
           </div>
 
-          {requestType === "refund" && (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
-              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <span>
-                You will receive a confirmation message on your email. Approved refunds are credited to your original payment method in <strong>5–7 working days</strong> (Wallet orders refund instantly).
-              </span>
+          {requestType === "refund" ? (
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+              <div className="flex items-start gap-2">
+                <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Return Flow:</strong> Return Requested → Return Approved → Product Received → Refund Processing → Refund Completed.
+                </span>
+              </div>
+              <p className="pl-6">
+                Approved refunds are credited to your original payment method in <strong>5–7 working days</strong> (Wallet orders refund instantly).
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 px-3.5 py-2.5 text-xs text-indigo-800 dark:text-indigo-200 space-y-1">
+              <div className="flex items-start gap-2">
+                <RefreshCw className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Replacement Flow:</strong> Replacement Requested → Approved → Old Product Received → New Product Shipped → Delivered.
+                </span>
+              </div>
+              <p className="pl-6">
+                Note: Once a replacement is approved, refunds are not issued for this order.
+              </p>
             </div>
           )}
 
@@ -347,7 +364,7 @@ export default function RefundReturnModal({
                 </>
               ) : (
                 <span>
-                  Submit {requestType === "refund" ? "Refund" : "Replacement"} Request
+                  Submit {requestType === "refund" ? "Return & Refund" : "Replacement"} Request
                 </span>
               )}
             </button>
