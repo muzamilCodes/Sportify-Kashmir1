@@ -2,7 +2,11 @@ const Return = require("../models/returnModel");
 const { Refund } = require("../models/refundModel");
 const { Payment } = require("../models/paymentModel");
 const Order = require("../models/orderModel");
-const { createNotification, sendUserRefundNotification } = require("../utilities/notificationService");
+const {
+  createNotification,
+  sendUserRefundNotification,
+  sendReturnOrReplacementStepNotification,
+} = require("../utilities/notificationService");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const { publishOrderUpdate } = require("../utilities/orderLiveHub");
 const { executeRefundPayout } = require("../utilities/refundPayoutService");
@@ -172,22 +176,24 @@ exports.requestReturn = async (req, res) => {
         ? "Refund"
         : "Return & Refund";
 
-    await createNotification({
-      recipientType: "admin",
-      title: `🔄 New ${label} Request (#${newReturn.orderNumber})`,
-      message: `${label} requested for ${productName} (within 7-day window). Reason: ${newReturn.reason}`,
-      type: "alert",
-      link: normalizedType === "replacement" ? "/admin/replacements" : "/admin/returns",
-      data: { returnId: newReturn._id, orderId: order._id },
-    }).catch(() => {});
-
     if (normalizedType !== "replacement") {
+      // Customer action -> notify ADMIN ONLY (Bell + Gmail)
       void sendUserRefundNotification({
         userId,
         order,
         refund: createdRefundDoc,
         returnDoc: newReturn,
         status: "requested",
+        audience: "admin",
+      });
+    } else {
+      // Customer action -> notify ADMIN ONLY (Bell + Gmail)
+      void sendReturnOrReplacementStepNotification({
+        returnDoc: newReturn,
+        order,
+        userId,
+        status: "requested",
+        audience: "admin",
       });
     }
 
@@ -475,46 +481,20 @@ exports.updateReturnStatus = async (req, res) => {
       }
     }
 
-    // Notify Customer accurately for every step
+    // Admin action -> notify USER ONLY (Bell + Gmail)
     if (returnDoc.userId) {
       const targetUserId = returnDoc.userId._id || returnDoc.userId;
+      const targetUserObj = typeof returnDoc.userId === "object" ? returnDoc.userId : null;
       if (isReplacement) {
-        const replacementCopy = {
-          approved: {
-            title: "✅ Replacement Approved",
-            msg: `Your replacement request for order #${returnDoc.orderNumber} is approved. Please keep the old product ready for return.`,
-          },
-          received: {
-            title: "📦 Old Product Received",
-            msg: `We received your old product for order #${returnDoc.orderNumber}. Your new replacement will be shipped soon.`,
-          },
-          replacement_shipped: {
-            title: "🚚 New Product Shipped",
-            msg: `Your replacement product for order #${returnDoc.orderNumber} has been shipped!`,
-          },
-          replaced: {
-            title: "🎉 Replacement Delivered",
-            msg: `Your replacement product for order #${returnDoc.orderNumber} has been delivered.`,
-          },
-          rejected: {
-            title: "❌ Replacement Request Rejected",
-            msg: `Your replacement request for order #${returnDoc.orderNumber} was rejected.`,
-          },
-        };
-        const info = replacementCopy[effectiveReturnStatus] || {
-          title: `Replacement Update: ${effectiveReturnStatus.replace(/_/g, " ")}`,
-          msg: `Your replacement for order #${returnDoc.orderNumber} is now: ${effectiveReturnStatus.replace(/_/g, " ")}.`,
-        };
-
-        await createNotification({
-          recipientType: "user",
+        void sendReturnOrReplacementStepNotification({
+          returnDoc,
+          order: linkedOrder,
           userId: targetUserId,
-          title: info.title,
-          message: `${info.msg}${adminNote ? " Note: " + adminNote : ""}`,
-          type: "order_status",
-          link: `/orders/${returnDoc.orderId}`,
-          data: { orderId: returnDoc.orderId, returnId: returnDoc._id, status: effectiveReturnStatus },
-        }).catch(() => {});
+          user: targetUserObj,
+          status: effectiveReturnStatus,
+          adminNote,
+          audience: "user",
+        });
       } else if (
         effectiveReturnStatus === "refund_processing" ||
         effectiveReturnStatus === "refunded" ||
@@ -522,41 +502,24 @@ exports.updateReturnStatus = async (req, res) => {
       ) {
         void sendUserRefundNotification({
           userId: targetUserId,
-          user: typeof returnDoc.userId === "object" ? returnDoc.userId : null,
+          user: targetUserObj,
+          order: linkedOrder,
           refund: syncedRefund,
           returnDoc,
           status: effectiveReturnStatus === "refund_processing" ? "processing" : effectiveReturnStatus,
           note: adminNote,
+          audience: "user",
         });
       } else {
-        const returnStepCopy = {
-          approved: {
-            title: "✅ Return Approved",
-            msg: `Your return request for order #${returnDoc.orderNumber} is approved. Once we receive the product back, we will initiate your refund (5–7 working days).`,
-          },
-          picked_up: {
-            title: "🚚 Return Picked Up",
-            msg: `Your return parcel for order #${returnDoc.orderNumber} has been picked up.`,
-          },
-          received: {
-            title: "📦 Product Received",
-            msg: `We received your returned product for order #${returnDoc.orderNumber}. Your refund will be initiated shortly (5–7 working days).`,
-          },
-        };
-        const info = returnStepCopy[effectiveReturnStatus] || {
-          title: `Return Update: ${effectiveReturnStatus.replace(/_/g, " ")}`,
-          msg: `Your return for order #${returnDoc.orderNumber} is now: ${effectiveReturnStatus.replace(/_/g, " ")}.`,
-        };
-
-        await createNotification({
-          recipientType: "user",
+        void sendReturnOrReplacementStepNotification({
+          returnDoc,
+          order: linkedOrder,
           userId: targetUserId,
-          title: info.title,
-          message: `${info.msg}${adminNote ? " Note: " + adminNote : ""}`,
-          type: "order_status",
-          link: `/orders/${returnDoc.orderId}`,
-          data: { orderId: returnDoc.orderId, returnId: returnDoc._id, status: effectiveReturnStatus },
-        }).catch(() => {});
+          user: targetUserObj,
+          status: effectiveReturnStatus,
+          adminNote,
+          audience: "user",
+        });
       }
     }
 

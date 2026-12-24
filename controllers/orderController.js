@@ -9,7 +9,7 @@ const { Address } = require("../models/addressModel");
 const Setting = require("../models/settingModel");
 const { Refund } = require("../models/refundModel");
 const { Payment } = require("../models/paymentModel");
-const { createNotification } = require("../utilities/notificationService");
+const { createNotification, sendAdminStatusAlert } = require("../utilities/notificationService");
 const { detectRefundSource } = require("../utilities/refundPayoutService");
 const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNotificationService");
@@ -117,15 +117,6 @@ async function ensureCancellationRefundRecord({ order, actingUser, reason, isPre
 
     order.refundStatus = "requested";
     order.refundAmount = amount;
-
-    await createNotification({
-      recipientType: "admin",
-      title: `🚫 Cancellation Refund Pending (#${orderNumber})`,
-      message: `Paid order #${orderNumber} (₹${amount.toLocaleString("en-IN")}) was cancelled ${stageText} by ${actorText}. Approve refund in /admin/refunds.`,
-      type: "alert",
-      link: "/admin/refunds",
-      data: { refundId: refundDoc._id, orderId: order._id, refundType: "cancellation_refund" },
-    }).catch(() => {});
 
     return refundDoc;
   } catch (err) {
@@ -326,18 +317,14 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       });
     }
 
-    // Simple rule: Before delivery = Cancel (no OTP); after delivery = Return or Replacement (no customer cancel)
-    if (currentStatus === "delivered" && normalizedStatus === "cancelled" && !actingUser?.isAdmin) {
+    // Simple rule: Delivered orders cannot be cancelled by anyone (use Return or Replacement within 7 days)
+    if (currentStatus === "delivered") {
       return res.status(400).json({
         success: false,
         message:
-          "Delivered orders cannot be cancelled. Please request a Return (for refund) or Replacement (for a new product) within 7 days of delivery.",
-      });
-    }
-    if (currentStatus === "delivered" && normalizedStatus !== "cancelled") {
-      return res.status(400).json({
-        success: false,
-        message: "This order is already delivered. Its status cannot be changed.",
+          normalizedStatus === "cancelled"
+            ? "Delivered orders cannot be cancelled. Please use Return (for refund) or Replacement (for a new product) within 7 days of delivery."
+            : "This order is already delivered. Its status cannot be changed.",
       });
     }
 
@@ -384,17 +371,6 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
           reason: customNote,
           isPreDelivery: currentStatus !== "delivered",
         });
-      } else if (!actingUser?.isAdmin) {
-        const orderNumber = order.orderId || order._id.toString().slice(-8);
-        const actorName = actingUser?.username || actingUser?.email || "Customer";
-        await createNotification({
-          recipientType: "admin",
-          title: `🚫 Order Cancelled by Customer (#${orderNumber})`,
-          message: `${actorName} cancelled COD order #${orderNumber}. Reason: ${customNote || "Cancelled by customer"}`,
-          type: "alert",
-          link: "/admin/cancellations",
-          data: { orderId: order._id, cancelledBy: "customer" },
-        }).catch(() => {});
       }
     }
 
@@ -425,6 +401,7 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
     void notifyOrderEvent(order._id, {
       type: "status",
       status: normalizedStatus,
+      actorRole: actingUser?.isAdmin ? "admin" : "customer",
     }).catch((err) => {
       console.warn("Async status notification failed:", err?.message);
     });

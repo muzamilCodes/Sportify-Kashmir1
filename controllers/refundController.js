@@ -157,20 +157,13 @@ exports.requestRefund = async (req, res) => {
     await order.save();
     void publishOrderUpdate(Order, order._id);
 
-    await createNotification({
-      recipientType: "admin",
-      title: `💳 New Refund Request (#${orderNumber})`,
-      message: `Refund of ₹${amount} requested within 7-day return window. Reason: ${refund.reason}`,
-      type: "alert",
-      link: "/admin/refunds",
-      data: { refundId: refund._id, orderId: order._id },
-    }).catch(() => {});
-
+    // Customer action -> notify ADMIN ONLY (Bell + Gmail)
     void sendUserRefundNotification({
       userId,
       order,
       refund,
       status: "requested",
+      audience: "admin",
     });
 
     return res.status(201).json({
@@ -331,6 +324,7 @@ exports.updateRefundStatus = async (req, res) => {
       await linkedReturn.save();
     }
 
+    // Admin action -> notify USER ONLY (Bell + Gmail)
     if (refund.userId) {
       void sendUserRefundNotification({
         userId: refund.userId,
@@ -339,6 +333,7 @@ exports.updateRefundStatus = async (req, res) => {
         returnDoc: linkedReturn,
         status: effectiveStatus,
         note: notes,
+        audience: "user",
       });
     }
 

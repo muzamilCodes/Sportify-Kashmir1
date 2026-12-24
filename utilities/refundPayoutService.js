@@ -164,7 +164,7 @@ async function applyGatewayRefundStatus({
     await linkedReturn.save();
   }
 
-  // Only fire customer notification when transitioning to a new confirmed state
+  // Automatic Razorpay gateway confirmation -> notify BOTH Customer & Admin
   if (refundDoc.userId && previousStatus !== nextStatus && (nextStatus === "processed" || nextStatus === "failed")) {
     void sendUserRefundNotification({
       userId: refundDoc.userId,
@@ -172,6 +172,7 @@ async function applyGatewayRefundStatus({
       refund: refundDoc,
       returnDoc: linkedReturn,
       status: nextStatus,
+      audience: "both",
     });
   }
 

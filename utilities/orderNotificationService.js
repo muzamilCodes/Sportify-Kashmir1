@@ -302,7 +302,7 @@ async function updateNotificationResult(orderId, eventKey, result) {
   );
 }
 
-async function notifyOrderEventInternal(orderId, { type = "status", status = "pending" } = {}) {
+async function notifyOrderEventInternal(orderId, { type = "status", status = "pending", actorRole = null } = {}) {
   const order = await Order.findById(orderId)
     .populate("userId", "username email mobile isAdmin")
     .populate("shippingAddress", "firstName lastName email mobile");
@@ -351,8 +351,8 @@ async function notifyOrderEventInternal(orderId, { type = "status", status = "pe
       // Send 1 Admin New Order Notification Email & in-app alert
       await sendAdminNewOrderNotification(order);
     } else {
-      // Send 1 Customer Status Update Email & in-app notification
-      const statusRes = await sendUserOrderStatusNotification(order, normalizedStatus);
+      // Send 1 directionally routed Status Update (Admin changed -> User ONLY; User cancelled -> Admin ONLY)
+      const statusRes = await sendUserOrderStatusNotification(order, normalizedStatus, { actorRole });
       emailSent = Boolean(statusRes?.emailSent);
       emailError = statusRes?.error || "";
     }
