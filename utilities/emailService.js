@@ -671,7 +671,7 @@ class EnhancedEmailService {
                     <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 14px; margin-bottom: 24px;">
                       <p style="color: #065f46; font-size: 13px; font-weight: 600; margin: 0 0 4px 0;">💳 Prepaid Refund Notice</p>
                       <p style="color: #047857; font-size: 12px; margin: 0; line-height: 1.5;">
-                        Since this was a prepaid order, please wait 24 hours — we will send the refund to your account.
+                        Since this was a prepaid order, your refund will be credited to your account within 5–7 working days.
                       </p>
                     </div>
                     ` : ''}
@@ -1067,7 +1067,7 @@ class EnhancedEmailService {
   }
 
   /**
-   * Customer Refund Status / 24-Hour Refund Timeline Email Template
+   * Customer Refund Status / 5–7 Working Days Refund Timeline Email Template
    */
   getRefundStatusTemplate(details = {}) {
     const esc = (val) =>
@@ -1085,9 +1085,9 @@ class EnhancedEmailService {
       amount = 0,
       status = "requested",
       title = "Refund Request Received",
-      message = "Wait 24 hours — we will send the refund to your account.",
-      calloutTitle = "Wait 24 Hours",
-      calloutText = "Please wait 24 hours, we will send the refund directly to your account.",
+      message = "Your refund will be credited to your account within 5–7 working days.",
+      calloutTitle = "5–7 Working Days",
+      calloutText = "Eligible refunds are credited to your original payment method within 5–7 working days.",
       productName = "",
       reason = "",
       note = "",

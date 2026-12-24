@@ -1371,10 +1371,10 @@ exports.verifyDeliveryRejectionOtp = async (req, res) => {
       message:
         cancelledByRole === "customer"
           ? `Order cancelled by customer.${
-              isPaidPrepaid ? " Please wait 24 hours — we will send the refund to your account." : ""
+              isPaidPrepaid ? " Your refund will be credited in 5–7 working days." : ""
             }`
           : `Order cancelled by admin.${
-              isPaidPrepaid ? " Please wait 24 hours — we will send the refund to your account." : ""
+              isPaidPrepaid ? " Your refund will be credited in 5–7 working days." : ""
             }`,
       order: sanitizedOrder,
     });

@@ -245,7 +245,7 @@ async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus) {
         title: `❌ Order Cancelled (#${orderId})`,
         message:
           order.paymentMethod !== "cod" && order.paymentStatus === "paid"
-            ? `Order #${orderId} has been cancelled. Since this was a prepaid order, please wait 24 hours — we will send the refund to your account.`
+            ? `Order #${orderId} has been cancelled. Since this was a prepaid order, your refund will be credited in 5–7 working days.`
             : `Order #${orderId} has been cancelled. Contact support if you need help.`,
         subject: `Order #${orderId} Cancelled - Sportify Kashmir`,
       },
@@ -497,42 +497,50 @@ async function sendFlashSaleAnnouncement({
 }
 
 /**
- * 8. User Refund Notification (In-App + Branded Email with 24-hour refund guidance)
+ * 8. User Refund Notification (In-App + Branded Email with 5–7 working days timeline)
  */
 const REFUND_NOTIFICATION_TEMPLATES = {
   requested: {
-    subjectPrefix: "Refund Request Received - Wait 24 Hours",
+    subjectPrefix: "Refund Request Received - 5–7 Working Days",
     title: "⏳ Refund Request Received",
-    calloutTitle: "Wait 24 Hours — Refund Request Received",
+    calloutTitle: "Estimated Timeline: 5–7 Working Days",
     buildMessage: ({ amountText, orderNumber }) =>
-      `We have received your refund request of ₹${amountText} for order #${orderNumber}. Please wait 24 hours — we will send the refund to your account.`,
+      `We have received your refund request of ₹${amountText} for order #${orderNumber}. Once approved, your refund will be credited within 5–7 working days.`,
     buildCallout: ({ amountText }) =>
-      `Wait 24 hours, we will send the refund of ₹${amountText} to your account after quick verification.`,
+      `After quick verification, we will send the refund of ₹${amountText} to your original payment method in 5–7 working days.`,
   },
   processing: {
-    subjectPrefix: "Refund Approved & In Progress - Wait 24 Hours",
+    subjectPrefix: "Refund Approved & In Progress (5–7 Working Days)",
     title: "⏳ Refund Approved & In Progress",
-    calloutTitle: "Wait 24 Hours — Refund On The Way",
+    calloutTitle: "5–7 Working Days — Refund On The Way",
     buildMessage: ({ amountText, orderNumber }) =>
-      `Your refund of ₹${amountText} for order #${orderNumber} has been approved and is processing. Please wait 24 hours — we will send the refund to your account.`,
+      `Your refund of ₹${amountText} for order #${orderNumber} has been approved and is processing. It will reflect in your account within 5–7 working days.`,
     buildCallout: ({ amountText }) =>
-      `Wait 24 hours, we will send the refund of ₹${amountText} directly to your account.`,
+      `We are processing your refund of ₹${amountText}. It will be credited to your account within 5–7 working days.`,
   },
   processed: {
-    subjectPrefix: "Refund Sent to Your Account",
+    subjectPrefix: "Refund Initiated to Your Account",
     title: "💳 Refund Completed",
-    calloutTitle: "✅ Refund Sent",
-    buildMessage: ({ amountText, orderNumber }) =>
-      `Your refund of ₹${amountText} for order #${orderNumber} has been processed and sent to your account.`,
-    buildCallout: ({ amountText }) =>
-      `₹${amountText} has been sent to your account. If it has not appeared yet, please allow a few hours for your bank/UPI app to update.`,
+    calloutTitle: "✅ Refund Initiated",
+    buildMessage: ({ amountText, orderNumber, refundId, refundMethod }) => {
+      if (refundMethod === "wallet") {
+        return `Your refund of ₹${amountText} for order #${orderNumber} has been credited directly to your Sportify Pay Wallet${refundId ? ` (Ref: ${refundId})` : ""}.`;
+      }
+      return `Your refund of ₹${amountText} for order #${orderNumber} has been initiated${refundMethod === "razorpay" ? " via Razorpay" : ""}${refundId ? ` (Refund ID: ${refundId})` : ""}. Please allow 5–7 working days for it to reflect in your bank/UPI/card account.`;
+    },
+    buildCallout: ({ amountText, refundId, refundMethod }) => {
+      if (refundMethod === "wallet") {
+        return `₹${amountText} is now available in your Sportify Pay Wallet${refundId ? ` (Ref: ${refundId})` : ""}.`;
+      }
+      return `₹${amountText} has been initiated${refundId ? ` (Ref: ${refundId})` : ""}. Banks/UPI typically reflect refunds within 5–7 working days.`;
+    },
   },
   failed: {
     subjectPrefix: "Refund Delayed",
     title: "⚠️ Refund Processing Delayed",
     calloutTitle: "Support Reviewing Refund",
     buildMessage: ({ amountText, orderNumber }) =>
-      `There was a temporary issue sending your refund of ₹${amountText} for order #${orderNumber}. Please wait 24 hours while our team resolves it or contact +91 9682645127.`,
+      `There was a temporary issue sending your refund of ₹${amountText} for order #${orderNumber}. Our team is resolving it and refunds normally reflect within 5–7 working days once re-initiated. Support: +91 9682645127.`,
     buildCallout: () =>
       `Our finance team has been alerted and will retry sending the refund to your account.`,
   },
@@ -618,8 +626,10 @@ async function sendUserRefundNotification({
     const noteText = String(note || refund?.notes || returnDoc?.adminNote || "").trim();
 
     const copy = REFUND_NOTIFICATION_TEMPLATES[normalizedStatus] || REFUND_NOTIFICATION_TEMPLATES.requested;
-    const message = copy.buildMessage({ amountText, orderNumber, noteText });
-    const calloutText = copy.buildCallout({ amountText, orderNumber, noteText });
+    const refundRefId = String(refund?.gatewayRefundId || "").trim();
+    const refundMethod = String(refund?.refundMethod || "").trim();
+    const message = copy.buildMessage({ amountText, orderNumber, noteText, refundId: refundRefId, refundMethod });
+    const calloutText = copy.buildCallout({ amountText, orderNumber, noteText, refundId: refundRefId, refundMethod });
 
     if (resolvedUserId) {
       await createNotification({

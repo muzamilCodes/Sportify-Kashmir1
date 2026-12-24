@@ -61,6 +61,10 @@ const refundSchema = new mongoose.Schema(
     },
     
     // Gateway Details
+    refundMethod: {
+      type: String,
+      enum: ["razorpay", "wallet", "manual"],
+    },
     gatewayRefundId: { 
       type: String 
     },

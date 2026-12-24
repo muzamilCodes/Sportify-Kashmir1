@@ -63,7 +63,7 @@ function extractRazorpayErrorMessage(error, fallback) {
 
 function getWalletTopupAmount(rawAmount) {
   const amount = Number(rawAmount);
-  if (!Number.isFinite(amount) || amount < 1 || amount > 50000) return null;
+  if (!Number.isFinite(amount) || amount < 100 || amount > 10000) return null;
   return Math.round(amount * 100) / 100;
 }
 
@@ -104,7 +104,7 @@ exports.createWalletTopupOrder = async (req, res) => {
     if (!amount) {
       return res.status(400).json({
         success: false,
-        message: "Enter a wallet top-up amount between ₹1 and ₹50,000.",
+        message: "Enter a wallet top-up amount between ₹100 and ₹10,000.",
       });
     }
 
@@ -389,6 +389,7 @@ exports.checkoutWithSavedMethod = async (req, res) => {
     );
     const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
 
+    let updatedWalletBalance = null;
     if (instrumentType === "wallet" && finalTotal > 0) {
       debitedTxId = new mongoose.Types.ObjectId();
       const walletDebitTx = {
@@ -419,15 +420,19 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       if (!debitedUser) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient Sportify Wallet balance (Available: ₹${Number(user.walletBalance || 0).toLocaleString("en-IN")}). Please recharge or choose ATM Card / UPI / Bank.`,
+          message: `Insufficient Sportify Wallet balance (Available: ₹${Number(user.walletBalance || 0).toLocaleString("en-IN")}). Please recharge (₹100–₹10,000) via Razorpay or choose another payment method.`,
         });
       }
 
       walletDebited = true;
       debitedAmount = finalTotal;
+      updatedWalletBalance = Number(debitedUser.walletBalance || 0);
     }
 
-    const tempTxnId = `TMP_${instrumentType.toUpperCase()}_${Date.now()}`;
+    const isWalletPayment = instrumentType === "wallet";
+    const tempTxnId = isWalletPayment
+      ? `WALLET_${Date.now()}`
+      : `TMP_${instrumentType.toUpperCase()}_${Date.now()}`;
 
     const order = await createOrderWithInventory(Order, {
       userId,
@@ -450,7 +455,9 @@ exports.checkoutWithSavedMethod = async (req, res) => {
           changedAt: new Date(),
           changedByRole: "customer",
           changedByUser: userId,
-          note: `Order placed via ${paymentLabel} (Temporary Saved Checkout)`,
+          note: isWalletPayment
+            ? `Order placed via Sportify Pay Wallet`
+            : `Order placed via ${paymentLabel} (Temporary Saved Checkout)`,
         },
       ],
     });
@@ -468,7 +475,7 @@ exports.checkoutWithSavedMethod = async (req, res) => {
         email: addressDoc.email || user.email || undefined,
         contact: addressDoc.mobile || user.mobile || undefined,
         metadata: {
-          tempSavedCheckout: true,
+          tempSavedCheckout: !isWalletPayment,
           instrumentType,
           instrumentId: instrumentId || null,
           label: paymentLabel,
@@ -492,6 +499,7 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       success: true,
       message: `Order placed via ${paymentLabel}!`,
       data: responseOrder,
+      ...(updatedWalletBalance !== null ? { walletBalance: updatedWalletBalance } : {}),
     });
   } catch (error) {
     if (walletDebited && debitedAmount > 0) {

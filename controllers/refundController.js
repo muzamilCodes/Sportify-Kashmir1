@@ -6,13 +6,14 @@ const { resHandler } = require("../utilities/resHandler");
 const { createNotification, sendUserRefundNotification } = require("../utilities/notificationService");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const { publishOrderUpdate } = require("../utilities/orderLiveHub");
+const { executeRefundPayout } = require("../utilities/refundPayoutService");
 
 exports.getAllRefunds = async (req, res) => {
   try {
     const refunds = await Refund.find()
       .populate(
         "orderId",
-        "orderId orderValue orderStatus paymentMethod paymentStatus deliveredAt statusHistory createdAt updatedAt refundStatus"
+        "orderId orderValue orderStatus paymentMethod paymentStatus razorpayPaymentId transactionId deliveredAt statusHistory createdAt updatedAt refundStatus"
       )
       .populate("paymentId", "amount currency status method")
       .populate("userId", "username email mobile")
@@ -157,7 +158,7 @@ exports.requestRefund = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Refund request submitted! Please wait 24 hours — we have emailed your confirmation and will send the refund to your account.",
+      message: "Refund request submitted! We have emailed your confirmation — eligible refunds are credited in 5–7 working days.",
       data: refund,
     });
   } catch (error) {
@@ -205,6 +206,38 @@ exports.updateRefundStatus = async (req, res) => {
       return resHandler(res, 404, "Refund not found!");
     }
 
+    const order = refund.orderId ? await Order.findById(refund.orderId) : null;
+    const linkedReturn = refund.returnId ? await Return.findById(refund.returnId) : null;
+
+    let payoutResult = null;
+    if (status === "processed") {
+      try {
+        payoutResult = await executeRefundPayout({
+          order,
+          refund,
+          returnDoc: linkedReturn,
+          amount: refund.amount,
+        });
+        refund.refundMethod = payoutResult.method;
+        if (payoutResult.gatewayRefundId) {
+          refund.gatewayRefundId = payoutResult.gatewayRefundId;
+        }
+        if (payoutResult.gatewayResponse) {
+          refund.gatewayResponse = payoutResult.gatewayResponse;
+        }
+      } catch (payoutErr) {
+        console.error("Refund payout failed:", payoutErr.message);
+        refund.status = "failed";
+        refund.notes = notes ? `${notes} | ${payoutErr.message}` : payoutErr.message;
+        await refund.save();
+        return res.status(payoutErr.statusCode || 502).json({
+          success: false,
+          message: payoutErr.message || "Automatic refund payout failed.",
+          data: refund,
+        });
+      }
+    }
+
     refund.status = status;
     if (typeof notes === "string") {
       refund.notes = notes;
@@ -221,37 +254,33 @@ exports.updateRefundStatus = async (req, res) => {
 
     await refund.save();
 
-    if (refund.orderId) {
-      const order = await Order.findById(refund.orderId);
-      if (order) {
-        if (status === "requested") order.refundStatus = "requested";
-        else if (status === "processing") order.refundStatus = "processing";
-        else if (status === "processed") {
-          order.refundStatus = "refunded";
-          order.refundAmount = Number(refund.amount || order.orderValue || 0);
-          order.paymentStatus = "refunded";
-        } else if (status === "failed") order.refundStatus = "failed";
-        else if (status === "cancelled") order.refundStatus = "none";
-        await order.save();
-        void publishOrderUpdate(Order, order._id);
-      }
+    if (order) {
+      if (status === "requested") order.refundStatus = "requested";
+      else if (status === "processing") order.refundStatus = "processing";
+      else if (status === "processed") {
+        order.refundStatus = "refunded";
+        order.refundAmount = Number(refund.amount || order.orderValue || 0);
+        order.paymentStatus = "refunded";
+      } else if (status === "failed") order.refundStatus = "failed";
+      else if (status === "cancelled") order.refundStatus = "none";
+      await order.save();
+      void publishOrderUpdate(Order, order._id);
     }
 
-    if (refund.returnId) {
-      const linkedReturn = await Return.findById(refund.returnId);
-      if (linkedReturn) {
-        if (status === "processing") linkedReturn.status = "approved";
-        else if (status === "processed") linkedReturn.status = "refunded";
-        else if (status === "cancelled" || status === "failed") linkedReturn.status = "rejected";
-        linkedReturn.processedAt = new Date();
-        await linkedReturn.save();
-      }
+    if (linkedReturn) {
+      if (status === "processing") linkedReturn.status = "approved";
+      else if (status === "processed") linkedReturn.status = "refunded";
+      else if (status === "cancelled" || status === "failed") linkedReturn.status = "rejected";
+      linkedReturn.processedAt = new Date();
+      await linkedReturn.save();
     }
 
     if (refund.userId) {
       void sendUserRefundNotification({
         userId: refund.userId,
+        order,
         refund,
+        returnDoc: linkedReturn,
         status,
         note: notes,
       });
@@ -260,7 +289,7 @@ exports.updateRefundStatus = async (req, res) => {
     const populatedRefund = await Refund.findById(refundId)
       .populate(
         "orderId",
-        "orderId orderValue orderStatus paymentMethod paymentStatus deliveredAt statusHistory createdAt updatedAt refundStatus"
+        "orderId orderValue orderStatus paymentMethod paymentStatus razorpayPaymentId transactionId deliveredAt statusHistory createdAt updatedAt refundStatus"
       )
       .populate("paymentId", "amount currency status method")
       .populate("userId", "username email mobile")
@@ -275,7 +304,12 @@ exports.updateRefundStatus = async (req, res) => {
         : null,
     };
 
-    return resHandler(res, 200, "Refund status updated successfully!", responseData);
+    return resHandler(
+      res,
+      200,
+      payoutResult?.message || "Refund status updated successfully!",
+      responseData
+    );
   } catch (error) {
     console.error(error);
     return resHandler(res, 500, "Server Error!");

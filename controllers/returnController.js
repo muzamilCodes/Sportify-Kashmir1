@@ -5,6 +5,7 @@ const Order = require("../models/orderModel");
 const { createNotification, sendUserRefundNotification } = require("../utilities/notificationService");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const { publishOrderUpdate } = require("../utilities/orderLiveHub");
+const { executeRefundPayout } = require("../utilities/refundPayoutService");
 
 function resolveOrderItemUnitPrice(orderItem, order) {
   if (Number(orderItem?.price) > 0) return Number(orderItem.price);
@@ -175,8 +176,8 @@ exports.requestReturn = async (req, res) => {
       success: true,
       message:
         normalizedType === "replacement"
-          ? `${label} request submitted successfully within your 7-day return window. Our team will review it within 24 hours.`
-          : `${label} request submitted! Please wait 24 hours — we have emailed your confirmation and will send the refund to your account.`,
+          ? `${label} request submitted successfully within your 7-day return window. Our team will review it soon.`
+          : `${label} request submitted! We have emailed your confirmation — eligible refunds are credited in 5–7 working days.`,
       data: newReturn,
     });
   } catch (error) {
@@ -260,6 +261,40 @@ exports.updateReturnStatus = async (req, res) => {
     }
 
     const previousStatus = returnDoc.status;
+    let payoutResult = null;
+    let linkedOrder = returnDoc.orderId ? await Order.findById(returnDoc.orderId) : null;
+    const linkedRefund =
+      returnDoc.type !== "replacement"
+        ? (returnDoc.refundId && (await Refund.findById(returnDoc.refundId))) ||
+          (await Refund.findOne({ returnId: returnDoc._id }))
+        : null;
+
+    if (returnDoc.type !== "replacement" && status === "refunded") {
+      const resolvedAmount =
+        refundAmount !== undefined
+          ? Number(refundAmount)
+          : Number(linkedRefund?.amount || returnDoc.refundAmount || linkedOrder?.orderValue || 0);
+      try {
+        payoutResult = await executeRefundPayout({
+          order: linkedOrder,
+          refund: linkedRefund,
+          returnDoc,
+          amount: resolvedAmount,
+        });
+      } catch (payoutErr) {
+        console.error("Return refund payout failed:", payoutErr.message);
+        if (linkedRefund) {
+          linkedRefund.status = "failed";
+          linkedRefund.notes = adminNote ? `${adminNote} | ${payoutErr.message}` : payoutErr.message;
+          await linkedRefund.save();
+        }
+        return res.status(payoutErr.statusCode || 502).json({
+          success: false,
+          message: payoutErr.message || "Automatic refund payout failed.",
+        });
+      }
+    }
+
     if (status) returnDoc.status = status;
     if (adminNote !== undefined) returnDoc.adminNote = String(adminNote).trim();
     if (refundAmount !== undefined) returnDoc.refundAmount = Number(refundAmount);
@@ -270,10 +305,6 @@ exports.updateReturnStatus = async (req, res) => {
     // Sync linked Refund record & Order refund status
     let syncedRefund = null;
     if (returnDoc.type !== "replacement") {
-      const linkedRefund =
-        (returnDoc.refundId && (await Refund.findById(returnDoc.refundId))) ||
-        (await Refund.findOne({ returnId: returnDoc._id }));
-
       if (linkedRefund) {
         if (status === "approved" || status === "picked_up" || status === "received") {
           linkedRefund.status = "processing";
@@ -282,6 +313,11 @@ exports.updateReturnStatus = async (req, res) => {
           linkedRefund.processedAt = new Date();
           linkedRefund.approvedBy = req.userId;
           linkedRefund.approvedAt = new Date();
+          if (payoutResult) {
+            linkedRefund.refundMethod = payoutResult.method;
+            if (payoutResult.gatewayRefundId) linkedRefund.gatewayRefundId = payoutResult.gatewayRefundId;
+            if (payoutResult.gatewayResponse) linkedRefund.gatewayResponse = payoutResult.gatewayResponse;
+          }
         } else if (status === "rejected") {
           linkedRefund.status = "cancelled";
           linkedRefund.processedAt = new Date();
@@ -294,21 +330,18 @@ exports.updateReturnStatus = async (req, res) => {
         syncedRefund = linkedRefund;
       }
 
-      if (returnDoc.orderId) {
-        const linkedOrder = await Order.findById(returnDoc.orderId);
-        if (linkedOrder) {
-          if (status === "approved" || status === "picked_up" || status === "received") {
-            linkedOrder.refundStatus = "processing";
-          } else if (status === "refunded") {
-            linkedOrder.refundStatus = "refunded";
-            linkedOrder.refundAmount = Number(returnDoc.refundAmount || linkedOrder.orderValue || 0);
-            linkedOrder.paymentStatus = "refunded";
-          } else if (status === "rejected") {
-            linkedOrder.refundStatus = "none";
-          }
-          await linkedOrder.save();
-          void publishOrderUpdate(Order, linkedOrder._id);
+      if (linkedOrder) {
+        if (status === "approved" || status === "picked_up" || status === "received") {
+          linkedOrder.refundStatus = "processing";
+        } else if (status === "refunded") {
+          linkedOrder.refundStatus = "refunded";
+          linkedOrder.refundAmount = Number(returnDoc.refundAmount || linkedOrder.orderValue || 0);
+          linkedOrder.paymentStatus = "refunded";
+        } else if (status === "rejected") {
+          linkedOrder.refundStatus = "none";
         }
+        await linkedOrder.save();
+        void publishOrderUpdate(Order, linkedOrder._id);
       }
     }
 
@@ -367,7 +400,7 @@ exports.updateReturnStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Return request marked as ${status}`,
+      message: payoutResult?.message || `Return request marked as ${status}`,
       data: returnDoc,
     });
   } catch (error) {

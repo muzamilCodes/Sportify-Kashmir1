@@ -126,6 +126,7 @@ const userSchema = new mongoose.Schema(
         razorpayOrderId: { type: String },
         razorpayPaymentId: { type: String },
         razorpaySignature: { type: String },
+        refundRef: { type: String },
         createdAt: { type: Date, default: Date.now },
       },
     ],
@@ -136,6 +137,7 @@ const userSchema = new mongoose.Schema(
 userSchema.index({ isAdmin: 1, createdAt: -1 });
 userSchema.index({ createdAt: -1 });
 userSchema.index({ "walletTransactions.razorpayPaymentId": 1 }, { sparse: true });
+userSchema.index({ "walletTransactions.refundRef": 1 }, { sparse: true });
 
 const User = mongoose.model("User", userSchema);
 
