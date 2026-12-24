@@ -73,8 +73,9 @@ const userSchema = new mongoose.Schema(
     ],
 
     isPrime: { type: Boolean, default: false },
-    primePlan: { type: String, enum: ["trial", "annual", "quarterly", "none"], default: "none" },
+    primePlan: { type: String, enum: ["monthly", "quarterly", "annual", "trial", "none"], default: "none" },
     primeMemberId: { type: String },
+    primeStartedAt: { type: Date },
     primeExpiresAt: { type: Date },
     primePaymentId: { type: String },
 

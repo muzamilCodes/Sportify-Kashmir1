@@ -177,6 +177,8 @@ app.use("/coupon", require("./routes/couponRoutes"));
 app.use("/coupons", require("./routes/couponRoutes"));
 app.use("/banners", require("./routes/bannerRoutes"));
 app.use("/notifications", require("./routes/notificationRoutes"));
+app.use("/membership", require("./routes/membershipRoutes"));
+app.use("/api/membership", require("./routes/membershipRoutes"));
 app.use("/assistant", require("./routes/assistantRoutes"));
 app.use("/api/assistant", require("./routes/assistantRoutes"));
 

@@ -56,6 +56,10 @@ const couponSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    membersOnly: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

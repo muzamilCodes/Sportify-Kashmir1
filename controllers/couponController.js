@@ -77,7 +77,7 @@ exports.getAllCoupons = async (req, res) => {
       expiryDate: { $gt: new Date() },
       code: { $not: /^SPIN/i },
     })
-      .select("code discountType discountValue maxDiscountAmount minOrderValue expiryDate")
+      .select("code discountType discountValue maxDiscountAmount minOrderValue expiryDate membersOnly")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -107,6 +107,7 @@ exports.addCoupon = async (req, res) => {
       expiryDate,
       usageLimit,
       perUserLimit,
+      membersOnly,
     } = req.body;
 
     if (!code || !discountValue || !expiryDate) {
@@ -135,6 +136,7 @@ exports.addCoupon = async (req, res) => {
       expiryDate: new Date(expiryDate),
       usageLimit: Number(usageLimit || 0),
       perUserLimit: Number(perUserLimit || 1),
+      membersOnly: Boolean(membersOnly),
     });
 
     return res.status(201).json({
@@ -166,6 +168,7 @@ exports.updateCoupon = async (req, res) => {
       usageLimit,
       perUserLimit,
       isActive,
+      membersOnly,
     } = req.body;
 
     const coupon = await Coupon.findById(id);
@@ -183,6 +186,7 @@ exports.updateCoupon = async (req, res) => {
     if (usageLimit !== undefined) coupon.usageLimit = Number(usageLimit);
     if (perUserLimit !== undefined) coupon.perUserLimit = Number(perUserLimit);
     if (isActive !== undefined) coupon.isActive = Boolean(isActive);
+    if (membersOnly !== undefined) coupon.membersOnly = Boolean(membersOnly);
 
     await coupon.save();
 

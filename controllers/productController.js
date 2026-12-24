@@ -283,6 +283,10 @@ exports.addProduct = async (req, res) => {
       description: description ? description.trim() : "",
       price: Number(price),
       discount: discount !== undefined && discount !== "" ? Math.max(0, Math.min(100, Number(discount) || 0)) : 0,
+      memberDiscountPercent:
+        req.body.memberDiscountPercent !== undefined && req.body.memberDiscountPercent !== ""
+          ? Math.max(0, Math.min(90, Number(req.body.memberDiscountPercent) || 0))
+          : 0,
       colors: colorsARR,
       sizes: sizesARR,
       tags: tagsARR,
@@ -521,6 +525,12 @@ exports.editProduct = async (req, res) => {
       if (setting?.flashSaleEndsAt && new Date(setting.flashSaleEndsAt) > new Date()) {
         product.saleEndsAt = new Date(setting.flashSaleEndsAt);
       }
+    }
+    if (req.body.memberDiscountPercent !== undefined && req.body.memberDiscountPercent !== "") {
+      product.memberDiscountPercent = Math.max(
+        0,
+        Math.min(90, Number(req.body.memberDiscountPercent) || 0)
+      );
     }
     if (req.body.isAvailable !== undefined) {
       product.isAvailable = req.body.isAvailable === "true" || req.body.isAvailable === true;
@@ -766,6 +776,16 @@ exports.getProductsByCategory = async (req, res) => {
 
 exports.getSaleProducts = async (req, res) => {
   try {
+    const Setting = require("../models/settingModel");
+    const { User } = require("../models/userModel");
+    const { getSaleAccessState } = require("../utilities/membershipHelper");
+
+    const [settingDoc, callerUser] = await Promise.all([
+      Setting.findOne().select("flashSaleStartsAt flashSaleEndsAt membershipRules").lean().catch(() => null),
+      req.userId ? User.findById(req.userId).select("isPrime primeExpiresAt").lean().catch(() => null) : Promise.resolve(null),
+    ]);
+    const earlyAccess = getSaleAccessState(settingDoc, callerUser);
+
     const salePayload = await publicCache.getOrSet("products:sale", 30_000, async () => {
       const { now, globalEndsAt } = await expireFinishedFlashSales();
       const rawSaleProducts = await Product.find({
@@ -798,8 +818,25 @@ exports.getSaleProducts = async (req, res) => {
       };
     });
 
-    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
-    return res.status(200).json(salePayload);
+    // Enforce Early Access rule: during early-access window, only active members see & buy sale items
+    if (earlyAccess.isUpcomingForPublic && !earlyAccess.canAccessSaleNow) {
+      return res.status(200).json({
+        success: true,
+        message: "Sale opens soon for everyone — active members get early access!",
+        data: [],
+        earlyAccessLocked: true,
+        upcomingProductCount: Array.isArray(salePayload.data) ? salePayload.data.length : 0,
+        flashSaleEndsAt: salePayload.flashSaleEndsAt,
+        earlyAccess,
+      });
+    }
+
+    res.set("Cache-Control", req.userId ? "private, no-store" : "public, max-age=30, stale-while-revalidate=120");
+    return res.status(200).json({
+      ...salePayload,
+      earlyAccess,
+      earlyAccessLocked: false,
+    });
   } catch (error) {
     console.error(error);
     resHandler(res, 500, "Server Error!");

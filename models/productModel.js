@@ -22,6 +22,7 @@ const productSchema = new mongoose.Schema(
     description: { type: String, trim: true },
     price: { type: Number, required: true, min: 0 },
     discount: { type: Number, min: 0, max: 100, default: 0 },
+    memberDiscountPercent: { type: Number, min: 0, max: 90, default: 0 },
     category: { type: mongoose.Schema.Types.ObjectId, ref: "Category", required: true },
     subcategory: { type: String, default: "", trim: true },
     brand: { type: mongoose.Schema.Types.ObjectId, ref: "Brand" },

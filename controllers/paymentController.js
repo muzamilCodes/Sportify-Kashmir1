@@ -13,6 +13,7 @@ const { Refund } = require("../models/refundModel");
 const { createOrderWithInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
 const { calculateCouponDiscount, markCouponUsed, calculateShippingCharge } = require("../utilities/couponHelper");
+const { getMembershipRules, getMemberFreeDeliveryEligibility } = require("../utilities/membershipHelper");
 const {
   generateTrackingMetadata,
   fetchPopulatedOrder,
@@ -374,9 +375,10 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       metadataDetails = { wallet: "Sportify Pay Wallet" };
     }
 
-    const [{ products, total: subtotal }, setting] = await Promise.all([
+    const [{ products, total: subtotal }, setting, memberUserDoc] = await Promise.all([
       getPricedCart(userId),
-      Setting.findOne().select("freeShippingThreshold").lean(),
+      Setting.findOne().select("freeShippingThreshold membershipRules").lean(),
+      User.findById(userId).select("isPrime primeExpiresAt").lean().catch(() => null),
     ]);
     const { code: appliedCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       couponCode,
@@ -387,7 +389,8 @@ exports.checkoutWithSavedMethod = async (req, res) => {
       subtotal,
       addressDoc?.pincode,
       setting?.freeShippingThreshold || 999,
-      freeShipping
+      freeShipping,
+      getMemberFreeDeliveryEligibility(subtotal, memberUserDoc, setting)
     );
     const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
 
@@ -557,9 +560,10 @@ exports.createPaymentOrder = async (req, res) => {
       }
     }
 
-    const [{ total: subtotal }, setting] = await Promise.all([
+    const [{ total: subtotal }, setting, memberUserDoc] = await Promise.all([
       getPricedCart(req.userId),
-      Setting.findOne().select("freeShippingThreshold").lean(),
+      Setting.findOne().select("freeShippingThreshold membershipRules").lean(),
+      User.findById(req.userId).select("isPrime primeExpiresAt").lean().catch(() => null),
     ]);
     const { code: appliedCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       couponCode,
@@ -570,7 +574,8 @@ exports.createPaymentOrder = async (req, res) => {
       subtotal,
       selectedAddressDoc?.pincode,
       setting?.freeShippingThreshold || 999,
-      freeShipping
+      freeShipping,
+      getMemberFreeDeliveryEligibility(subtotal, memberUserDoc, setting)
     );
     const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
     const amountInPaise = Math.round(finalTotal * 100);
@@ -696,9 +701,10 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       });
     }
 
-    const [{ products, total: subtotal }, setting] = await Promise.all([
+    const [{ products, total: subtotal }, setting, memberUserDoc] = await Promise.all([
       getPricedCart(userId),
-      Setting.findOne().select("freeShippingThreshold").lean(),
+      Setting.findOne().select("freeShippingThreshold membershipRules").lean(),
+      User.findById(userId).select("isPrime primeExpiresAt").lean().catch(() => null),
     ]);
     const { code: appliedCode, discountAmount, freeShipping } = await calculateCouponDiscount(
       couponCode,
@@ -709,7 +715,8 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
       subtotal,
       addressDoc?.pincode,
       setting?.freeShippingThreshold || 999,
-      freeShipping
+      freeShipping,
+      getMemberFreeDeliveryEligibility(subtotal, memberUserDoc, setting)
     );
     const finalTotal = Math.max(0, Math.round((subtotal - discountAmount + shippingCharge) * 100) / 100);
     const expectedPaise = Math.round(finalTotal * 100);
@@ -835,7 +842,7 @@ exports.verifyPaymentAndCreateOrder = async (req, res) => {
 
 exports.createPrimePaymentOrder = async (req, res) => {
   try {
-    const { plan = "trial" } = req.body;
+    const { plan = "monthly" } = req.body;
     const userId = req.userId;
 
     const user = await User.findById(userId);
@@ -843,40 +850,23 @@ exports.createPrimePaymentOrder = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found. Please log in." });
     }
 
-    if (plan === "trial") {
-      const expiry = new Date();
-      expiry.setDate(expiry.getDate() + 30);
-      const memberId = user.primeMemberId || "SK-" + Math.floor(100000 + Math.random() * 900000);
-
-      user.isPrime = true;
-      user.primePlan = "trial";
-      user.primeMemberId = memberId;
-      user.primeExpiresAt = expiry;
-      await user.save();
-
-      return res.status(200).json({
-        success: true,
-        message: "30-Day VIP Free Trial activated successfully",
-        data: {
-          isActive: true,
-          plan: "trial",
-          planName: "30-Day VIP Free Trial",
-          memberId,
-          memberName: user.username,
-          startDate: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
-          validUntil: expiry.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
-          savingsTotal: 450,
-          freeKnockingsAvailable: 1,
-        },
+    if (!["monthly", "quarterly", "annual"].includes(plan)) {
+      return res.status(400).json({
+        success: false,
+        message: "Free trial is not available. Choose 1 Month (₹99), 3 Months (₹299), or 1 Year (₹999).",
       });
     }
 
+    const settingDoc = await Setting.findOne().select("membershipRules").lean().catch(() => null);
+    const rules = getMembershipRules(settingDoc);
+
     const priceMap = {
-      annual: 499,
-      quarterly: 199,
+      monthly: rules.monthlyPrice,
+      quarterly: rules.quarterlyPrice,
+      annual: rules.annualPrice,
     };
-    const amount = priceMap[plan] || 499;
-    const amountInPaise = amount * 100;
+    const amount = priceMap[plan];
+    const amountInPaise = Math.round(Number(amount) * 100);
 
     const razorpay = getRazorpayClient();
     if (!razorpay) {
@@ -933,8 +923,11 @@ exports.verifyPrimePayment = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    if (!["annual", "quarterly"].includes(plan)) {
-      return res.status(400).json({ success: false, message: "Invalid Prime plan selected" });
+    if (!["monthly", "quarterly", "annual"].includes(plan)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid membership plan. Choose 1 Month, 3 Months, or 1 Year.",
+      });
     }
 
     if (!isValidRazorpayConfig()) {
@@ -961,7 +954,17 @@ exports.verifyPrimePayment = async (req, res) => {
     }
 
     const razorpay = getRazorpayClient();
-    const expectedPaise = (plan === "annual" ? 499 : 199) * 100;
+    const settingDoc = await Setting.findOne().select("membershipRules").lean().catch(() => null);
+    const rules = getMembershipRules(settingDoc);
+    const expectedPaise = Math.round(
+      Number(
+        plan === "annual"
+          ? rules.annualPrice
+          : plan === "quarterly"
+          ? rules.quarterlyPrice
+          : rules.monthlyPrice
+      ) * 100
+    );
     const [rzpOrder, rzpPayment] = await Promise.all([
       razorpay.orders.fetch(razorpay_order_id),
       razorpay.payments.fetch(razorpay_payment_id).catch(() => null),
@@ -981,9 +984,18 @@ exports.verifyPrimePayment = async (req, res) => {
     const expiry = new Date();
     if (plan === "annual") {
       expiry.setFullYear(today.getFullYear() + 1);
-    } else {
+    } else if (plan === "quarterly") {
       expiry.setMonth(today.getMonth() + 3);
+    } else {
+      expiry.setMonth(today.getMonth() + 1);
     }
+
+    const planName =
+      plan === "annual"
+        ? "1 Year Membership"
+        : plan === "quarterly"
+        ? "3 Months Membership"
+        : "1 Month Membership";
 
     const memberId = user.primeMemberId || "SK-" + Math.floor(100000 + Math.random() * 900000);
     const paymentId = razorpay_payment_id || upiRefId || `PAY_${Date.now()}`;
@@ -991,23 +1003,22 @@ exports.verifyPrimePayment = async (req, res) => {
     user.isPrime = true;
     user.primePlan = plan;
     user.primeMemberId = memberId;
+    user.primeStartedAt = today;
     user.primeExpiresAt = expiry;
     user.primePaymentId = paymentId;
     await user.save();
 
     return res.status(200).json({
       success: true,
-      message: `Sportify Membership ${plan === "annual" ? "Annual Pass" : "Quarterly Pass"} activated!`,
+      message: `Sportify ${planName} activated!`,
       data: {
         isActive: true,
         plan,
-        planName: plan === "annual" ? "Annual VIP Master Pass" : "Quarterly VIP Pass",
+        planName,
         memberId,
         memberName: user.username,
         startDate: today.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
         validUntil: expiry.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
-        savingsTotal: plan === "annual" ? 1850 : 650,
-        freeKnockingsAvailable: plan === "annual" ? 2 : 1,
         paymentId,
       },
     });

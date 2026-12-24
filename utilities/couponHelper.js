@@ -1,5 +1,8 @@
 const Coupon = require("../models/couponModel");
 const Order = require("../models/orderModel");
+const { User } = require("../models/userModel");
+const Setting = require("../models/settingModel");
+const { getMembershipRules, isMembershipActive } = require("./membershipHelper");
 
 function badRequest(message) {
   const err = new Error(message);
@@ -10,10 +13,21 @@ function badRequest(message) {
 /**
  * Calculates shipping charge from subtotal, pincode, threshold, and Free Shipping promo.
  */
-function calculateShippingCharge(subtotal, pincode, freeShippingThreshold = 999, freeShippingCoupon = false) {
+function calculateShippingCharge(
+  subtotal,
+  pincode,
+  freeShippingThreshold = 999,
+  freeShippingCoupon = false,
+  membershipOpts = null
+) {
   const orderSubtotal = Number(subtotal || 0);
   const threshold = Number(freeShippingThreshold || 999);
-  if (orderSubtotal <= 0 || orderSubtotal >= threshold || freeShippingCoupon) {
+  const freeViaMember = Boolean(
+    membershipOpts?.isActiveMember &&
+      membershipOpts?.freeDeliveryEnabled &&
+      orderSubtotal >= Number(membershipOpts?.freeDeliveryMinOrder || 0)
+  );
+  if (orderSubtotal <= 0 || orderSubtotal >= threshold || freeShippingCoupon || freeViaMember) {
     return 0;
   }
   const cleanPin = String(pincode || "").trim();
@@ -69,6 +83,23 @@ async function calculateCouponDiscount(couponCode, subtotal, userId) {
 
   if (!coupon) {
     throw badRequest("Invalid or inactive coupon code");
+  }
+
+  // Enforce Member-Only Coupons server-side
+  if (coupon.membersOnly === true) {
+    const [settingDoc, userDoc] = await Promise.all([
+      Setting.findOne().select("membershipRules").lean().catch(() => null),
+      userId ? User.findById(userId).select("isPrime primeExpiresAt").lean().catch(() => null) : Promise.resolve(null),
+    ]);
+    const rules = getMembershipRules(settingDoc);
+    if (!rules.memberCouponsEnabled) {
+      throw badRequest("Member-only coupons are currently paused by the store.");
+    }
+    if (!userId || !isMembershipActive(userDoc)) {
+      throw badRequest(
+        "This coupon is for active Sportify Members only. Please activate or renew your membership."
+      );
+    }
   }
 
   const now = new Date();

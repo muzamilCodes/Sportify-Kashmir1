@@ -55,6 +55,10 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    flashSaleStartsAt: {
+      type: Date,
+      default: null,
+    },
     flashSaleEndsAt: {
       type: Date,
       default: null,
@@ -67,6 +71,17 @@ const settingSchema = new mongoose.Schema(
     flashSaleLastNotifiedAt: {
       type: Date,
       default: null,
+    },
+    membershipRules: {
+      freeDeliveryEnabled: { type: Boolean, default: true },
+      freeDeliveryMinOrder: { type: Number, default: 0, min: 0 },
+      memberDiscountEnabled: { type: Boolean, default: true },
+      earlyAccessEnabled: { type: Boolean, default: false },
+      earlyAccessHours: { type: Number, default: 24, min: 0 },
+      memberCouponsEnabled: { type: Boolean, default: true },
+      monthlyPrice: { type: Number, default: 99, min: 1 },
+      quarterlyPrice: { type: Number, default: 299, min: 1 },
+      annualPrice: { type: Number, default: 999, min: 1 },
     },
   },
   { timestamps: true }

@@ -2,6 +2,7 @@ const express = require("express");
 const controller = require("../controllers/productController");
 const authorize = require("../middlewares/authorize");
 const admin = require("../middlewares/admin");
+const optionalAuthorize = require("../middlewares/optionalAuthorize");
 const upload = require("../middlewares/multer");
 
 const router = express.Router();
@@ -19,7 +20,7 @@ router.put("/isAvialable/:productId", authorize, admin, controller.isAvailOrNot)
 
 // Public Product Queries
 router.get("/getAll", controller.getAllProducts);
-router.get("/sale", controller.getSaleProducts);
+router.get("/sale", optionalAuthorize, controller.getSaleProducts);
 router.get("/category/:category", controller.getProductsByCategory);
 router.get("/debug", authorize, admin, controller.debugProducts);
 router.get("/get/:productId", controller.getProductById);

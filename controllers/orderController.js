@@ -17,6 +17,7 @@ const { createOrderWithInventory, releaseOrderInventory } = require("../utilitie
 const { getPricedCart } = require("../utilities/cartPricing");
 const { calculateCouponDiscount, markCouponUsed, calculateShippingCharge } = require("../utilities/couponHelper");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
+const { getMemberFreeDeliveryEligibility } = require("../utilities/membershipHelper");
 const {
   generateTrackingMetadata,
   getDefaultLocationForStatus,
@@ -775,12 +776,13 @@ exports.verifyAndCreateOrder = async (req, res) => {
       });
     }
 
-    const [{ products, total }, setting, addressDoc] = await Promise.all([
+    const [{ products, total }, setting, addressDoc, userDoc] = await Promise.all([
       getPricedCart(userId),
-      Setting.findOne().select("freeShippingThreshold").lean(),
+      Setting.findOne().select("freeShippingThreshold membershipRules").lean(),
       shippingAddressId
         ? Address.findOne({ _id: shippingAddressId, userId }).select("pincode").lean()
         : Promise.resolve(null),
+      userId ? User.findById(userId).select("isPrime primeExpiresAt").lean().catch(() => null) : Promise.resolve(null),
     ]);
     if (shippingAddressId && !addressDoc) {
       return res.status(403).json({ success: false, message: "Selected address does not belong to your account" });
@@ -794,7 +796,8 @@ exports.verifyAndCreateOrder = async (req, res) => {
       total,
       addressDoc?.pincode || guestAddress?.postalCode,
       setting?.freeShippingThreshold || 999,
-      freeShipping
+      freeShipping,
+      getMemberFreeDeliveryEligibility(total, userDoc, setting)
     );
     const finalTotal = Math.max(0, Math.round((total - serverDiscount + shippingCharge) * 100) / 100);
     const Razorpay = require("razorpay");
@@ -927,9 +930,10 @@ exports.createCODOrder = async (req, res) => {
       });
     }
 
-    const [{ products, total }, setting] = await Promise.all([
+    const [{ products, total }, setting, userDoc] = await Promise.all([
       getPricedCart(userId),
-      Setting.findOne().select("codFee freeShippingThreshold").lean(),
+      Setting.findOne().select("codFee freeShippingThreshold membershipRules").lean(),
+      User.findById(userId).select("isPrime primeExpiresAt").lean().catch(() => null),
     ]);
     const { code: appliedCode, discountAmount: serverDiscount, freeShipping } = await calculateCouponDiscount(
       couponCode,
@@ -940,7 +944,8 @@ exports.createCODOrder = async (req, res) => {
       total,
       addressDoc?.pincode,
       setting?.freeShippingThreshold || 999,
-      freeShipping
+      freeShipping,
+      getMemberFreeDeliveryEligibility(total, userDoc, setting)
     );
     const codFee = Math.max(0, Math.round(Number(setting?.codFee || 0)));
     const orderFinalValue = Math.max(0, Math.round((total - serverDiscount + shippingCharge + codFee) * 100) / 100);

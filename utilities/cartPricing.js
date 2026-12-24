@@ -1,6 +1,9 @@
 const mongoose = require("mongoose");
 const Cart = require("../models/cartModel");
 const { Product } = require("../models/productModel");
+const { User } = require("../models/userModel");
+const Setting = require("../models/settingModel");
+const { getMembershipRules, isMembershipActive } = require("./membershipHelper");
 
 function badRequestError(message, unavailableItems = []) {
   const error = new Error(message);
@@ -44,14 +47,22 @@ async function getPricedCart(userId) {
     });
   }
 
-  const products = await Product.find({
-    _id: { $in: [...productTotals.keys()] },
-  })
-    .select("name price discount stock isAvailable isArchived")
-    .lean();
+  const [products, userDoc, settingDoc] = await Promise.all([
+    Product.find({
+      _id: { $in: [...productTotals.keys()] },
+    })
+      .select("name price discount memberDiscountPercent stock isAvailable isArchived")
+      .lean(),
+    User.findById(userId).select("isPrime primeExpiresAt").lean().catch(() => null),
+    Setting.findOne().select("membershipRules").lean().catch(() => null),
+  ]);
   const byId = new Map(products.map((product) => [String(product._id), product]));
+  const rules = getMembershipRules(settingDoc);
+  const activeMember = isMembershipActive(userDoc);
 
   let total = 0;
+  let baseTotal = 0;
+  let memberDiscountTotal = 0;
   const orderProducts = [];
   const unavailableItems = [];
 
@@ -105,7 +116,15 @@ async function getPricedCart(userId) {
     for (const line of normalizedLines) {
       const product = byId.get(line.productId);
       const unitBase = effectivePrice(product);
-      total += (unitBase + line.customizationFee) * line.quantity;
+      const memberPct =
+        activeMember && rules.memberDiscountEnabled
+          ? Math.max(0, Math.min(90, Number(product.memberDiscountPercent || 0)))
+          : 0;
+      const unitMemberOff = memberPct > 0 ? Math.round(((unitBase * memberPct) / 100) * 100) / 100 : 0;
+      const unitFinal = Math.max(0, Math.round((unitBase - unitMemberOff) * 100) / 100);
+      baseTotal += (unitBase + line.customizationFee) * line.quantity;
+      memberDiscountTotal += unitMemberOff * line.quantity;
+      total += (unitFinal + line.customizationFee) * line.quantity;
       orderProducts.push({
         productId: line.productId,
         quantity: line.quantity,
@@ -113,7 +132,7 @@ async function getPricedCart(userId) {
         ...(line.color ? { color: line.color } : {}),
         ...(line.customName ? { customName: line.customName } : {}),
         ...(line.customizationFee > 0 ? { customizationFee: line.customizationFee } : {}),
-        price: Math.round((unitBase + line.customizationFee) * 100) / 100,
+        price: Math.round((unitFinal + line.customizationFee) * 100) / 100,
       });
     }
   }
@@ -136,7 +155,14 @@ async function getPricedCart(userId) {
     throw badRequestError(message, unavailableItems);
   }
 
-  return { cart, products: orderProducts, total: Math.round(total * 100) / 100 };
+  return {
+    cart,
+    products: orderProducts,
+    total: Math.round(total * 100) / 100,
+    baseTotal: Math.round(baseTotal * 100) / 100,
+    memberDiscountTotal: Math.round(memberDiscountTotal * 100) / 100,
+    isActiveMember: activeMember,
+  };
 }
 
 module.exports = { effectivePrice, getPricedCart };
