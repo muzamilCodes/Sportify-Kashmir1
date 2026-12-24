@@ -260,14 +260,11 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       });
     }
 
-    // 🔒 Customers must verify 4-digit OTP to cancel a delivered order; admins can cancel directly
-    if (currentStatus === "delivered" && !(actingUser?.isAdmin && normalizedStatus === "cancelled")) {
+    // Delivered orders can be cancelled directly (no OTP required); other status transitions remain admin-only
+    if (currentStatus === "delivered" && normalizedStatus !== "cancelled") {
       return res.status(400).json({
         success: false,
-        message:
-          normalizedStatus === "cancelled"
-            ? "Please verify the 4-digit OTP to cancel a delivered order."
-            : "This order is already delivered. Its status cannot be changed.",
+        message: "This order is already delivered. Its status cannot be changed.",
       });
     }
 
@@ -299,15 +296,13 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       } else {
         delete order.rejectionOtp;
       }
-      if (actingUser?.isAdmin) {
-        order.rejectionDetails = {
-          isRejected: true,
-          rejectedAt: new Date(),
-          reason: customNote || "Cancelled by admin",
-          rejectedWithOtp: false,
-          rejectedByRole: "admin",
-        };
-      }
+      order.rejectionDetails = {
+        isRejected: true,
+        rejectedAt: new Date(),
+        reason: customNote || (actingUser?.isAdmin ? "Cancelled by admin" : "Cancelled by customer"),
+        rejectedWithOtp: false,
+        rejectedByRole: actingUser?.isAdmin ? "admin" : "customer",
+      };
     }
 
     order.orderStatus = normalizedStatus;

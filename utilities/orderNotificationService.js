@@ -341,19 +341,23 @@ async function notifyOrderEventInternal(orderId, { type = "status", status = "pe
 
   // 2. Dispatch Single Unified Email & In-App Notification (Customer + Admin)
   let emailSent = false;
+  let emailError = "";
   try {
     if (type === "created") {
       // Send 1 Customer Order Confirmation Email & in-app notification
-      await sendUserOrderCreatedNotification(order);
+      const userRes = await sendUserOrderCreatedNotification(order);
+      emailSent = Boolean(userRes?.emailSent);
+      emailError = userRes?.error || "";
       // Send 1 Admin New Order Notification Email & in-app alert
       await sendAdminNewOrderNotification(order);
-      emailSent = Boolean(recipient.email);
     } else {
       // Send 1 Customer Status Update Email & in-app notification
-      await sendUserOrderStatusNotification(order, normalizedStatus);
-      emailSent = Boolean(recipient.email);
+      const statusRes = await sendUserOrderStatusNotification(order, normalizedStatus);
+      emailSent = Boolean(statusRes?.emailSent);
+      emailError = statusRes?.error || "";
     }
   } catch (err) {
+    emailError = err.message;
     console.error("[orderNotificationService] Notification dispatch error:", err.message);
   }
 
@@ -362,6 +366,7 @@ async function notifyOrderEventInternal(orderId, { type = "status", status = "pe
   const errorMessages = [];
 
   if (!recipient.email) errorMessages.push("Email: recipient email is missing");
+  else if (!emailSent && emailError) errorMessages.push(`Email: ${emailError}`);
   if (!recipient.mobile) errorMessages.push("WhatsApp: recipient mobile is missing");
   if (whatsappResult.status === "rejected") errorMessages.push(`WhatsApp: ${whatsappResult.reason?.message || "WhatsApp failed"}`);
   else if (whatsappResult.value?.error) errorMessages.push(`WhatsApp: ${whatsappResult.value.error}`);

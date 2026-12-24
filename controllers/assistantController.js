@@ -450,7 +450,7 @@ STORE FACTS (Handwara, Kashmir):
 - Shipping: Kashmir Valley 1–3 business days; Jammu 2–4 days; Rest of India 4–7 days. Free shipping threshold: ₹${snapshot.freeShippingThreshold}.
 - Payments: ${snapshot.codFee > 0 ? `COD (₹${snapshot.codFee} fee)` : "Free COD"}, UPI (GPay/PhonePe/Paytm), Cards via Razorpay, Sportify Pay Wallet.
 - Returns & Refunds: Products marked "7-Day Return Policy" have a 7-day replacement/return window; products marked "Not Returnable" cannot be returned. Approved refunds are sent back via Razorpay to the original UPI/Card/Bank within 5–7 working days (wallet orders refund instantly to Sportify Pay Wallet).
-- Post-delivery cancellation: Customers must verify a 4-digit OTP; admins cancel directly without OTP.
+- Order cancellation: Both customers and admins can cancel orders directly without OTP.
 - Extras: Custom bat name/sticker (+₹199 on eligible bats), 10% Combo Bundles (/bundles), Bat Finder Quiz (/bat-finder), Academy/School Wholesale (/wholesale).
 - Flash Sale Active: ${snapshot.flashSaleActive ? `Yes (ends ${snapshot.flashSaleEndsAt})` : "No active timer"}
 - Total in-stock products: ${snapshot.inStockProducts.length}
@@ -1107,8 +1107,8 @@ function buildSmartLocalResponse(message, history, snapshot, userCtx) {
     return {
       ...base,
       reply: hinglish
-        ? "**Returns, Refunds (5–7 Working Days) & Cancellation Policy:**\n• **7-Day Replacement / Return:** Jin products par *7-Day Return Policy* likha hai, un par delivery ke 7 din ke andar request kar sakte ho (*Not Returnable* items par return lagu nahi hota).\n• **5–7 Working Days Refund:** Refund approve hone par Razorpay orders ka paisa aapke original Bank/UPI/Card mein **5–7 working days** mein wapas aa jata hai (Wallet orders instant wallet mein).\n• **Cancel Order:** Delivered order cancel karne par customer ko **4-digit OTP** verify karna hota hai.\n• **Invoice:** Har order ki PDF invoice **My Orders** mein available hai."
-        : "**Returns, Refunds (5–7 Working Days) & Cancellation Policy:**\n• **7-Day Replacement / Return:** Eligible items show a **7-Day Return Policy** badge on the product page (items marked **Not Returnable** are excluded).\n• **5–7 Working Days Refund:** Approved Razorpay refunds return to your original Bank/UPI/Card within **5–7 working days** (Wallet orders refund instantly to Sportify Pay Wallet).\n• **Post-Delivery Cancel:** Customer cancellations after delivery require **4-digit OTP verification**.\n• **Invoice:** Download PDF invoices anytime from **My Orders**.",
+        ? "**Returns, Refunds (5–7 Working Days) & Cancellation Policy:**\n• **7-Day Replacement / Return:** Jin products par *7-Day Return Policy* likha hai, un par delivery ke 7 din ke andar request kar sakte ho (*Not Returnable* items par return lagu nahi hota).\n• **5–7 Working Days Refund:** Refund approve hone par Razorpay orders ka paisa aapke original Bank/UPI/Card mein **5–7 working days** mein wapas aa jata hai (Wallet orders instant wallet mein).\n• **Cancel Order:** Orders directly **My Orders** se bina OTP ke cancel ho jate hain.\n• **Invoice:** Har order ki PDF invoice **My Orders** mein available hai."
+        : "**Returns, Refunds (5–7 Working Days) & Cancellation Policy:**\n• **7-Day Replacement / Return:** Eligible items show a **7-Day Return Policy** badge on the product page (items marked **Not Returnable** are excluded).\n• **5–7 Working Days Refund:** Approved Razorpay refunds return to your original Bank/UPI/Card within **5–7 working days** (Wallet orders refund instantly to Sportify Pay Wallet).\n• **Cancel Order:** Orders can be cancelled directly from **My Orders** without OTP.\n• **Invoice:** Download PDF invoices anytime from **My Orders**.",
       actions: [
         { label: "My Orders", href: "/orders" },
         { label: "Return Policy", href: "/return-policy" },

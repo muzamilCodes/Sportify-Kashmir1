@@ -180,18 +180,22 @@ async function sendUserOrderCreatedNotification(orderIdOrDoc, explicitUser = nul
       });
     }
 
-    // 2. Email Receipt to Customer
+    // 2. Email Receipt to Customer (await so caller records true delivery status)
+    let emailSent = false;
     if (recipientEmail) {
       const emailSubject = `🎉 Order Confirmed! #${orderId} - Sportify Kashmir`;
       const emailHtml = sendEmail.getUserOrderPlacedTemplate(order, user, address);
-      sendEmail(recipientEmail, emailSubject, emailHtml).catch((err) => {
+      emailSent = await sendEmail(recipientEmail, emailSubject, emailHtml).catch((err) => {
         console.warn(`[notificationService] Failed to send order receipt to user (${recipientEmail}):`, err.message);
+        return false;
       });
     }
 
-    console.log(`✅ [NOTIF] User notified for order placement #${orderId}`);
+    console.log(`${emailSent ? "✅" : "⚠️"} [NOTIF] User notified for order placement #${orderId} (emailSent=${emailSent})`);
+    return { emailSent, recipientEmail };
   } catch (error) {
     console.error("[notificationService] sendUserOrderCreatedNotification error:", error.message);
+    return { emailSent: false, error: error.message };
   }
 }
 
@@ -201,8 +205,12 @@ async function sendUserOrderCreatedNotification(orderIdOrDoc, explicitUser = nul
 async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus) {
   try {
     let order = orderIdOrDoc;
-    if (!order || typeof order === "string" || !order.userId) {
-      order = await Order.findById(orderIdOrDoc)
+    if (
+      !order ||
+      typeof order === "string" ||
+      (!order.guestAddress?.email && !(order.userId && typeof order.userId === "object" && order.userId.email))
+    ) {
+      order = await Order.findById(orderIdOrDoc?._id || orderIdOrDoc)
         .populate("userId", "username email mobile")
         .populate("shippingAddress")
         .populate("products.productId", "name price productImgUrls");
@@ -274,7 +282,9 @@ async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus) {
       });
     }
 
-    // 2. Email Notification to Customer
+    // 2. Email Notification to Customer (await so caller records true delivery status)
+    let emailSent = false;
+    let emailError = "";
     if (recipientEmail) {
       const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
       const emailHtml = sendEmail.getOrderStatusTemplate(
@@ -283,9 +293,16 @@ async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus) {
         config.message,
         `${frontendUrl}/orders/${order._id}`
       );
-      sendEmail(recipientEmail, config.subject, emailHtml).catch((err) => {
+      emailSent = await sendEmail(recipientEmail, config.subject, emailHtml).catch((err) => {
+        emailError = err.message;
         console.warn(`[notificationService] Failed to send status email to user (${recipientEmail}):`, err.message);
+        return false;
       });
+      if (!emailSent && !emailError) {
+        emailError = sendEmail.getLastError();
+      }
+    } else {
+      emailError = "Recipient email is missing";
     }
 
     // If order was cancelled by user, notify Admin in-app as well
@@ -300,9 +317,11 @@ async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus) {
       });
     }
 
-    console.log(`✅ [NOTIF] User notified for order #${orderId} status: ${newStatus}`);
+    console.log(`${emailSent ? "✅" : "⚠️"} [NOTIF] User notified for order #${orderId} status: ${newStatus} (emailSent=${emailSent})`);
+    return { emailSent, recipientEmail, error: emailError };
   } catch (error) {
     console.error("[notificationService] sendUserOrderStatusNotification error:", error.message);
+    return { emailSent: false, error: error.message };
   }
 }
 
