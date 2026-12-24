@@ -409,10 +409,10 @@ export default function OrdersPage() {
                           type="button"
                           onClick={() => setCancelOtpOrder(order)}
                           className="flex items-center gap-1 text-xs font-semibold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white px-3 py-2 rounded-full transition border border-rose-200 cursor-pointer"
-                          title="Cancel order (4-digit OTP required)"
+                          title="Cancel order"
                         >
-                          <KeyRound className="w-3.5 h-3.5" />
-                          <span>Cancel (OTP)</span>
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Cancel Order</span>
                         </button>
                       )}
 

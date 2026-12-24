@@ -864,6 +864,12 @@ const completeOrderNavigation = (orderPayload: any, message: string) => {
     setCouponCode("");
     window.dispatchEvent(new Event("sportify:spin-redeemed"));
     window.dispatchEvent(new Event("cartUpdated"));
+    window.dispatchEvent(new Event("notificationsUpdated"));
+    window.dispatchEvent(new Event("adminNotificationsUpdated"));
+    window.setTimeout(() => {
+      window.dispatchEvent(new Event("notificationsUpdated"));
+      window.dispatchEvent(new Event("adminNotificationsUpdated"));
+    }, 2500);
   } catch {
     // Ignore storage/event issues
   }

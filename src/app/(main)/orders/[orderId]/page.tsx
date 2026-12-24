@@ -699,7 +699,7 @@ export default function OrderDetailPage() {
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
                       >
                         <KeyRound className="w-4 h-4" />
-                        <span>Cancel Order (OTP)</span>
+                        <span>Cancel Order</span>
                       </button>
                     )}
                   </div>
@@ -841,7 +841,7 @@ export default function OrderDetailPage() {
                   className="flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs transition cursor-pointer shadow-xs"
                 >
                   <KeyRound className="w-4 h-4" />
-                  <span>Cancel Order (OTP)</span>
+                  <span>Cancel Order</span>
                 </button>
               )}
 
