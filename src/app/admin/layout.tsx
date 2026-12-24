@@ -30,6 +30,7 @@ import {
   Star,
   Megaphone,
   Flame,
+  Crown,
   ChevronRight,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -257,6 +258,7 @@ export default function AdminLayout({
         { href: "/admin/returns", label: "Returns", icon: <RotateCcw size={17} /> },
         { href: "/admin/replacements", label: "Replacements", icon: <Repeat2 size={17} /> },
         { href: "/admin/cancellations", label: "Cancelled Orders", icon: <Ban size={17} /> },
+        { href: "/admin/membership", label: "Membership", icon: <Crown size={17} /> },
         { href: "/admin/sale", label: "Flash Deals", icon: <Flame size={17} /> },
         { href: "/admin/coupons", label: "Coupons", icon: <Ticket size={17} /> },
         { href: "/admin/banners", label: "Hero Banners", icon: <ImageIcon size={17} /> },

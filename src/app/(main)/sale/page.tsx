@@ -42,6 +42,8 @@ export default function SalePage() {
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [flashSaleEndsAt, setFlashSaleEndsAt] = useState<string | null>(null);
+  const [earlyAccessLocked, setEarlyAccessLocked] = useState(false);
+  const [earlyAccessMeta, setEarlyAccessMeta] = useState<any>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -93,13 +95,24 @@ export default function SalePage() {
   const fetchSaleProducts = async () => {
     try {
       setLoading(true);
-      // Try dedicated /product/sale endpoint, fallback to /product/getAll
+      // Try dedicated /product/sale endpoint (send optional token for Member Early Access check)
       let rawList: any[] = [];
+      let lockedByEarlyAccess = false;
       try {
-        const res = await fetch(`${API_URL}/product/sale?_t=${Date.now()}`, { cache: "no-store" });
+        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+        const res = await fetch(`${API_URL}/product/sale?_t=${Date.now()}`, {
+          cache: "no-store",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
         if (res.ok) {
           const json = await res.json();
-          if (json.success && json.data) {
+          if (json.earlyAccess) setEarlyAccessMeta(json.earlyAccess);
+          if (json.earlyAccessLocked) {
+            lockedByEarlyAccess = true;
+            setEarlyAccessLocked(true);
+            rawList = [];
+          } else if (json.success && json.data) {
+            setEarlyAccessLocked(false);
             rawList = Array.isArray(json.data) ? json.data : json.data?.items || [];
             if (json.flashSaleEndsAt) {
               setFlashSaleEndsAt(String(json.flashSaleEndsAt));
@@ -110,7 +123,7 @@ export default function SalePage() {
         console.warn("Could not fetch /product/sale, falling back to /product/getAll", err);
       }
 
-      if (rawList.length === 0) {
+      if (rawList.length === 0 && !lockedByEarlyAccess) {
         const allRes = await fetch(`${API_URL}/product/getAll?_t=${Date.now()}`, { cache: "no-store" });
         if (allRes.ok) {
           const allJson = await allRes.json();
@@ -281,6 +294,39 @@ export default function SalePage() {
       </div>
 
       <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6">
+        {earlyAccessLocked && (
+          <div className="mb-5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-slate-900 dark:border-amber-700 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                <Zap className="w-4 h-4 fill-amber-500 text-amber-500" />
+                Members Early Access Window
+              </div>
+              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                {earlyAccessMeta?.isInMemberEarlyAccess
+                  ? "Sale is LIVE right now for Sportify Members!"
+                  : "Upcoming Flash Sale — Members get early access!"}
+              </p>
+              {earlyAccessMeta?.publicStartAt && (
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  Public sale opens on{" "}
+                  <strong>{new Date(earlyAccessMeta.publicStartAt).toLocaleString("en-IN")}</strong>.
+                </p>
+              )}
+            </div>
+            <Link
+              href="/membership"
+              className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm"
+            >
+              Get Membership for Early Access →
+            </Link>
+          </div>
+        )}
+        {!earlyAccessLocked && earlyAccessMeta?.memberEarlyAccessLive && (
+          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 px-4 py-2.5 flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+            <Zap className="w-4 h-4" />
+            Early Access Active! You are shopping this sale before public launch.
+          </div>
+        )}
         {/* Filters and Controls */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xs border border-gray-200 dark:border-gray-700 p-3 sm:p-4 mb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

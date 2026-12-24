@@ -52,6 +52,7 @@ interface CartItem {
     name: string;
     price: number;
     discount?: number;
+    memberDiscountPercent?: number;
     stock?: number;
     isAvailable?: boolean;
     isArchived?: boolean;
@@ -94,6 +95,14 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "razorpay" | "wallet">("razorpay");
   const [codFee, setCodFee] = useState<number>(0);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState<number>(999);
+  const [membershipInfo, setMembershipInfo] = useState<{
+    isActive: boolean;
+    planName?: string;
+    freeDeliveryEnabled: boolean;
+    freeDeliveryMinOrder: number;
+    memberDiscountEnabled: boolean;
+  } | null>(null);
+  const [memberDiscountTotal, setMemberDiscountTotal] = useState<number>(0);
   const [deliveryDate, setDeliveryDate] = useState("");
   const [updatingQuantity, setUpdatingQuantity] = useState<string | null>(null);
   const [deletingItem, setDeletingItem] = useState<string | null>(null);
@@ -349,10 +358,28 @@ export default function CheckoutPage() {
       // Always fetch wallet balance (works in both live and temp modes);
       // saved cards/UPI/banks are only used in temporary express mode.
       setLoadingSavedMethods(true);
-      const res = await fetch(`${API_URL}/user/payment-methods`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
+      const [res, memRes] = await Promise.all([
+        fetch(`${API_URL}/user/payment-methods`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }),
+        fetch(`${API_URL}/membership/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }).catch(() => null),
+      ]);
+      if (memRes && memRes.ok) {
+        const memJson = await memRes.json().catch(() => null);
+        if (memJson?.success && memJson.data) {
+          setMembershipInfo({
+            isActive: Boolean(memJson.data.isActive),
+            planName: memJson.data.planName,
+            freeDeliveryEnabled: Boolean(memJson.data.rules?.freeDeliveryEnabled),
+            freeDeliveryMinOrder: Number(memJson.data.rules?.freeDeliveryMinOrder || 0),
+            memberDiscountEnabled: Boolean(memJson.data.rules?.memberDiscountEnabled),
+          });
+        }
+      }
       const json = await res.json();
       if (json?.success && json.data) {
         const bal = typeof json.data.walletBalance === "number" ? json.data.walletBalance : 0;
@@ -438,17 +465,33 @@ export default function CheckoutPage() {
     void validateCouponCode(targetCode, subtotal, true);
   }, [subtotal]);
 
-  const calculateTotals = (items: CartItem[]) => {
+  const calculateTotals = (items: CartItem[], memOverride?: typeof membershipInfo) => {
+    const activeMem = memOverride !== undefined ? memOverride : membershipInfo;
     let sub = 0;
+    let memSavings = 0;
     items.forEach((item) => {
       const product = item.productId && typeof item.productId === "object" ? item.productId : (item as any);
       const { finalPrice } = calculateProductPricing(product.price, product.discount);
+      const memPct =
+        activeMem?.isActive && activeMem.memberDiscountEnabled
+          ? Math.max(0, Math.min(90, Number(product.memberDiscountPercent || 0)))
+          : 0;
+      const unitMemOff = memPct > 0 ? Math.round(((finalPrice * memPct) / 100) * 100) / 100 : 0;
+      const unitNet = Math.max(0, Math.round((finalPrice - unitMemOff) * 100) / 100);
       const fee = Number((item as any).customizationFee || 0);
-      sub += (finalPrice + fee) * item.quantity;
+      memSavings += unitMemOff * item.quantity;
+      sub += (unitNet + fee) * item.quantity;
     });
-    setSubtotal(sub);
-    setTotalAmount(sub);
+    setMemberDiscountTotal(Math.round(memSavings * 100) / 100);
+    setSubtotal(Math.round(sub * 100) / 100);
+    setTotalAmount(Math.round(sub * 100) / 100);
   };
+
+  useEffect(() => {
+    if (cartItems.length > 0) {
+      calculateTotals(cartItems, membershipInfo);
+    }
+  }, [membershipInfo]);
 
   const validateCouponCode = async (rawCode: string, orderSubtotal: number, silent = false) => {
     const clean = rawCode.trim().toUpperCase();
@@ -795,12 +838,20 @@ export default function CheckoutPage() {
     }));
 
     const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
-    const shippingForOrder = computeCheckoutShipping(
-      subtotal,
-      selectedAddress?.pincode,
-      Boolean(appliedCoupon?.freeShipping),
-      freeShippingThreshold
+    const freeViaMembership = Boolean(
+      membershipInfo?.isActive &&
+        membershipInfo.freeDeliveryEnabled &&
+        subtotal > 0 &&
+        subtotal >= Number(membershipInfo.freeDeliveryMinOrder || 0)
     );
+    const shippingForOrder = freeViaMembership
+      ? 0
+      : computeCheckoutShipping(
+          subtotal,
+          selectedAddress?.pincode,
+          Boolean(appliedCoupon?.freeShipping),
+          freeShippingThreshold
+        );
     const finalOrderTotal = Math.max(0, subtotal - discountAmount + shippingForOrder + codFee);
 
     const orderData: any = {
@@ -1384,12 +1435,20 @@ const handlePayment = () => {
 };
 
 const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
-const shippingCost = computeCheckoutShipping(
-  subtotal,
-  selectedAddress?.pincode,
-  Boolean(appliedCoupon?.freeShipping),
-  freeShippingThreshold
+const freeViaMembership = Boolean(
+  membershipInfo?.isActive &&
+    membershipInfo.freeDeliveryEnabled &&
+    subtotal > 0 &&
+    subtotal >= Number(membershipInfo.freeDeliveryMinOrder || 0)
 );
+const shippingCost = freeViaMembership
+  ? 0
+  : computeCheckoutShipping(
+      subtotal,
+      selectedAddress?.pincode,
+      Boolean(appliedCoupon?.freeShipping),
+      freeShippingThreshold
+    );
 const activeCodFee = paymentMethod === "cod" ? codFee : 0;
 const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + activeCodFee);
 
@@ -2387,6 +2446,12 @@ return (
                 <span>Subtotal</span>
                 <span>₹{subtotal.toFixed(2)}</span>
               </div>
+              {memberDiscountTotal > 0 && (
+                <div className="flex justify-between text-amber-700 dark:text-amber-400 font-bold text-sm">
+                  <span>Member Extra Discount</span>
+                  <span>Included (-₹{memberDiscountTotal.toFixed(2)})</span>
+                </div>
+              )}
               {appliedCoupon && (
                 <div className="flex justify-between text-green-600 font-bold text-sm">
                   <span>Coupon Discount ({appliedCoupon.code})</span>
@@ -2397,7 +2462,12 @@ return (
                 <span>Shipping</span>
                 {shippingCost === 0 ? (
                   <span className="text-green-600 font-medium">
-                    Free{appliedCoupon?.freeShipping ? " (Spin Reward)" : ""}
+                    Free
+                    {freeViaMembership
+                      ? " (Membership)"
+                      : appliedCoupon?.freeShipping
+                      ? " (Coupon)"
+                      : ""}
                   </span>
                 ) : (
                   <span className="font-semibold">₹{shippingCost.toFixed(2)}</span>

@@ -13,6 +13,7 @@ interface Coupon {
   minOrderValue: number;
   expiryDate: string;
   isActive: boolean;
+  membersOnly?: boolean;
   createdAt: string;
 }
 
@@ -29,6 +30,7 @@ export default function CouponsPage() {
     discountValue: "",
     minOrderValue: "0",
     expiryDate: "",
+    membersOnly: false,
   });
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export default function CouponsPage() {
           discountValue: Number(formData.discountValue),
           minOrderValue: Number(formData.minOrderValue || 0),
           expiryDate: formData.expiryDate,
+          membersOnly: Boolean(formData.membersOnly),
         }),
       });
 
@@ -91,6 +94,7 @@ export default function CouponsPage() {
           discountValue: "",
           minOrderValue: "0",
           expiryDate: "",
+          membersOnly: false,
         });
         fetchCoupons();
       } else {
@@ -198,6 +202,11 @@ export default function CouponsPage() {
                           <Ticket size={18} />
                         </div>
                         <span className="font-bold text-gray-900 tracking-wider font-mono">{coupon.code}</span>
+                        {coupon.membersOnly && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-100 text-purple-700 border border-purple-200">
+                            Members Only
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-4 font-semibold text-gray-900">
@@ -330,6 +339,18 @@ export default function CouponsPage() {
                   required
                 />
               </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-purple-200 bg-purple-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.membersOnly}
+                  onChange={(e) => setFormData({ ...formData, membersOnly: e.target.checked })}
+                  className="w-4 h-4 accent-purple-600"
+                />
+                <span className="text-xs font-bold text-purple-900">
+                  Members Only Coupon (active membership required at checkout)
+                </span>
+              </label>
 
               <div className="flex gap-3 pt-3">
                 <button

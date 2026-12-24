@@ -1344,10 +1344,9 @@ function ProfileContent() {
             </div>
           </button>
 
-          {/* Card 3: Sportify Prime */}
-          <button
-            type="button"
-            onClick={() => setIsPrimeModalOpen(true)}
+          {/* Card 3: Membership */}
+          <Link
+            href="/membership"
             className="flex items-start gap-3.5 sm:gap-4 p-4 sm:p-5 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200/90 dark:border-gray-700/80 hover:border-orange-500 dark:hover:border-orange-500 hover:shadow-md transition active:scale-[0.99] group text-left cursor-pointer"
           >
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200/60 dark:border-cyan-800/40 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -1357,25 +1356,25 @@ function ProfileContent() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-orange-600 transition">
-                    Membership
+                    My Membership
                   </h2>
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
                     primeData?.isActive
                       ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
                       : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"
                   }`}>
-                    {primeData?.isActive ? "Active" : "30-Day Trial"}
+                    {primeData?.isActive ? "Active" : "Benefits"}
                   </span>
                 </div>
                 <span className="text-[11px] font-bold text-cyan-600 hover:underline">Manage ›</span>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
                 {primeData?.isActive
-                  ? `ID: ${primeData.memberId} • Priority Dispatch & 5% Member Cashback Active`
-                  : "Priority dispatch, complimentary bat knocking & member-only deals"}
+                  ? `ID: ${primeData.memberId} • Free Delivery, Extra Discounts & Member Coupons`
+                  : "Free delivery, member discounts, early sale access & exclusive coupons"}
               </p>
             </div>
-          </button>
+          </Link>
 
           {/* Card 4: Your Addresses */}
           <Link
