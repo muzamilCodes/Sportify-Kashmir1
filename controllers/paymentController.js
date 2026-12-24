@@ -8,6 +8,8 @@ const Order = require("../models/orderModel");
 const Cart = require("../models/cartModel");
 const Setting = require("../models/settingModel");
 const { notifyOrderEvent } = require("../utilities/orderNotificationService");
+const { applyGatewayRefundStatus } = require("../utilities/refundPayoutService");
+const { Refund } = require("../models/refundModel");
 const { createOrderWithInventory } = require("../utilities/inventoryService");
 const { getPricedCart } = require("../utilities/cartPricing");
 const { calculateCouponDiscount, markCouponUsed, calculateShippingCharge } = require("../utilities/couponHelper");
@@ -995,7 +997,7 @@ exports.verifyPrimePayment = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Sportify Prime Kashmir VIP ${plan === "annual" ? "Annual Pass" : "Quarterly Pass"} activated!`,
+      message: `Sportify Membership ${plan === "annual" ? "Annual Pass" : "Quarterly Pass"} activated!`,
       data: {
         isActive: true,
         plan,
@@ -1036,6 +1038,8 @@ exports.handleRazorpayWebhook = async (req, res) => {
 
     const event = req.body?.event;
     const paymentEntity = req.body?.payload?.payment?.entity;
+    const refundEntity = req.body?.payload?.refund?.entity;
+
     if (paymentEntity?.order_id && event === "payment.captured") {
       await Order.updateOne(
         { razorpayOrderId: paymentEntity.order_id, paymentStatus: { $ne: "paid" } },
@@ -1046,6 +1050,34 @@ exports.handleRazorpayWebhook = async (req, res) => {
         { razorpayOrderId: paymentEntity.order_id, paymentStatus: "pending" },
         { $set: { paymentStatus: "failed" } }
       );
+    } else if (
+      refundEntity?.id &&
+      (event === "refund.created" || event === "refund.processed" || event === "refund.failed")
+    ) {
+      let refundDoc = await Refund.findOne({ gatewayRefundId: refundEntity.id });
+      if (!refundDoc && refundEntity.notes?.refundId && mongoose.Types.ObjectId.isValid(refundEntity.notes.refundId)) {
+        refundDoc = await Refund.findById(refundEntity.notes.refundId);
+      }
+      if (!refundDoc && refundEntity.payment_id) {
+        const matchedOrder = await Order.findOne({ razorpayPaymentId: refundEntity.payment_id }).select("_id").lean();
+        if (matchedOrder) {
+          refundDoc = await Refund.findOne({ orderId: matchedOrder._id }).sort({ createdAt: -1 });
+        }
+      }
+      if (refundDoc) {
+        const mappedStatus =
+          event === "refund.processed"
+            ? "processed"
+            : event === "refund.failed"
+            ? "failed"
+            : refundEntity.status || "pending";
+        await applyGatewayRefundStatus({
+          refundDoc,
+          rzpStatus: mappedStatus,
+          rzpRefund: refundEntity,
+          refundId: refundEntity.id,
+        });
+      }
     }
 
     return res.status(200).json({ success: true });

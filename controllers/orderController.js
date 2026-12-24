@@ -7,6 +7,10 @@ const { Product } = require("../models/productModel");
 const { User } = require("../models/userModel");
 const { Address } = require("../models/addressModel");
 const Setting = require("../models/settingModel");
+const { Refund } = require("../models/refundModel");
+const { Payment } = require("../models/paymentModel");
+const { createNotification } = require("../utilities/notificationService");
+const { detectRefundSource } = require("../utilities/refundPayoutService");
 const { resHandler } = require("../utilities/resHandler");
 const { notifyOrderEvent, normalizeOrderStatus } = require("../utilities/orderNotificationService");
 const { createOrderWithInventory, releaseOrderInventory } = require("../utilities/inventoryService");
@@ -66,6 +70,68 @@ function getStatusHistoryNote(status, actorRole) {
   if (status === "out_for_delivery") return "Order marked out for delivery";
   if (status === "delivered") return "Order marked as delivered";
   return "Order status updated";
+}
+
+async function ensureCancellationRefundRecord({ order, actingUser, reason, isPreDelivery }) {
+  try {
+    const isPaidPrepaid = order.paymentMethod !== "cod" && order.paymentStatus === "paid";
+    const amount = Math.round(Number(order.orderValue || order.totalAmount || 0) * 100) / 100;
+    if (!isPaidPrepaid || amount <= 0) return null;
+
+    const existing = await Refund.findOne({
+      orderId: order._id,
+      status: { $in: ["requested", "processing", "processed"] },
+    }).lean();
+    if (existing) {
+      order.refundStatus = existing.status === "processed" ? "refunded" : existing.status;
+      order.refundAmount = existing.amount || amount;
+      return existing;
+    }
+
+    const paymentDoc = await Payment.findOne({ orderId: order._id })
+      .select("_id paymentGateway gatewayPaymentId method")
+      .lean()
+      .catch(() => null);
+    const refundMethod = detectRefundSource(order, paymentDoc);
+    const orderNumber = order.orderId || order._id.toString().slice(-8);
+    const stageText = isPreDelivery ? "before delivery" : "after delivery";
+    const actorText = actingUser?.isAdmin ? "admin" : "customer";
+    const finalReason =
+      reason || `Order cancelled by ${actorText} ${stageText} (Cancellation Refund)`;
+
+    const refundDoc = await Refund.create({
+      orderId: order._id,
+      orderNumber,
+      ...(paymentDoc?._id ? { paymentId: paymentDoc._id } : {}),
+      userId: order.userId || actingUser?._id,
+      refundType: "cancellation_refund",
+      refundMethod,
+      amount,
+      currency: "INR",
+      status: "requested",
+      reason: finalReason,
+      notes: isPreDelivery
+        ? `Pre-delivery cancellation — awaiting admin approval (${refundMethod === "razorpay" ? "Razorpay Auto Refund" : refundMethod === "wallet" ? "Sportify Pay Wallet Auto Refund" : "Manual Refund"})`
+        : `Post-delivery cancellation — awaiting admin approval`,
+    });
+
+    order.refundStatus = "requested";
+    order.refundAmount = amount;
+
+    await createNotification({
+      recipientType: "admin",
+      title: `🚫 Cancellation Refund Pending (#${orderNumber})`,
+      message: `Paid order #${orderNumber} (₹${amount.toLocaleString("en-IN")}) was cancelled ${stageText} by ${actorText}. Approve refund in /admin/refunds.`,
+      type: "alert",
+      link: "/admin/refunds",
+      data: { refundId: refundDoc._id, orderId: order._id, refundType: "cancellation_refund" },
+    }).catch(() => {});
+
+    return refundDoc;
+  } catch (err) {
+    console.warn("ensureCancellationRefundRecord warning:", err?.message);
+    return null;
+  }
 }
 
 exports.createOrder = async (req, res) => {
@@ -260,7 +326,14 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       });
     }
 
-    // Delivered orders can be cancelled directly (no OTP required); other status transitions remain admin-only
+    // Simple rule: Before delivery = Cancel (no OTP); after delivery = Return or Replacement (no customer cancel)
+    if (currentStatus === "delivered" && normalizedStatus === "cancelled" && !actingUser?.isAdmin) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Delivered orders cannot be cancelled. Please request a Return (for refund) or Replacement (for a new product) within 7 days of delivery.",
+      });
+    }
     if (currentStatus === "delivered" && normalizedStatus !== "cancelled") {
       return res.status(400).json({
         success: false,
@@ -290,6 +363,7 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
     const customNote =
       typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : null;
 
+    let cancellationRefund = null;
     if (normalizedStatus === "cancelled") {
       if (typeof order.set === "function") {
         order.set("rejectionOtp", undefined);
@@ -303,6 +377,25 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
         rejectedWithOtp: false,
         rejectedByRole: actingUser?.isAdmin ? "admin" : "customer",
       };
+      if (order.paymentMethod !== "cod" && order.paymentStatus === "paid") {
+        cancellationRefund = await ensureCancellationRefundRecord({
+          order,
+          actingUser,
+          reason: customNote,
+          isPreDelivery: currentStatus !== "delivered",
+        });
+      } else if (!actingUser?.isAdmin) {
+        const orderNumber = order.orderId || order._id.toString().slice(-8);
+        const actorName = actingUser?.username || actingUser?.email || "Customer";
+        await createNotification({
+          recipientType: "admin",
+          title: `🚫 Order Cancelled by Customer (#${orderNumber})`,
+          message: `${actorName} cancelled COD order #${orderNumber}. Reason: ${customNote || "Cancelled by customer"}`,
+          type: "alert",
+          link: "/admin/cancellations",
+          data: { orderId: order._id, cancelledBy: "customer" },
+        }).catch(() => {});
+      }
     }
 
     order.orderStatus = normalizedStatus;
@@ -340,7 +433,17 @@ exports.updateOrderStatus = async (req, res, orderStatus) => {
       typeof order.toObject === "function" ? order.toObject() : { ...order };
     delete sanitizedOrder.rejectionOtp;
 
-    return res.status(200).json({ success: true, message: `Order ${normalizedStatus}!`, order: sanitizedOrder });
+    const responseMsg =
+      normalizedStatus === "cancelled" && cancellationRefund
+        ? `Order cancelled! Cancellation refund of ₹${Number(cancellationRefund.amount || order.orderValue || 0).toLocaleString("en-IN")} is pending admin approval (5–7 working days via original payment method).`
+        : `Order ${normalizedStatus}!`;
+
+    return res.status(200).json({
+      success: true,
+      message: responseMsg,
+      order: sanitizedOrder,
+      ...(cancellationRefund ? { cancellationRefundId: cancellationRefund._id } : {}),
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

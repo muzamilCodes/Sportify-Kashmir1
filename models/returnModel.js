@@ -63,7 +63,17 @@ const returnSchema = new mongoose.Schema(
     ],
     status: {
       type: String,
-      enum: ["requested", "approved", "rejected", "picked_up", "received", "refunded", "replaced"],
+      enum: [
+        "requested",
+        "approved",
+        "rejected",
+        "picked_up",
+        "received",
+        "refund_processing",
+        "refunded",
+        "replacement_shipped",
+        "replaced",
+      ],
       default: "requested",
     },
     refundAmount: {

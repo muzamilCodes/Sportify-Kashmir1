@@ -6,7 +6,7 @@ const { resHandler } = require("../utilities/resHandler");
 const { createNotification, sendUserRefundNotification } = require("../utilities/notificationService");
 const { getReturnPolicyEligibility } = require("../utilities/returnPolicy");
 const { publishOrderUpdate } = require("../utilities/orderLiveHub");
-const { executeRefundPayout } = require("../utilities/refundPayoutService");
+const { executeRefundPayout, syncRazorpayRefundStatus } = require("../utilities/refundPayoutService");
 
 exports.getAllRefunds = async (req, res) => {
   try {
@@ -42,7 +42,10 @@ exports.getAllRefunds = async (req, res) => {
 exports.getMyRefunds = async (req, res) => {
   try {
     const refunds = await Refund.find({ userId: req.userId })
-      .populate("orderId", "orderId orderValue orderStatus deliveredAt statusHistory createdAt updatedAt refundStatus")
+      .populate(
+        "orderId",
+        "orderId orderValue orderStatus paymentMethod paymentStatus deliveredAt statusHistory createdAt updatedAt refundStatus"
+      )
       .sort({ createdAt: -1 })
       .lean();
 
@@ -103,6 +106,20 @@ exports.requestRefund = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Items in this order are marked under Not Return Policy and are not eligible for refund.",
+      });
+    }
+
+    const approvedReplacement = await Return.findOne({
+      orderId: order._id,
+      userId,
+      type: "replacement",
+      status: { $in: ["approved", "received", "replacement_shipped", "replaced"] },
+    }).lean();
+    if (approvedReplacement) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "A replacement has already been approved for this order. Refunds are not issued after a replacement is approved.",
       });
     }
 
@@ -209,7 +226,29 @@ exports.updateRefundStatus = async (req, res) => {
     const order = refund.orderId ? await Order.findById(refund.orderId) : null;
     const linkedReturn = refund.returnId ? await Return.findById(refund.returnId) : null;
 
+    if (linkedReturn?.type === "replacement") {
+      return resHandler(
+        res,
+        400,
+        "Replacements do not issue refunds. Manage it under Returns & Replacements."
+      );
+    }
+
+    if (
+      linkedReturn &&
+      status === "processed" &&
+      linkedReturn.status !== "received" &&
+      linkedReturn.status !== "refund_processing"
+    ) {
+      return resHandler(
+        res,
+        400,
+        "Please mark 'Product Received' in Returns & Replacements before processing this return refund."
+      );
+    }
+
     let payoutResult = null;
+    let effectiveStatus = status;
     if (status === "processed") {
       try {
         payoutResult = await executeRefundPayout({
@@ -225,11 +264,20 @@ exports.updateRefundStatus = async (req, res) => {
         if (payoutResult.gatewayResponse) {
           refund.gatewayResponse = payoutResult.gatewayResponse;
         }
+        // Only mark Refund Completed ("processed") when Razorpay confirms status === "processed"
+        if (payoutResult.confirmedStatus === "processing") {
+          effectiveStatus = "processing";
+        }
       } catch (payoutErr) {
         console.error("Refund payout failed:", payoutErr.message);
         refund.status = "failed";
         refund.notes = notes ? `${notes} | ${payoutErr.message}` : payoutErr.message;
         await refund.save();
+        if (order) {
+          order.refundStatus = "failed";
+          await order.save();
+          void publishOrderUpdate(Order, order._id);
+        }
         return res.status(payoutErr.statusCode || 502).json({
           success: false,
           message: payoutErr.message || "Automatic refund payout failed.",
@@ -238,39 +286,47 @@ exports.updateRefundStatus = async (req, res) => {
       }
     }
 
-    refund.status = status;
+    refund.status = effectiveStatus;
     if (typeof notes === "string") {
       refund.notes = notes;
     }
 
-    if (["processed", "cancelled", "failed"].includes(status)) {
+    if (["processed", "cancelled", "failed"].includes(effectiveStatus)) {
       refund.processedAt = new Date();
     }
 
-    if (["processed", "cancelled"].includes(status)) {
+    if (["processed", "processing", "cancelled"].includes(effectiveStatus)) {
       refund.approvedBy = req.userId;
-      refund.approvedAt = new Date();
+      refund.approvedAt = refund.approvedAt || new Date();
     }
 
     await refund.save();
 
     if (order) {
-      if (status === "requested") order.refundStatus = "requested";
-      else if (status === "processing") order.refundStatus = "processing";
-      else if (status === "processed") {
+      if (effectiveStatus === "requested") order.refundStatus = "requested";
+      else if (effectiveStatus === "processing") {
+        order.refundStatus = "processing";
+        order.refundAmount = Number(refund.amount || order.orderValue || 0);
+      } else if (effectiveStatus === "processed") {
         order.refundStatus = "refunded";
         order.refundAmount = Number(refund.amount || order.orderValue || 0);
         order.paymentStatus = "refunded";
-      } else if (status === "failed") order.refundStatus = "failed";
-      else if (status === "cancelled") order.refundStatus = "none";
+      } else if (effectiveStatus === "failed") order.refundStatus = "failed";
+      else if (effectiveStatus === "cancelled") order.refundStatus = "none";
       await order.save();
       void publishOrderUpdate(Order, order._id);
     }
 
     if (linkedReturn) {
-      if (status === "processing") linkedReturn.status = "approved";
-      else if (status === "processed") linkedReturn.status = "refunded";
-      else if (status === "cancelled" || status === "failed") linkedReturn.status = "rejected";
+      if (effectiveStatus === "processing") {
+        linkedReturn.status = "refund_processing";
+      } else if (effectiveStatus === "processed") {
+        linkedReturn.status = "refunded";
+      } else if (effectiveStatus === "failed") {
+        if (linkedReturn.status === "refund_processing") linkedReturn.status = "received";
+      } else if (effectiveStatus === "cancelled") {
+        linkedReturn.status = "rejected";
+      }
       linkedReturn.processedAt = new Date();
       await linkedReturn.save();
     }
@@ -281,7 +337,7 @@ exports.updateRefundStatus = async (req, res) => {
         order,
         refund,
         returnDoc: linkedReturn,
-        status,
+        status: effectiveStatus,
         note: notes,
       });
     }
@@ -313,5 +369,37 @@ exports.updateRefundStatus = async (req, res) => {
   } catch (error) {
     console.error(error);
     return resHandler(res, 500, "Server Error!");
+  }
+};
+
+exports.syncRefundStatus = async (req, res) => {
+  try {
+    const { refundId } = req.params;
+    const result = await syncRazorpayRefundStatus(refundId);
+    const populatedRefund = await Refund.findById(refundId)
+      .populate(
+        "orderId",
+        "orderId orderValue orderStatus paymentMethod paymentStatus razorpayPaymentId transactionId deliveredAt statusHistory createdAt updatedAt refundStatus"
+      )
+      .populate("paymentId", "amount currency status method")
+      .populate("userId", "username email mobile")
+      .populate("approvedBy", "username email")
+      .populate("returnId", "type status productName quantity")
+      .lean();
+
+    const responseData = {
+      ...populatedRefund,
+      returnPolicy: populatedRefund?.orderId
+        ? getReturnPolicyEligibility(populatedRefund.orderId)
+        : null,
+    };
+
+    return resHandler(res, 200, result.message, responseData);
+  } catch (error) {
+    console.error("syncRefundStatus error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to check Razorpay refund status",
+    });
   }
 };
