@@ -122,18 +122,21 @@ exports.addToCart = async (req, res) => {
 exports.removeFromCart = async (req, res) => {
   try {
     const userId = req.userId;
+    const guestCartId = req.query.cartId || req.body?.cartId;
     const { productId } = req.params;
 
-    if (!userId) {
-      return resHandler(res, 401, "User not authenticated!");
+    if (!userId && !guestCartId) {
+      return resHandler(res, 401, "Your session expired. Please sign in again.");
     }
 
     if (!productId) {
       return resHandler(res, 400, "Product ID required!");
     }
 
-    // Find cart by userId
-    const cart = await Cart.findOne({ userId: userId });
+    // Find cart by userId or guest cartId
+    const cart = userId
+      ? await Cart.findOne({ userId: userId })
+      : await Cart.findById(guestCartId);
 
     if (!cart) {
       return resHandler(res, 404, "Cart not found!");
@@ -167,16 +170,19 @@ exports.removeFromCart = async (req, res) => {
 exports.updateQuantity = async (req, res) => {
   try {
     const userId = req.userId;
+    const guestCartId = req.body?.cartId || req.query?.cartId;
     const { productId } = req.params;
     const qty = Number(req.body.quantity);
 
-    if (!userId) {
-      return resHandler(res, 401, "User not authenticated!");
+    if (!userId && !guestCartId) {
+      return resHandler(res, 401, "Your session expired. Please sign in again.");
     }
     if (!productId || !Number.isInteger(qty) || qty < 1) {
       return resHandler(res, 400, "Invalid params!");
     }
-    const cart = await Cart.findOne({ userId: userId });
+    const cart = userId
+      ? await Cart.findOne({ userId: userId })
+      : await Cart.findById(guestCartId);
 
     if (!cart) {
       return resHandler(res, 404, "Cart not found!");
