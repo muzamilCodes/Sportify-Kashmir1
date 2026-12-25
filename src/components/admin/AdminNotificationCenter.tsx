@@ -63,6 +63,7 @@ export default function AdminNotificationCenter() {
 
   const fetchAdminNotifications = async () => {
     try {
+      if (typeof document !== "undefined" && document.hidden) return;
       const token = localStorage.getItem("token");
       if (!token) return;
 
@@ -84,13 +85,20 @@ export default function AdminNotificationCenter() {
 
   useEffect(() => {
     fetchAdminNotifications();
-    const interval = setInterval(fetchAdminNotifications, 60000);
+    const interval = setInterval(fetchAdminNotifications, 25000);
 
     const handleRefresh = () => fetchAdminNotifications();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") fetchAdminNotifications();
+    };
+    window.addEventListener("focus", handleRefresh);
+    document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("adminNotificationsUpdated", handleRefresh);
 
     return () => {
       clearInterval(interval);
+      window.removeEventListener("focus", handleRefresh);
+      document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("adminNotificationsUpdated", handleRefresh);
     };
   }, []);
