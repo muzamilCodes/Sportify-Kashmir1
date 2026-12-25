@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { handleAuthResponse } from "@/lib/authGuard";
 
 interface NotificationItem {
@@ -49,6 +50,9 @@ export default function NotificationCenter() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef<Promise<void> | null>(null);
+  const knownNotifIdsRef = useRef<Set<string>>(new Set());
+  const hasLoadedOnceRef = useRef(false);
+  const lastTokenRef = useRef<string | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -101,11 +105,19 @@ export default function NotificationCenter() {
         if (typeof document !== "undefined" && document.hidden) return;
         const token = localStorage.getItem("token");
         if (!token) {
+          knownNotifIdsRef.current.clear();
+          hasLoadedOnceRef.current = false;
+          lastTokenRef.current = null;
           setNotifications([]);
           setAdminNotifications([]);
           setUnreadCount(0);
           setAdminUnreadCount(0);
           return;
+        }
+        if (lastTokenRef.current !== token) {
+          knownNotifIdsRef.current.clear();
+          hasLoadedOnceRef.current = false;
+          lastTokenRef.current = token;
         }
 
         checkAdminStatus();
@@ -129,7 +141,25 @@ export default function NotificationCenter() {
         if (!handleAuthResponse(userRes) && userRes.ok) {
           const data = await userRes.json();
           if (data.success) {
-            setNotifications(data.data || []);
+            const list: NotificationItem[] = data.data || [];
+            if (hasLoadedOnceRef.current) {
+              const freshOrderAlerts = list.filter(
+                (item) =>
+                  !item.isRead &&
+                  item.type === "order_status" &&
+                  item._id &&
+                  !knownNotifIdsRef.current.has(item._id)
+              );
+              if (freshOrderAlerts.length > 0) {
+                const newest = freshOrderAlerts[0];
+                toast.success(newest.title || newest.message, { duration: 6000 });
+              }
+            }
+            for (const item of list) {
+              if (item._id) knownNotifIdsRef.current.add(item._id);
+            }
+            hasLoadedOnceRef.current = true;
+            setNotifications(list);
             setUnreadCount(data.unreadCount || 0);
           }
         }
@@ -170,9 +200,14 @@ export default function NotificationCenter() {
   useEffect(() => {
     fetchNotifications();
 
-    const interval = setInterval(fetchNotifications, 60000);
+    const interval = setInterval(fetchNotifications, 15000);
 
     const handleRefresh = () => fetchNotifications();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") fetchNotifications();
+    };
+    window.addEventListener("focus", handleRefresh);
+    document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("notificationsUpdated", handleRefresh);
     window.addEventListener("adminNotificationsUpdated", handleRefresh);
     window.addEventListener("userUpdated", handleRefresh);
@@ -180,6 +215,8 @@ export default function NotificationCenter() {
 
     return () => {
       clearInterval(interval);
+      window.removeEventListener("focus", handleRefresh);
+      document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("notificationsUpdated", handleRefresh);
       window.removeEventListener("adminNotificationsUpdated", handleRefresh);
       window.removeEventListener("userUpdated", handleRefresh);

@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Star,
   KeyRound,
+  ExternalLink,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateAndDownloadInvoice } from "@/lib/invoice";
@@ -43,6 +44,12 @@ interface Order {
   trackingId?: string;
   courierPartner?: string;
   trackingLocation?: string;
+  shiprocket?: {
+    awbCode?: string;
+    courierName?: string;
+    trackingUrl?: string;
+    lastStatus?: string;
+  };
   estimatedDeliveryAt?: string;
   deliveredAt?: string;
   orderValue: number;
@@ -638,7 +645,7 @@ export default function OrderDetailPage() {
           })()}
 
           {/* Live Real-Time Product & Order Tracker (SSE + Fallback) */}
-          <div className="p-6 border-b">
+          <div className="p-6 border-b space-y-3">
             <LiveOrderTracker
               orderId={String(order._id || orderId)}
               initialOrder={order as any}
@@ -648,6 +655,32 @@ export default function OrderDetailPage() {
               showProducts
               showHistory
             />
+            {(order.shiprocket?.awbCode || order.shiprocket?.trackingUrl) && (
+              <div className="rounded-xl bg-orange-50 border border-orange-200 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="text-gray-800">
+                  <span className="font-bold">
+                    {order.shiprocket?.courierName || order.courierPartner || "Shiprocket Courier"}
+                  </span>
+                  {order.shiprocket?.awbCode && (
+                    <span className="ml-2 font-mono text-gray-600">
+                      AWB: {order.shiprocket.awbCode}
+                    </span>
+                  )}
+                </div>
+                <a
+                  href={
+                    order.shiprocket?.trackingUrl ||
+                    `https://shiprocket.co/tracking/${encodeURIComponent(order.shiprocket?.awbCode || "")}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-bold"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Track Live</span>
+                </a>
+              </div>
+            )}
           </div>
 
           {/* Two column info */}

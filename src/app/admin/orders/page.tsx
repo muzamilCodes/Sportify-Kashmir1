@@ -23,6 +23,8 @@ import {
   Lock,
   FileText,
   Download,
+  ExternalLink,
+  Printer,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ProductImage from "@/components/ProductImage";
@@ -35,6 +37,21 @@ interface Order {
   orderId: string;
   invoiceNumber?: string;
   trackingId?: string;
+  courierPartner?: string;
+  shiprocket?: {
+    orderId?: string;
+    shipmentId?: string;
+    awbCode?: string;
+    courierCompanyId?: number;
+    courierName?: string;
+    labelUrl?: string;
+    manifestUrl?: string;
+    trackingUrl?: string;
+    pickupScheduledAt?: string;
+    pickupStatus?: string;
+    lastStatus?: string;
+    lastSyncedAt?: string;
+  };
   userId?: {
     _id: string;
     username?: string;
@@ -126,6 +143,103 @@ export default function AdminOrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
+  const [shippingAction, setShippingAction] = useState<string | null>(null);
+
+  const patchOrderInState = (orderId: string, updater: (prev: Order) => Order) => {
+    setOrders((prev) => prev.map((o) => (o._id === orderId ? updater(o) : o)));
+    setSelectedOrder((prev) => (prev && prev._id === orderId ? updater(prev) : prev));
+  };
+
+  const handleCreateShiprocketShipment = async (order: Order) => {
+    try {
+      setShippingAction("create");
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${getApiUrl()}/shipping/admin/create-shipment/${order._id}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        toast.error(json?.message || "Failed to create Shiprocket shipment");
+        return;
+      }
+      patchOrderInState(order._id, (prev) => ({
+        ...prev,
+        orderStatus: json.data?.orderStatus || prev.orderStatus,
+        trackingId: json.data?.trackingId || prev.trackingId,
+        courierPartner: json.data?.courierPartner || prev.courierPartner,
+        shiprocket: json.data?.shiprocket || prev.shiprocket,
+      }));
+      toast.success(json.message || "Shiprocket shipment created!");
+      if (Array.isArray(json.warnings) && json.warnings.length > 0) {
+        toast(json.warnings.join(" • "), { icon: "⚠️" });
+      }
+      window.dispatchEvent(new Event("adminNotificationsUpdated"));
+    } catch {
+      toast.error("Network error while creating Shiprocket shipment");
+    } finally {
+      setShippingAction(null);
+    }
+  };
+
+  const handleShiprocketPickup = async (order: Order) => {
+    try {
+      setShippingAction("pickup");
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${getApiUrl()}/shipping/admin/pickup/${order._id}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        toast.error(json?.message || "Failed to schedule pickup");
+        return;
+      }
+      patchOrderInState(order._id, (prev) => ({
+        ...prev,
+        shiprocket: json.data || prev.shiprocket,
+      }));
+      toast.success(json.message || "Courier pickup scheduled!");
+    } catch {
+      toast.error("Network error while scheduling pickup");
+    } finally {
+      setShippingAction(null);
+    }
+  };
+
+  const handleShiprocketLabel = async (order: Order) => {
+    try {
+      setShippingAction("label");
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${getApiUrl()}/shipping/admin/label/${order._id}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        toast.error(json?.message || "Failed to generate label");
+        return;
+      }
+      patchOrderInState(order._id, (prev) => ({
+        ...prev,
+        shiprocket: json.data?.shiprocket || prev.shiprocket,
+      }));
+      if (json.data?.labelUrl) {
+        window.open(json.data.labelUrl, "_blank", "noopener,noreferrer");
+        toast.success("Shipping label opened!");
+      } else {
+        toast(json.message || "Label generation requested.");
+      }
+    } catch {
+      toast.error("Network error while generating label");
+    } finally {
+      setShippingAction(null);
+    }
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -772,6 +886,20 @@ export default function AdminOrdersPage() {
                             <FileText size={14} />
                             <span>Invoice</span>
                           </button>
+                          {!isFinalStatus && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedOrder(order);
+                                setShowDetailModal(true);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition cursor-pointer"
+                              title="Ship via Shiprocket"
+                            >
+                              <Truck size={14} />
+                              <span>{order.shiprocket?.awbCode ? "AWB" : "Ship"}</span>
+                            </button>
+                          )}
                         {!isFinalStatus && (
                             <button
                               type="button"
@@ -824,6 +952,138 @@ export default function AdminOrdersPage() {
             </div>
 
             <div className="p-6 space-y-6">
+              {/* Shiprocket Live Courier Panel (at the top so it's always immediately visible) */}
+              {!["cancelled", "rejected"].includes(normalizeStatus(selectedOrder.orderStatus)) && (
+                <div className="border rounded-xl p-4 bg-orange-50/70 border-orange-200 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-orange-600" />
+                      <h4 className="font-bold text-sm text-gray-900">Shiprocket Live Courier</h4>
+                    </div>
+                    {selectedOrder.shiprocket?.awbCode ? (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                        AWB: {selectedOrder.shiprocket.awbCode}
+                      </span>
+                    ) : selectedOrder.shiprocket?.shipmentId ? (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        Shipment ID: {selectedOrder.shiprocket.shipmentId}
+                      </span>
+                    ) : normalizeStatus(selectedOrder.orderStatus) === "delivered" ? (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                        Delivered (No Shipment Needed)
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {(selectedOrder.shiprocket?.courierName || selectedOrder.shiprocket?.pickupStatus || selectedOrder.shiprocket?.lastStatus) && (
+                    <div className="text-xs text-gray-700 flex flex-wrap gap-x-4 gap-y-1">
+                      {selectedOrder.shiprocket?.courierName && (
+                        <span>
+                          Courier: <strong>{selectedOrder.shiprocket.courierName}</strong>
+                        </span>
+                      )}
+                      {selectedOrder.shiprocket?.pickupStatus && (
+                        <span>
+                          Pickup: <strong>{String(selectedOrder.shiprocket.pickupStatus)}</strong>
+                        </span>
+                      )}
+                      {selectedOrder.shiprocket?.lastStatus && (
+                        <span>
+                          Status: <strong>{selectedOrder.shiprocket.lastStatus}</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    {!selectedOrder.shiprocket?.awbCode && normalizeStatus(selectedOrder.orderStatus) !== "delivered" && (
+                      <button
+                        type="button"
+                        onClick={() => handleCreateShiprocketShipment(selectedOrder)}
+                        disabled={shippingAction !== null}
+                        className="px-3.5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        {shippingAction === "create" ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Truck className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {selectedOrder.shiprocket?.shipmentId ? "Assign AWB & Label" : "Create Shiprocket Shipment"}
+                        </span>
+                      </button>
+                    )}
+
+                    {selectedOrder.shiprocket?.shipmentId && !selectedOrder.shiprocket?.awbCode && (
+                      <p className="w-full text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        AWB is not assigned yet (check Shiprocket wallet balance). Once AWB is assigned, <strong>Print Label PDF</strong> and <strong>Request Pickup</strong> will unlock.
+                      </p>
+                    )}
+
+                    {selectedOrder.shiprocket?.shipmentId && selectedOrder.shiprocket?.awbCode && (
+                      <>
+                        {selectedOrder.shiprocket?.labelUrl ? (
+                          <a
+                            href={selectedOrder.shiprocket.labelUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print Label PDF</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleShiprocketLabel(selectedOrder)}
+                            disabled={shippingAction !== null}
+                            className="px-3 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            {shippingAction === "label" ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Printer className="w-3.5 h-3.5" />
+                            )}
+                            <span>Generate Label</span>
+                          </button>
+                        )}
+
+                        {normalizeStatus(selectedOrder.orderStatus) !== "delivered" && (
+                          <button
+                            type="button"
+                            onClick={() => handleShiprocketPickup(selectedOrder)}
+                            disabled={shippingAction !== null}
+                            className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            {shippingAction === "pickup" ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Package className="w-3.5 h-3.5" />
+                            )}
+                            <span>Request Pickup</span>
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {(selectedOrder.shiprocket?.trackingUrl || selectedOrder.shiprocket?.awbCode) && (
+                      <a
+                        href={
+                          selectedOrder.shiprocket?.trackingUrl ||
+                          `https://shiprocket.co/tracking/${encodeURIComponent(selectedOrder.shiprocket?.awbCode || "")}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Live Track</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Cancellation Banner (distinct Customer vs Admin; no OTP kept or displayed) */}
               {(() => {
                 const cancelInfo = getCancellationInfo(selectedOrder);
