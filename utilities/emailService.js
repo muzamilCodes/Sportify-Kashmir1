@@ -297,7 +297,19 @@ class EnhancedEmailService {
         this.initTransporters();
       }
 
-      // 1. Try configured SMTP transporters first (uses authenticated sportifykashmir68@gmail.com directly)
+      // 0. Fast-path HTTPS REST APIs on cloud hosts (e.g. Render blocks/throttles SMTP 465/587, avoiding 15s stalls)
+      const preferRestFirst =
+        (process.env.RENDER === "true" || process.env.PREFER_REST_EMAIL === "true") &&
+        Boolean(process.env.BREVO_API_KEY || process.env.RESEND_API_KEY);
+      if (preferRestFirst) {
+        const restOk = await this.sendViaRestApi(cleanTo, subject, html, options.from, failures);
+        if (restOk) {
+          this.recentSends.set(dedupKey, Date.now() + 30_000);
+          return true;
+        }
+      }
+
+      // 1. Try configured SMTP transporters (direct authenticated Gmail SMTP on localhost / fallback on cloud)
       for (const { name, from, transporter } of this.transporters) {
         try {
           const mailOptions = {
@@ -347,8 +359,8 @@ class EnhancedEmailService {
         }
       }
 
-      // 2. Fallback to REST APIs if SMTP ports are blocked (e.g., on some cloud hosts)
-      if (process.env.RESEND_API_KEY || process.env.BREVO_API_KEY) {
+      // 2. Fallback to REST APIs if SMTP ports are blocked (skip if already tried above)
+      if (!preferRestFirst && (process.env.RESEND_API_KEY || process.env.BREVO_API_KEY)) {
         const restOk = await this.sendViaRestApi(cleanTo, subject, html, options.from, failures);
         if (restOk) {
           this.recentSends.set(dedupKey, Date.now() + 30_000);

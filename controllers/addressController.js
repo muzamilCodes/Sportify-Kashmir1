@@ -111,9 +111,12 @@ exports.updateAddress = async (req, res) => {
       country,
       email,
       mobile,
+      landmark,
+      addressType,
+      isDefault,
     } = req.body;
 
-    let findAddress = await Address.findById(addressId);
+    const findAddress = await Address.findById(addressId);
 
     if (!findAddress) {
       return resHandler(res, 404, "Address Not Found!");
@@ -123,22 +126,61 @@ exports.updateAddress = async (req, res) => {
       return resHandler(res, 403, "Access denied: address does not belong to your account");
     }
 
-    findAddress.firstName = firstName;
-    findAddress.lastName = lastName;
-    findAddress.street = street;
-    findAddress.city = city;
-    findAddress.district = district;
-    findAddress.state = state;
-    findAddress.pincode = pincode;
-    findAddress.country = country;
-    findAddress.email = email;
-    findAddress.mobile = mobile;
+    if (isDefault === true) {
+      await Address.updateMany(
+        { userId: req.userId, _id: { $ne: findAddress._id } },
+        { $set: { isDefault: false } }
+      );
+      findAddress.isDefault = true;
+    } else if (isDefault === false) {
+      findAddress.isDefault = false;
+    }
+
+    if (firstName !== undefined) findAddress.firstName = String(firstName).trim();
+    if (lastName !== undefined) findAddress.lastName = String(lastName).trim();
+    if (street !== undefined) findAddress.street = String(street).trim();
+    if (city !== undefined) findAddress.city = String(city).trim();
+    if (district !== undefined) findAddress.district = String(district).trim();
+    if (state !== undefined) findAddress.state = String(state).trim();
+    if (pincode !== undefined) findAddress.pincode = String(pincode).trim();
+    if (country !== undefined) findAddress.country = String(country).trim();
+    if (email !== undefined) findAddress.email = String(email).trim();
+    if (mobile !== undefined) findAddress.mobile = String(mobile).trim();
+    if (landmark !== undefined) findAddress.landmark = String(landmark).trim();
+    if (addressType !== undefined) findAddress.addressType = String(addressType).trim();
 
     await findAddress.save();
 
     return resHandler(res, 200, "Address updated successfully", findAddress);
   } catch (error) {
     console.error(error);
+    return resHandler(res, 500, "Server Error");
+  }
+};
+
+exports.setDefaultAddress = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { addressId } = req.params;
+
+    const target = await Address.findById(addressId);
+    if (!target) {
+      return resHandler(res, 404, "Address Not Found!");
+    }
+    if (String(target.userId) !== String(userId)) {
+      return resHandler(res, 403, "Access denied: address does not belong to your account");
+    }
+
+    await Address.updateMany(
+      { userId, _id: { $ne: target._id } },
+      { $set: { isDefault: false } }
+    );
+    target.isDefault = true;
+    await target.save();
+
+    return resHandler(res, 200, "Default address updated", target);
+  } catch (error) {
+    console.error("setDefaultAddress error:", error);
     return resHandler(res, 500, "Server Error");
   }
 };

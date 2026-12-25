@@ -1,7 +1,7 @@
 // server/config/connectDb.js
 const mongoose = require("mongoose");
 
-let isConnecting = false;
+let connectPromise = null;
 
 // Event listeners to log connection lifecycle events
 mongoose.connection.on("connected", () => {
@@ -16,51 +16,55 @@ mongoose.connection.on("disconnected", () => {
   console.warn("⚠️ MongoDB disconnected!");
 });
 
+const POOL_OPTIONS = {
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 45000,
+  maxPoolSize: 20,
+  minPoolSize: 2,
+};
+
 const connectDb = async () => {
   if (mongoose.connection.readyState === 1) {
     return true;
   }
 
-  if (isConnecting) {
-    return false;
+  // Reuse active connection attempt so concurrent cold-start requests wait cleanly
+  if (connectPromise) {
+    return connectPromise;
   }
 
-  isConnecting = true;
-  try {
-    let uri = process.env.MONGO_URI;
-    if (!uri) {
-      console.error("❌ MONGO_URI is missing in environment variables!");
-      isConnecting = false;
-      return false;
-    }
-
-    console.log("Connecting to MongoDB...");
-
+  connectPromise = (async () => {
     try {
-      await mongoose.connect(uri, {
-        serverSelectionTimeoutMS: 5000,
-      });
-    } catch (primaryErr) {
-      if (uri.includes("localhost")) {
-        const fallbackUri = uri.replace("localhost", "127.0.0.1");
-        console.warn(`⚠️ Primary URI connection failed (${primaryErr.message}). Trying IPv4 fallback (${fallbackUri})...`);
-        await mongoose.connect(fallbackUri, {
-          serverSelectionTimeoutMS: 5000,
-        });
-      } else {
-        throw primaryErr;
+      const uri = process.env.MONGO_URI;
+      if (!uri) {
+        console.error("❌ MONGO_URI is missing in environment variables!");
+        return false;
       }
-    }
 
-    isConnecting = false;
-    return true;
-  } catch (error) {
-    console.error("❌ MongoDB connection failed:", error.message);
-    isConnecting = false;
-    return false;
-  }
+      console.log("Connecting to MongoDB...");
+
+      try {
+        await mongoose.connect(uri, POOL_OPTIONS);
+      } catch (primaryErr) {
+        if (uri.includes("localhost")) {
+          const fallbackUri = uri.replace("localhost", "127.0.0.1");
+          console.warn(`⚠️ Primary URI connection failed (${primaryErr.message}). Trying IPv4 fallback (${fallbackUri})...`);
+          await mongoose.connect(fallbackUri, POOL_OPTIONS);
+        } else {
+          throw primaryErr;
+        }
+      }
+
+      return true;
+    } catch (error) {
+      console.error("❌ MongoDB connection failed:", error.message);
+      return false;
+    } finally {
+      connectPromise = null;
+    }
+  })();
+
+  return connectPromise;
 };
 
 module.exports = connectDb;
-
-
