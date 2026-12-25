@@ -816,6 +816,7 @@ export default function CheckoutPage() {
           isDefault: false,
         });
         fetchAddresses();
+        window.dispatchEvent(new Event("addressesUpdated"));
       } else {
         toast.error(result.message || "Failed to add address");
       }

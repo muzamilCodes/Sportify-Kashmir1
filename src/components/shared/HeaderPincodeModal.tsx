@@ -37,16 +37,24 @@ export default function HeaderPincodeModal({ isOpen, onClose, apiUrl }: HeaderPi
 
   useEffect(() => {
     if (!isOpen) return;
-    const saved = getSavedLocation();
-    if (saved?.pincode) {
-      setPincodeInput(saved.pincode);
-      setSelectedPin(saved.pincode);
-    }
+    setPincodeResult(null);
+    setPincodeError("");
 
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     if (!token) {
       setSavedAddresses([]);
+      setPincodeInput("");
+      setSelectedPin("");
       return;
+    }
+
+    const saved = getSavedLocation();
+    if (saved?.pincode) {
+      setPincodeInput(saved.pincode);
+      setSelectedPin(saved.pincode);
+    } else {
+      setPincodeInput("");
+      setSelectedPin("");
     }
 
     let cancelled = false;
@@ -225,7 +233,29 @@ export default function HeaderPincodeModal({ isOpen, onClose, apiUrl }: HeaderPi
               </div>
             ) : (
               <div className="p-3 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-800/40 text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between gap-2">
-                <span>No saved address yet. Enter a PIN below or add your delivery address.</span>
+                {typeof window !== "undefined" && localStorage.getItem("token") ? (
+                  <>
+                    <span>No saved address yet. Add your delivery address to see it in the header.</span>
+                    <Link
+                      href="/address"
+                      onClick={onClose}
+                      className="shrink-0 font-bold text-orange-600 dark:text-orange-400 hover:underline"
+                    >
+                      Add
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign in to see your own saved delivery addresses.</span>
+                    <Link
+                      href="/login"
+                      onClick={onClose}
+                      className="shrink-0 font-bold text-orange-600 dark:text-orange-400 hover:underline"
+                    >
+                      Sign in
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </div>

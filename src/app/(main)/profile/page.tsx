@@ -2,6 +2,7 @@
 
 import ShoppingAlertsCard from "@/components/shared/ShoppingAlertsCard";
 import ProfileAvatar from "@/components/shared/ProfileAvatar";
+import { clearSavedLocation } from "@/lib/storeConfig";
 import {
   Camera,
   Heart,
@@ -592,6 +593,7 @@ function ProfileContent() {
 
   const handleLogout = () => {
     setIsLogoutModalOpen(false);
+    clearSavedLocation();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("cartId");

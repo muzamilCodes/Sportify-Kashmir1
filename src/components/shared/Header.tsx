@@ -39,6 +39,8 @@ import HeaderSideDrawer from "@/components/shared/HeaderSideDrawer";
 import {
   STORE_CONFIG,
   getSavedLocation,
+  saveLocationSelection,
+  clearSavedLocation,
   type SavedDeliveryLocation,
 } from "@/lib/storeConfig";
 
@@ -157,25 +159,89 @@ export default function Header() {
     };
   }, [API_URL]);
 
+  const currentUserId = user?._id || user?.id ? String(user._id || user.id) : "";
+
   useEffect(() => {
     setImageError(false);
-  }, [user?.profilePic, user?._id]);
+  }, [user?.profilePic, currentUserId]);
 
-  // Load saved delivery location & listen for updates from Product/Cart pages
+  // Sync delivery location strictly per logged-in user (never show stale/shared Handwara or another user's address)
   useEffect(() => {
-    const syncLoc = () => {
-      setDeliveryLocation(getSavedLocation());
-    };
-    syncLoc();
-    window.addEventListener("pincodeUpdated", syncLoc);
-    return () => window.removeEventListener("pincodeUpdated", syncLoc);
-  }, []);
+    const uid = isLoggedIn && currentUserId ? currentUserId : "";
+    if (!uid) {
+      setDeliveryLocation(null);
+      return;
+    }
 
-  // Listen for custom toggleAmazonSideDrawer event from bottom nav
+    const syncLocal = () => {
+      setDeliveryLocation(getSavedLocation(uid));
+    };
+
+    const syncFromServer = async () => {
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      if (!token) {
+        setDeliveryLocation(null);
+        return;
+      }
+      try {
+        const res = await fetch(`${API_URL}/addresses`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const list = Array.isArray(json?.data) ? json.data : [];
+        if (list.length === 0) {
+          clearSavedLocation(uid);
+          setDeliveryLocation(null);
+          return;
+        }
+        const preferred = list.find((a: any) => a.isDefault) || list[0];
+        const pin = String(preferred?.pincode || preferred?.postalCode || "")
+          .replace(/\D/g, "")
+          .slice(0, 6);
+        const area = String(preferred?.city || preferred?.district || preferred?.street || "Saved Address")
+          .split("/")[0]
+          .trim();
+        if (/^\d{6}$/.test(pin)) {
+          const isJK = pin.startsWith("19") || pin.startsWith("18");
+          const loc = {
+            pincode: pin,
+            area,
+            label: `${area} ${pin}`,
+            speed: isJK ? "1–3 Business Days • Kashmir Express" : "4–7 Business Days • Courier",
+            express: isJK,
+            userId: uid,
+          };
+          setDeliveryLocation(loc);
+          saveLocationSelection(loc, uid);
+        }
+      } catch {
+        // Keep current user's cached location if network temporarily fails
+      }
+    };
+
+    syncLocal();
+    void syncFromServer();
+
+    window.addEventListener("pincodeUpdated", syncLocal);
+    window.addEventListener("addressesUpdated", syncFromServer);
+    return () => {
+      window.removeEventListener("pincodeUpdated", syncLocal);
+      window.removeEventListener("addressesUpdated", syncFromServer);
+    };
+  }, [API_URL, isLoggedIn, currentUserId]);
+
+  // Listen for custom toggleAmazonSideDrawer and openSportifyAssistant events from bottom nav
   useEffect(() => {
     const handleDrawer = () => setIsSideDrawerOpen((prev) => !prev);
+    const handleAssistant = () => setIsRufusOpen(true);
     window.addEventListener("toggleAmazonSideDrawer", handleDrawer);
-    return () => window.removeEventListener("toggleAmazonSideDrawer", handleDrawer);
+    window.addEventListener("openSportifyAssistant", handleAssistant);
+    return () => {
+      window.removeEventListener("toggleAmazonSideDrawer", handleDrawer);
+      window.removeEventListener("openSportifyAssistant", handleAssistant);
+    };
   }, []);
 
   // Click outside & Escape handlers
@@ -409,9 +475,12 @@ export default function Header() {
   };
 
   const handleLogout = () => {
+    const prevUserId = currentUserId || undefined;
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("cartId");
+    clearSavedLocation(prevUserId);
+    setDeliveryLocation(null);
     setIsLoggedIn(false);
     setUser(null);
     setIsUserMenuOpen(false);
@@ -533,16 +602,22 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsPincodeModalOpen(true)}
-              className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/5 hover:bg-slate-200/70 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition text-left cursor-pointer shrink-0"
+              className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/5 hover:bg-slate-200/70 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition text-left cursor-pointer shrink-0 max-w-[190px]"
               aria-label="Choose delivery pincode"
             >
               <MapPin size={15} className="text-[#F97316] shrink-0" />
-              <div className="flex flex-col leading-tight">
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[120px]">
-                  {t("nav.deliverTo", "Deliver to")} {isLoggedIn && user ? (user.username || "You") : STORE_CONFIG.dispatchOrigin.split(",")[0]}
+              <div className="flex flex-col leading-tight min-w-0">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[135px]">
+                  {isLoggedIn && user
+                    ? `${t("nav.deliverTo", "Deliver to")} ${user.username || "You"}`
+                    : t("nav.deliverTo", "Deliver to")}
                 </span>
-                <span className="text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap">
-                  {deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}
+                <span className="text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap truncate max-w-[140px]">
+                  {isLoggedIn
+                    ? deliveryLocation
+                      ? deliveryLocation.label
+                      : "Add address"
+                    : "Select location"}
                 </span>
               </div>
             </button>
@@ -1108,7 +1183,13 @@ export default function Header() {
             className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 text-xs font-medium text-[#0F172A] dark:text-slate-200 shrink-0 cursor-pointer hover:bg-slate-200 transition"
           >
             <MapPin size={12} className="text-[#F97316]" />
-            <span>{deliveryLocation ? deliveryLocation.label : t("nav.choosePincode", "Enter pincode")}</span>
+            <span>
+              {isLoggedIn
+                ? deliveryLocation
+                  ? deliveryLocation.label
+                  : "Add address"
+                : "Select location"}
+            </span>
           </button>
           {(storeCategories.length > 0
             ? [...storeCategories]

@@ -28,11 +28,36 @@ export interface ActiveSpinCoupon {
 export const SPIN_STORAGE_KEYS = {
   DEVICE_ID: "sportify_spin_device_id",
   ACTIVE_COUPON: "sportify_spin_coupon_v3",
+  ACTIVE_COUPON_PREFIX: "sportify_spin_coupon_v4_",
   AUTO_SHOWN_ONCE: "sportify_spin_auto_shown_v1",
+  AUTO_SHOWN_PREFIX: "sportify_spin_auto_shown_v2_",
   SPIN_DONE_SESSION: "sportify_spin_done_session_v1",
   INSTALL_DISMISSED_UNTIL: "sportify_install_dismissed_until_v1",
   INSTALL_COMPLETED: "sportify_install_completed_v1",
 } as const;
+
+export function getCurrentSpinUserId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const token = localStorage.getItem("token");
+    const rawUser = localStorage.getItem("user");
+    if (!token || !rawUser) return "";
+    const parsed = JSON.parse(rawUser);
+    return String(parsed?._id || parsed?.id || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function getSpinCouponStorageKey(userId?: string): string {
+  const uid = userId || getCurrentSpinUserId();
+  return uid ? `${SPIN_STORAGE_KEYS.ACTIVE_COUPON_PREFIX}${uid}` : "";
+}
+
+export function getSpinAutoShownKey(userId?: string): string {
+  const uid = userId || getCurrentSpinUserId();
+  return uid ? `${SPIN_STORAGE_KEYS.AUTO_SHOWN_PREFIX}${uid}` : "";
+}
 
 export const SPIN_WHEEL_DEFAULTS = {
   enabled: true,
@@ -154,10 +179,12 @@ export function getOrCreateSpinDeviceId(): string {
   }
 }
 
-export function getSavedSpinCoupon(): ActiveSpinCoupon | null {
+export function getSavedSpinCoupon(explicitUserId?: string): ActiveSpinCoupon | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
+    const key = getSpinCouponStorageKey(explicitUserId);
+    if (!key) return null;
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ActiveSpinCoupon;
     const isDisallowedType =
@@ -165,7 +192,7 @@ export function getSavedSpinCoupon(): ActiveSpinCoupon | null {
       Number(parsed?.discountValue || 0) <= 0 ||
       Number(parsed?.discountValue || 0) >= 100;
     if (!parsed?.code || !parsed?.expiresAt || parsed.expiresAt <= Date.now() || isDisallowedType) {
-      localStorage.removeItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
+      localStorage.removeItem(key);
       return null;
     }
     return parsed;
@@ -174,15 +201,20 @@ export function getSavedSpinCoupon(): ActiveSpinCoupon | null {
   }
 }
 
-export function saveSpinCoupon(coupon: ActiveSpinCoupon | null): void {
+export function saveSpinCoupon(coupon: ActiveSpinCoupon | null, explicitUserId?: string): void {
   if (typeof window === "undefined") return;
   try {
+    // Always clear legacy unscoped key so rewards never leak across accounts
+    localStorage.removeItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
+    const key = getSpinCouponStorageKey(explicitUserId);
     if (!coupon) {
-      localStorage.removeItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON);
+      if (key) localStorage.removeItem(key);
       window.dispatchEvent(new CustomEvent("sportify:spin-won", { detail: null }));
       return;
     }
-    localStorage.setItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON, JSON.stringify(coupon));
+    if (key) {
+      localStorage.setItem(key, JSON.stringify(coupon));
+    }
     window.dispatchEvent(new CustomEvent("sportify:spin-won", { detail: coupon }));
   } catch {
     // Ignore storage quota errors

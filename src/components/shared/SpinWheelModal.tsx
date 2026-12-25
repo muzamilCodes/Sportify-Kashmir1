@@ -7,9 +7,11 @@ import toast from "react-hot-toast";
 import { soundEffects } from "@/lib/audioHelper";
 import {
   SPIN_WHEEL_DEFAULTS,
-  SPIN_STORAGE_KEYS,
   SpinSliceConfig,
   ActiveSpinCoupon,
+  getCurrentSpinUserId,
+  getSpinCouponStorageKey,
+  getSpinAutoShownKey,
   getOrCreateSpinDeviceId,
   getSavedSpinCoupon,
   saveSpinCoupon,
@@ -57,6 +59,7 @@ export default function SpinWheelModal() {
   const [hasAlreadySpun, setHasAlreadySpun] = useState(false);
   const [nextSpinAt, setNextSpinAt] = useState<string | null>(null);
   const [statusReady, setStatusReady] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string>("");
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
@@ -72,16 +75,42 @@ export default function SpinWheelModal() {
     setActivePopupLock("spin");
   }, []);
 
-  // Load config + server-side spin status on mount
+  // Track logged-in user live so Spin & Win reacts immediately to login / logout / account switch
+  useEffect(() => {
+    const syncUser = () => {
+      setCurrentUserId(getCurrentSpinUserId());
+    };
+    syncUser();
+    window.addEventListener("authUpdated", syncUser);
+    window.addEventListener("userUpdated", syncUser);
+    return () => {
+      window.removeEventListener("authUpdated", syncUser);
+      window.removeEventListener("userUpdated", syncUser);
+    };
+  }, [pathname]);
+
+  // Load config + per-user server-side spin status whenever auth user changes
   useEffect(() => {
     if (pathname?.startsWith("/admin")) return;
 
-    const cached = getSavedSpinCoupon();
-    if (cached) {
-      setActiveCoupon(cached);
-      setHasAlreadySpun(true);
-      setRemainingSeconds(Math.max(0, Math.floor((cached.expiresAt - Date.now()) / 1000)));
-      markSpinCycleDone();
+    // Reset previous user's UI state immediately on logout or account switch
+    setActiveCoupon(null);
+    setHasAlreadySpun(false);
+    setBetterLuck(false);
+    setIsExpired(false);
+    setCouponAlreadyUsed(false);
+    setNextSpinAt(null);
+    setRemainingSeconds(0);
+    setStatusReady(false);
+
+    if (currentUserId) {
+      const cached = getSavedSpinCoupon(currentUserId);
+      if (cached) {
+        setActiveCoupon(cached);
+        setHasAlreadySpun(true);
+        setRemainingSeconds(Math.max(0, Math.floor((cached.expiresAt - Date.now()) / 1000)));
+        markSpinCycleDone();
+      }
     }
 
     let cancelled = false;
@@ -94,17 +123,19 @@ export default function SpinWheelModal() {
         const statusTimeout = setTimeout(() => statusController.abort(), 5000);
         const [cfgRes, statusRes] = await Promise.all([
           fetch(`${API_URL}/coupon/spin-config`, { signal: statusController.signal }).catch(() => null),
-          fetch(
-            `${API_URL}/coupon/spin-status${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`,
-            {
-              credentials: "include",
-              signal: statusController.signal,
-              headers: {
-                ...(deviceId ? { "X-Device-Id": deviceId } : {}),
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-              },
-            }
-          ).catch(() => null),
+          currentUserId && token
+            ? fetch(
+                `${API_URL}/coupon/spin-status${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`,
+                {
+                  credentials: "include",
+                  signal: statusController.signal,
+                  headers: {
+                    ...(deviceId ? { "X-Device-Id": deviceId } : {}),
+                    Authorization: `Bearer ${token}`,
+                  },
+                }
+              ).catch(() => null)
+            : Promise.resolve(null),
         ]);
         clearTimeout(statusTimeout);
 
@@ -146,18 +177,18 @@ export default function SpinWheelModal() {
             if (rec.couponUsed) {
               setCouponAlreadyUsed(true);
               setActiveCoupon(null);
-              saveSpinCoupon(null);
+              saveSpinCoupon(null, currentUserId);
               try {
                 sessionStorage.removeItem("sportify_checkout_coupon");
               } catch {}
             } else if (rec.discountType === "None" || !rec.couponCode) {
               setBetterLuck(true);
               setActiveCoupon(null);
-              saveSpinCoupon(null);
+              saveSpinCoupon(null, currentUserId);
             } else if (isDisallowedReward || expMs <= Date.now()) {
               setIsExpired(true);
               setActiveCoupon(null);
-              saveSpinCoupon(null);
+              saveSpinCoupon(null, currentUserId);
             } else {
               const syncedCoupon: ActiveSpinCoupon = {
                 code: rec.couponCode,
@@ -172,18 +203,20 @@ export default function SpinWheelModal() {
               setRemainingSeconds(Math.floor((expMs - Date.now()) / 1000));
               setIsExpired(false);
               setCouponAlreadyUsed(false);
-              // Persist silently so local state stays aligned without spamming events on every mount
-              localStorage.setItem(SPIN_STORAGE_KEYS.ACTIVE_COUPON, JSON.stringify(syncedCoupon));
+              const storageKey = getSpinCouponStorageKey(currentUserId);
+              if (storageKey) {
+                localStorage.setItem(storageKey, JSON.stringify(syncedCoupon));
+              }
             }
           } else if (data && data.hasSpun === false) {
-            // New weekly window unlocked on server — clear any stale local state from last week
+            // New weekly window unlocked on server — clear any stale local state for this user
             setHasAlreadySpun(false);
             setBetterLuck(false);
             setIsExpired(false);
             setCouponAlreadyUsed(false);
             setNextSpinAt(null);
             setActiveCoupon(null);
-            saveSpinCoupon(null);
+            saveSpinCoupon(null, currentUserId);
           }
         }
       } finally {
@@ -211,32 +244,35 @@ export default function SpinWheelModal() {
       window.removeEventListener("sportify:spin-won", onSpinEvent);
       window.removeEventListener("sportify:spin-redeemed", onSpinRedeemed);
     };
-  }, [API_URL, pathname]);
+  }, [API_URL, pathname, currentUserId]);
 
-  // First-visit (and weekly reset) auto-open once after 15-20s, never overlapping Install App
+  // Auto-open ONLY for logged-in users (per-user cooldown so EVERY user gets Spin & Win after login)
   useEffect(() => {
-    if (!statusReady || pathname?.startsWith("/admin") || isAuditOrBot()) return;
+    if (!statusReady || !currentUserId || pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register" || isAuditOrBot()) return;
     if (hasAlreadySpun || activeCoupon) {
       markSpinCycleDone();
       return;
     }
 
+    const autoShownKey = getSpinAutoShownKey(currentUserId);
+    if (!autoShownKey) return;
+
     const cooldownMs = Math.max(1, cooldownDays || 7) * 24 * 60 * 60 * 1000;
-    const alreadyAutoShownAt = Number(localStorage.getItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE) || 0);
+    const alreadyAutoShownAt = Number(localStorage.getItem(autoShownKey) || 0);
     if (alreadyAutoShownAt > 0 && Date.now() - alreadyAutoShownAt < cooldownMs) {
       markSpinCycleDone();
       return;
     }
 
-    const delay = Math.max(15000, Math.min(22000, autoOpenDelayMs || 20000));
+    const delay = Math.max(4000, Math.min(10000, autoOpenDelayMs ? Math.min(autoOpenDelayMs, 8000) : 6000));
     const timer = setTimeout(() => {
       if (getActivePopupLock()) return;
-      localStorage.setItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE, String(Date.now()));
+      localStorage.setItem(autoShownKey, String(Date.now()));
       openModal();
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [statusReady, hasAlreadySpun, activeCoupon, autoOpenDelayMs, cooldownDays, pathname, openModal]);
+  }, [statusReady, currentUserId, hasAlreadySpun, activeCoupon, autoOpenDelayMs, cooldownDays, pathname, openModal]);
 
   // Accessibility: Escape to close & focus close button when opened
   useEffect(() => {
@@ -260,7 +296,7 @@ export default function SpinWheelModal() {
         setRemainingSeconds(0);
         setIsExpired(true);
         setActiveCoupon(null);
-        saveSpinCoupon(null);
+        saveSpinCoupon(null, currentUserId);
         clearInterval(interval);
       } else {
         setRemainingSeconds(diff);
@@ -273,11 +309,19 @@ export default function SpinWheelModal() {
   const handleSpin = async () => {
     if (isSpinning || activeCoupon || hasAlreadySpun) return;
 
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    const activeUid = currentUserId || getCurrentSpinUserId();
+    if (!token || !activeUid) {
+      closeModal();
+      toast.error("Please login first to spin & win!");
+      router.push("/login");
+      return;
+    }
+
     setIsSpinning(true);
     setBetterLuck(false);
 
     const deviceId = getOrCreateSpinDeviceId();
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
     let serverData: any = null;
     try {
@@ -290,11 +334,19 @@ export default function SpinWheelModal() {
         headers: {
           "Content-Type": "application/json",
           ...(deviceId ? { "X-Device-Id": deviceId } : {}),
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ deviceId }),
       });
       clearTimeout(spinTimeout);
+
+      if (res.status === 401) {
+        setIsSpinning(false);
+        closeModal();
+        toast.error("Please login first to spin & win!");
+        router.push("/login");
+        return;
+      }
 
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success || !json?.data) {
@@ -319,7 +371,7 @@ export default function SpinWheelModal() {
           (serverData.discountType === "Percentage" && Number(serverData.discountValue || 0) >= 100);
         if (serverData.couponUsed) {
           setCouponAlreadyUsed(true);
-          saveSpinCoupon(null);
+          saveSpinCoupon(null, activeUid);
           toast("You already redeemed this week's spin coupon.");
         } else if (serverData.code && !isDisallowedReward && expMs > Date.now()) {
           const restored: ActiveSpinCoupon = {
@@ -333,7 +385,7 @@ export default function SpinWheelModal() {
           };
           setActiveCoupon(restored);
           setRemainingSeconds(Math.floor((expMs - Date.now()) / 1000));
-          saveSpinCoupon(restored);
+          saveSpinCoupon(restored, activeUid);
         } else {
           setBetterLuck(serverData.discountType === "None");
           setIsExpired(serverData.discountType !== "None");
@@ -368,7 +420,8 @@ export default function SpinWheelModal() {
     setTimeout(async () => {
       setIsSpinning(false);
       setHasAlreadySpun(true);
-      localStorage.setItem(SPIN_STORAGE_KEYS.AUTO_SHOWN_ONCE, String(Date.now()));
+      const autoKey = getSpinAutoShownKey(activeUid);
+      if (autoKey) localStorage.setItem(autoKey, String(Date.now()));
       markSpinCycleDone();
 
       if (serverData.discountType === "None" || !serverData.code) {
@@ -403,7 +456,7 @@ export default function SpinWheelModal() {
       setActiveCoupon(newCouponData);
       setRemainingSeconds(Math.max(1, Math.floor((expMs - Date.now()) / 1000)));
       setIsExpired(false);
-      saveSpinCoupon(newCouponData);
+      saveSpinCoupon(newCouponData, activeUid);
 
       soundEffects.playCelebrationChime();
 
@@ -711,7 +764,13 @@ export default function SpinWheelModal() {
                 className="sk-btn-primary w-full py-3.5 text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Sparkles size={17} />
-                <span>{isSpinning ? "Spinning..." : "Spin Now & Unlock Coupon"}</span>
+                <span>
+                  {isSpinning
+                    ? "Spinning..."
+                    : currentUserId
+                      ? "Spin Now & Unlock Coupon"
+                      : "Login to Spin & Win"}
+                </span>
               </button>
             )}
           </div>

@@ -81,29 +81,34 @@ export interface SavedDeliveryLocation {
   label: string;
   speed: string;
   express: boolean;
+  userId?: string;
 }
 
-export function getSavedLocation(): SavedDeliveryLocation | null {
+function getCurrentStoredUserId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const token = localStorage.getItem("token");
+    const rawUser = localStorage.getItem("user");
+    if (!token || !rawUser) return "";
+    const parsed = JSON.parse(rawUser);
+    return String(parsed?._id || parsed?.id || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function getSavedLocation(explicitUserId?: string): SavedDeliveryLocation | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem("sportify_delivery_location");
+    const uid = explicitUserId || getCurrentStoredUserId();
+    // Never show a previous user's or global cached address to guests or other users
+    if (!uid) return null;
+    const raw = localStorage.getItem(`sportify_delivery_location_${uid}`);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.pincode && /^\d{6}$/.test(parsed.pincode)) {
+      if (parsed?.pincode && /^\d{6}$/.test(parsed.pincode) && (!parsed.userId || parsed.userId === uid)) {
         return parsed;
       }
-    }
-    const legacyPin = localStorage.getItem("deliveryPincode");
-    if (legacyPin && /^\d{6}$/.test(legacyPin)) {
-      const isJK = legacyPin.startsWith("19") || legacyPin.startsWith("18");
-      const area = localStorage.getItem("selectedDeliveryArea") || (isJK ? "Kashmir" : "Delivery Pin");
-      return {
-        pincode: legacyPin,
-        area,
-        label: `${area.split("/")[0].trim()} ${legacyPin}`,
-        speed: isJK ? "1–3 Business Days • Kashmir Express" : "4–7 Business Days • Courier",
-        express: isJK,
-      };
     }
   } catch {
     // Ignore storage read issues
@@ -111,14 +116,37 @@ export function getSavedLocation(): SavedDeliveryLocation | null {
   return null;
 }
 
-export function saveLocationSelection(loc: SavedDeliveryLocation): void {
+export function saveLocationSelection(loc: SavedDeliveryLocation, explicitUserId?: string): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem("sportify_delivery_location", JSON.stringify(loc));
-    localStorage.setItem("deliveryPincode", loc.pincode);
-    localStorage.setItem("selectedDeliveryArea", loc.area);
-    window.dispatchEvent(new CustomEvent("pincodeUpdated", { detail: loc }));
+    // Clear legacy global keys so addresses never leak across accounts
+    localStorage.removeItem("sportify_delivery_location");
+    localStorage.removeItem("deliveryPincode");
+    localStorage.removeItem("selectedDeliveryArea");
+
+    const uid = explicitUserId || loc.userId || getCurrentStoredUserId();
+    if (uid) {
+      const scoped: SavedDeliveryLocation = { ...loc, userId: uid };
+      localStorage.setItem(`sportify_delivery_location_${uid}`, JSON.stringify(scoped));
+      window.dispatchEvent(new CustomEvent("pincodeUpdated", { detail: scoped }));
+    }
   } catch {
     // Ignore storage quota issues
+  }
+}
+
+export function clearSavedLocation(explicitUserId?: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const uid = explicitUserId || getCurrentStoredUserId();
+    localStorage.removeItem("sportify_delivery_location");
+    localStorage.removeItem("deliveryPincode");
+    localStorage.removeItem("selectedDeliveryArea");
+    if (uid) {
+      localStorage.removeItem(`sportify_delivery_location_${uid}`);
+    }
+    window.dispatchEvent(new CustomEvent("pincodeUpdated", { detail: null }));
+  } catch {
+    // Ignore storage errors
   }
 }

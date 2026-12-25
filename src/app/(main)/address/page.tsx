@@ -6,6 +6,7 @@ import {
   Edit,
   Loader,
   MapPin,
+  Navigation,
   Plus,
   Trash2,
   X,
@@ -39,6 +40,8 @@ export default function AddressPage() {
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [locationError, setLocationError] = useState("");
 
   const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -102,6 +105,97 @@ export default function AddressPage() {
       email: "",
       isDefault: false,
     });
+    setLocationError("");
+  };
+
+  const handleUseCurrentLocation = () => {
+    setIsGettingLocation(true);
+    setLocationError("");
+
+    if (!navigator.geolocation) {
+      const msg = "Geolocation is not supported by your browser.";
+      setLocationError(msg);
+      toast.error(msg);
+      setIsGettingLocation(false);
+      return;
+    }
+
+    toast.loading("Detecting your current location...", { id: "addr-location" });
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`
+          );
+          if (!response.ok) {
+            throw new Error("Reverse geocoding failed");
+          }
+          const data = await response.json();
+          toast.dismiss("addr-location");
+
+          if (data && data.address) {
+            const addr = data.address;
+            const streetParts = [addr.house_number, addr.road, addr.suburb || addr.neighbourhood]
+              .filter(Boolean)
+              .join(", ");
+            const detectedCity =
+              addr.city || addr.town || addr.village || addr.county || addr.state_district || "";
+            const detectedDistrict = addr.state_district || addr.county || detectedCity;
+            const detectedState = addr.state || "";
+            const detectedPin = String(addr.postcode || "").replace(/\D/g, "").slice(0, 6);
+            const detectedCountry = addr.country || "India";
+
+            setFormData((prev) => ({
+              ...prev,
+              street: streetParts || prev.street,
+              city: detectedCity || prev.city,
+              district: detectedDistrict || prev.district,
+              state: detectedState || prev.state,
+              pincode: detectedPin || prev.pincode,
+              country: detectedCountry || prev.country,
+            }));
+
+            toast.success("Location detected! Address auto-filled.");
+          } else {
+            const msg = "Could not detect address details. Please enter manually.";
+            setLocationError(msg);
+            toast.error(msg);
+          }
+        } catch (error) {
+          console.error("Reverse geocoding error:", error);
+          toast.dismiss("addr-location");
+          const msg = "Failed to fetch address details. Please enter manually.";
+          setLocationError(msg);
+          toast.error(msg);
+        } finally {
+          setIsGettingLocation(false);
+        }
+      },
+      (error) => {
+        console.error("Geolocation error:", error);
+        toast.dismiss("addr-location");
+        let msg = "Unable to get your location. ";
+        if (error.code === error.PERMISSION_DENIED) {
+          msg += "Please allow location access in your browser.";
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          msg += "Location information is unavailable.";
+        } else if (error.code === error.TIMEOUT) {
+          msg += "Location request timed out. Try again.";
+        } else {
+          msg += "Please enter your address manually.";
+        }
+        setLocationError(msg);
+        toast.error(msg);
+        setIsGettingLocation(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      }
+    );
   };
 
   const handleAddNew = () => {
@@ -210,6 +304,7 @@ export default function AddressPage() {
             : "Address added successfully"
         );
         fetchAddresses();
+        window.dispatchEvent(new Event("addressesUpdated"));
         setIsAddingNew(false);
         resetForm();
         setEditingAddress(null);
@@ -246,6 +341,7 @@ export default function AddressPage() {
       if (result.success) {
         toast.success("Address deleted successfully");
         fetchAddresses();
+        window.dispatchEvent(new Event("addressesUpdated"));
       } else {
         toast.error(result.message || "Failed to delete address");
       }
@@ -275,6 +371,7 @@ export default function AddressPage() {
       if (result.success) {
         toast.success("Default address updated");
         fetchAddresses();
+        window.dispatchEvent(new Event("addressesUpdated"));
       } else {
         toast.error(result.message || "Failed to set default address");
       }
@@ -445,10 +542,10 @@ export default function AddressPage() {
 
         {/* Add/Edit Address Modal */}
         {isAddingNew && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold">
+          <div className="fixed inset-0 bg-black/60 flex items-start sm:items-center justify-center z-[80] p-3 sm:p-4 overflow-y-auto">
+            <div className="bg-white rounded-2xl w-full max-w-lg max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl my-auto">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900">
                   {editingAddress ? "Edit Address" : "Add New Address"}
                 </h2>
                 <button
@@ -457,13 +554,35 @@ export default function AddressPage() {
                     setEditingAddress(null);
                     resetForm();
                   }}
-                  className="p-2 hover:bg-gray-100 rounded-lg"
+                  className="p-2 hover:bg-gray-100 rounded-lg cursor-pointer"
+                  aria-label="Close address modal"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-4">
+              <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+                <button
+                  type="button"
+                  onClick={handleUseCurrentLocation}
+                  disabled={isGettingLocation}
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2.5 px-4 transition cursor-pointer disabled:opacity-60"
+                >
+                  {isGettingLocation ? (
+                    <>
+                      <Loader className="w-4 h-4 animate-spin" />
+                      <span>Detecting current location...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Navigation className="w-4 h-4" />
+                      <span>Use My Current Location</span>
+                    </>
+                  )}
+                </button>
+                {locationError && (
+                  <p className="text-xs font-medium text-red-600 text-center">{locationError}</p>
+                )}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -621,14 +740,14 @@ export default function AddressPage() {
                 </div>
               </div>
 
-              <div className="flex gap-3 mt-6">
+              <div className="flex gap-3 px-5 py-4 border-t border-gray-100 shrink-0">
                 <button
                   onClick={() => {
                     setIsAddingNew(false);
                     setEditingAddress(null);
                     resetForm();
                   }}
-                  className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-lg hover:bg-gray-200"
+                  className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-lg hover:bg-gray-200 cursor-pointer"
                   disabled={saving}
                 >
                   Cancel
@@ -636,7 +755,7 @@ export default function AddressPage() {
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {saving ? (
                     <>
