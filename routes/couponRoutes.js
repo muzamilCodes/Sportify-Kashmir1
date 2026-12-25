@@ -10,7 +10,7 @@ router.get("/all", optionalAuthorize, couponController.getAllCoupons);
 router.post("/validate", optionalAuthorize, couponController.validateCoupon);
 router.get("/spin-config", couponController.getSpinConfig);
 router.get("/spin-status", optionalAuthorize, couponController.getSpinStatus);
-router.post("/spin-generate", optionalAuthorize, couponController.generateSpinCoupon);
+router.post("/spin-generate", authorize, couponController.generateSpinCoupon);
 
 // Admin Coupon Management
 router.post("/add", authorize, admin, couponController.addCoupon);

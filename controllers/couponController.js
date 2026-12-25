@@ -49,10 +49,14 @@ function getOrCreateDeviceId(req) {
 }
 
 async function findExistingSpin({ userId, deviceId, fingerprintHash }) {
+  // When logged in, scope strictly to the user account so every user gets their own spin
+  // even when multiple accounts share the same phone/laptop/browser.
+  if (userId) {
+    return SpinRecord.findOne({ userId }).sort({ createdAt: -1 }).lean();
+  }
   const orConditions = [];
-  if (userId) orConditions.push({ userId });
   if (deviceId) orConditions.push({ deviceId });
-  if (!userId && fingerprintHash) orConditions.push({ fingerprintHash });
+  if (fingerprintHash) orConditions.push({ fingerprintHash });
   if (orConditions.length === 0) return null;
   return SpinRecord.findOne({ $or: orConditions }).sort({ createdAt: -1 }).lean();
 }
@@ -323,13 +327,11 @@ exports.getSpinConfig = async (_req, res) => {
   });
 };
 
-// 5c. Check if current user/device has already spun
+// 5c. Check if current logged-in user has already spun
 exports.getSpinStatus = async (req, res) => {
   try {
     const userId = req.userId || null;
     const { deviceId, isNew } = getOrCreateDeviceId(req);
-    const fingerprintHash = buildFingerprintHash(req);
-    const existing = await findExistingSpin({ userId, deviceId, fingerprintHash });
 
     if (isNew || !req.cookies?.[DEVICE_COOKIE_NAME]) {
       const isProd = process.env.NODE_ENV === "production";
@@ -341,16 +343,21 @@ exports.getSpinStatus = async (req, res) => {
       });
     }
 
-    if (!existing || !isSpinInCooldown(existing)) {
+    // Spin & Win requires login — never show or bind another user's spin state to guests
+    if (!userId) {
       return res.status(200).json({
         success: true,
-        data: { hasSpun: false, deviceId, record: null, nextSpinAt: null },
+        data: { hasSpun: false, requiresLogin: true, deviceId, record: null, nextSpinAt: null },
       });
     }
 
-    // Bind anonymous record to logged-in user if missing
-    if (userId && !existing.userId) {
-      await SpinRecord.updateOne({ _id: existing._id }, { $set: { userId } }).catch(() => {});
+    const existing = await findExistingSpin({ userId });
+
+    if (!existing || !isSpinInCooldown(existing)) {
+      return res.status(200).json({
+        success: true,
+        data: { hasSpun: false, requiresLogin: false, deviceId, record: null, nextSpinAt: null },
+      });
     }
 
     let couponUsed = false;
@@ -399,10 +406,16 @@ exports.generateSpinCoupon = async (req, res) => {
     }
 
     const userId = req.userId || null;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first to spin the wheel!",
+      });
+    }
     const { deviceId } = getOrCreateDeviceId(req);
     const fingerprintHash = buildFingerprintHash(req);
 
-    const existing = await findExistingSpin({ userId, deviceId, fingerprintHash });
+    const existing = await findExistingSpin({ userId });
     if (existing && isSpinInCooldown(existing)) {
       let couponUsed = false;
       if (existing.couponCode) {
