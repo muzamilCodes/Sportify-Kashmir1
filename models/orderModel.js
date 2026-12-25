@@ -58,6 +58,21 @@ const orderSchema = new mongoose.Schema(
     estimatedDeliveryAt: { type: Date },
     deliveredAt: { type: Date },
 
+    shiprocket: {
+      orderId: { type: String, trim: true, default: "" },
+      shipmentId: { type: String, trim: true, default: "" },
+      awbCode: { type: String, trim: true, default: "" },
+      courierCompanyId: { type: Number },
+      courierName: { type: String, trim: true, default: "" },
+      labelUrl: { type: String, trim: true, default: "" },
+      manifestUrl: { type: String, trim: true, default: "" },
+      trackingUrl: { type: String, trim: true, default: "" },
+      pickupScheduledAt: { type: Date },
+      pickupStatus: { type: String, trim: true, default: "" },
+      lastStatus: { type: String, trim: true, default: "" },
+      lastSyncedAt: { type: Date },
+    },
+
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed", "refunded"],

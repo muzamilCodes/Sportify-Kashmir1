@@ -24,7 +24,7 @@ const STATUS_SUBJECTS = {
   processing: "Order Confirmed",
   shipped: "Your Order Has Been Shipped",
   out_for_delivery: "Your Order Is Out for Delivery",
-  delivered: "Your Order Has Been Delivered",
+  delivered: "Aapka Product Delivered Hua Hai!",
   cancelled: "Your Order Has Been Cancelled",
 };
 
@@ -193,7 +193,7 @@ function buildOrderNotification(order, status, type) {
     processing: "Your order has been confirmed",
     shipped: "Your order has been shipped",
     out_for_delivery: "Your order is out for delivery",
-    delivered: "Your order has been delivered",
+    delivered: "Aapka product delivered hua hai",
     cancelled: "Your order has been cancelled",
   };
 
@@ -203,7 +203,7 @@ function buildOrderNotification(order, status, type) {
     processing: "Your order has been confirmed and is being processed.",
     shipped: "Your order is on the way to the shipping carrier.",
     out_for_delivery: "Your order is out for delivery and will arrive soon.",
-    delivered: "Your order has been delivered successfully.",
+    delivered: "Aapka order successfully deliver ho gaya hai. Enjoy your sports gear!",
     cancelled: "Your order has been cancelled.",
   };
 

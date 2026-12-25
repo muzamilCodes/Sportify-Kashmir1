@@ -245,9 +245,9 @@ async function sendUserOrderStatusNotification(orderIdOrDoc, newStatus, { actorR
         subject: `Order #${orderId} Out for Delivery - Sportify Kashmir`,
       },
       delivered: {
-        title: `✅ Order Delivered! (#${orderId})`,
-        message: `Your order #${orderId} was delivered successfully. Enjoy your sports gear!`,
-        subject: `Order #${orderId} Delivered - Sportify Kashmir`,
+        title: `✅ Aapka Product Delivered Hua Hai! (#${orderId})`,
+        message: `Aapka order #${orderId} successfully deliver ho gaya hai. Enjoy your sports gear! (7 din ke andar Return ya Replacement available hai.)`,
+        subject: `Aapka Product Delivered Hua Hai! - Order #${orderId} | Sportify Kashmir`,
       },
       cancelled: {
         title: `❌ Order Cancelled (#${orderId})`,
