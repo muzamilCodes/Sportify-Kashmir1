@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
 import {
   X,
@@ -40,6 +41,13 @@ type PlatformType = "android" | "ios" | "desktop" | "qr";
  * - Direct Copy App Link & WhatsApp / Web Share functionality.
  */
 export default function InstallPrompt() {
+  const pathname = usePathname() || "";
+  const hideOnRoute =
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/admin");
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showBanner, setShowBanner] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -301,8 +309,8 @@ export default function InstallPrompt() {
 
   return (
     <>
-      {/* ─── Auto Bottom Floating Banner (Bottom-Left on Desktop, Slim Bottom Bar on Mobile; never overlaps WhatsApp) ─── */}
-      {showBanner && (
+      {/* ─── Auto Bottom Floating Banner (hidden on checkout/cart/auth/admin so buttons stay unobstructed) ─── */}
+      {showBanner && !hideOnRoute && (
         <div
           className="fixed bottom-[64px] md:bottom-20 left-2 right-2 md:left-6 md:right-auto md:w-[360px] z-40 animate-slide-up"
           role="region"

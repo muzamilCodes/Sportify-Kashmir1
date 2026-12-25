@@ -222,6 +222,19 @@ export default function CheckoutPage() {
       day: "numeric",
     }));
   }, []);
+    // Helper to gracefully clear expired/invalid tokens instead of showing raw auth errors
+  const handleSessionExpired = (customMsg?: string) => {
+    try {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.dispatchEvent(new Event("authUpdated"));
+    } catch {}
+    toast.error(customMsg || "Session expired. Please sign in again to place your order.", {
+      id: "checkout-auth-expired",
+    });
+    router.push("/login");
+  };
+
   const fetchCart = async () => {
     try {
       const token = localStorage.getItem("token");
@@ -237,6 +250,11 @@ export default function CheckoutPage() {
           },
           cache: "no-store",
         });
+
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
 
         const data = await res.json();
 
@@ -582,13 +600,17 @@ export default function CheckoutPage() {
         body: JSON.stringify({ quantity: newQuantity, ...(!token && cartId ? { cartId } : {}) }),
       });
 
-      const result = await response.json();
-      if (result.success) {
+      const result = await response.json().catch(() => null);
+      if (response.status === 401) {
+        handleSessionExpired("Please sign in again to update your cart.");
+        return;
+      }
+      if (result?.success) {
         fetchCart();
         window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Quantity updated");
       } else {
-        toast.error(result.message || "Failed to update quantity");
+        toast.error(result?.message || "Failed to update quantity");
       }
     } catch (error) {
       toast.error("Failed to update quantity");
@@ -608,8 +630,12 @@ export default function CheckoutPage() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
-      const result = await response.json();
-      if (result.success) {
+      const result = await response.json().catch(() => null);
+      if (response.status === 401) {
+        handleSessionExpired("Please sign in again to update your cart.");
+        return;
+      }
+      if (result?.success) {
         fetchCart();
         window.dispatchEvent(new Event("cartUpdated"));
         toast.success("Item removed from cart");
@@ -723,9 +749,14 @@ export default function CheckoutPage() {
       return;
     }
 
+    const token = localStorage.getItem("token");
+    if (!token) {
+      handleSessionExpired("Please sign in first to save your delivery address and place an order.");
+      return;
+    }
+
     setSavingAddress(true);
     try {
-      const token = localStorage.getItem("token");
       const response = await fetch(`${API_URL}/addresses/create`, {
         method: "POST",
         headers: {
@@ -748,6 +779,12 @@ export default function CheckoutPage() {
           isDefault: addressForm.isDefault,
         }),
       });
+
+      if (response.status === 401) {
+        setShowAddressModal(false);
+        handleSessionExpired("Session expired. Please sign in again to save your address.");
+        return;
+      }
 
       const result = await response.json();
       if (result.success) {
@@ -2565,20 +2602,32 @@ return (
 
     {/* Address Modal */}
     {showAddressModal && (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-          <div className="p-6">
-            <div className="flex justify-between items-center mb-5">
-              <h2 className="text-xl font-bold text-gray-900">Add New Address</h2>
-              <button onClick={() => setShowAddressModal(false)} className="p-2 hover:bg-gray-100 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <div
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center z-[120] p-3 pt-6 sm:p-4 overflow-y-auto"
+        onClick={() => setShowAddressModal(false)}
+      >
+        <div
+          className="bg-white rounded-2xl max-w-md w-full max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="sticky top-0 bg-white border-b px-5 py-3.5 flex justify-between items-center z-10 shrink-0">
+            <h2 className="text-lg font-bold text-gray-900">Add New Address</h2>
+            <button
+              type="button"
+              onClick={() => setShowAddressModal(false)}
+              aria-label="Close address modal"
+              className="p-2 hover:bg-gray-100 rounded-lg cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-5 overflow-y-auto flex-1">
 
             <button
+              type="button"
               onClick={getCurrentLocation}
               disabled={isGettingLocation}
-              className="w-full mb-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white py-3 rounded-xl flex items-center justify-center gap-2 hover:from-blue-600 hover:to-blue-700 transition-all duration-300 shadow-md"
+              className="w-full mb-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white py-3 rounded-xl flex items-center justify-center gap-2 hover:from-blue-600 hover:to-blue-700 transition-all duration-300 shadow-md cursor-pointer"
             >
               {isGettingLocation ? (
                 <>
@@ -2750,7 +2799,7 @@ return (
       </div>
     )}
     {/* Mobile Fixed Sticky Place Order Bar */}
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-slate-800 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)] safe-bottom">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-[45] bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-slate-800 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.12)] safe-bottom">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold text-[#64748B] dark:text-slate-300 truncate">

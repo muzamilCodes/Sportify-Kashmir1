@@ -1,15 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowUp } from "lucide-react";
 
 /**
  * ScrollToTop
  * Floating button that appears after scrolling 300px.
- * Positioned above MobileBottomNav on mobile.
+ * Hidden on checkout/cart so it never overlaps action buttons on mobile.
  */
 export default function ScrollToTop() {
+  const pathname = usePathname() || "";
   const [isVisible, setIsVisible] = useState(false);
+
+  const hideOnRoute = pathname.startsWith("/checkout") || pathname.startsWith("/cart");
 
   useEffect(() => {
     const handleScroll = () => {
@@ -24,7 +28,7 @@ export default function ScrollToTop() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  if (!isVisible) return null;
+  if (!isVisible || hideOnRoute) return null;
 
   return (
     <button

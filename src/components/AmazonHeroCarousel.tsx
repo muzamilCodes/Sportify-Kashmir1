@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { ChevronLeft, ChevronRight, ArrowRight, Compass } from "lucide-react";
 import { STORE_CONFIG, calculateProductPricing, isProductInStock } from "@/lib/storeConfig";
 import { resolveProductImage } from "@/lib/imageHelper";
@@ -28,6 +27,11 @@ interface AmazonHeroCarouselProps {
   initialBanners?: any[];
 }
 
+/**
+ * Refined split-panel hero banner:
+ * keeps the signature brand campaign card + live featured products,
+ * with cleaner typography, calmer hierarchy, and better mobile breathing room.
+ */
 export default function AmazonHeroCarousel({
   initialBanners = [],
   initialProducts = [],
@@ -86,11 +90,14 @@ export default function AmazonHeroCarousel({
             title: b.title || "Sportify Kashmir",
             highlight: b.titleHighlight || "Official Gear",
             subtitle: b.subtitle || STORE_CONFIG.shippingPromiseShort,
-            priceHook: `₹${lowestPrice.toLocaleString("en-IN")} Onwards`,
+            priceHook: `Starting ₹${lowestPrice.toLocaleString("en-IN")}`,
             image: b.image || STORE_CONFIG.heroImages.primary,
             link: b.link || "/products",
-            ctaText: b.buttonText || "SHOP NOW",
-            panelClass: i % 2 === 0 ? "from-[#EA580C] via-[#F97316] to-[#C2410C]" : "from-[#0F172A] via-[#1E293B] to-[#0F172A]",
+            ctaText: b.buttonText || "Shop Now",
+            panelClass:
+              i % 2 === 0
+                ? "from-[#EA580C] via-[#F97316] to-[#C2410C]"
+                : "from-[#0F172A] via-[#1E293B] to-[#0F172A]",
             products: i === 0 ? slide1Prods : i === 1 ? slide2Prods : slide3Prods,
           }))
         : [];
@@ -100,41 +107,41 @@ export default function AmazonHeroCarousel({
     return [
       {
         id: 1,
-        tag: `Handcrafted • ${STORE_CONFIG.dispatchOrigin}`,
+        tag: STORE_CONFIG.dispatchOrigin,
         title: "Authentic Kashmir",
         highlight: "Willow & Pro Gear",
-        subtitle: `Hand-seasoned cricket bats, footballs, volleyballs & match equipment.`,
-        priceHook: `₹${lowestPrice.toLocaleString("en-IN")} Onwards`,
+        subtitle: "Hand-seasoned cricket bats, footballs & match essentials.",
+        priceHook: `Starting ₹${lowestPrice.toLocaleString("en-IN")}`,
         image: STORE_CONFIG.heroImages.primary,
         link: "/products",
-        ctaText: "SHOP NOW",
+        ctaText: "Shop Now",
         panelClass: "from-[#EA580C] via-[#F97316] to-[#C2410C]",
         products: slide1Prods,
       },
       {
         id: 2,
-        tag: "Match-Ready Value Deals",
+        tag: "Match-Ready Deals",
         title: "Top Offers On",
         highlight: "Sports Equipment",
-        subtitle: "Verified discounts across cricket gear, footballs, and training essentials.",
-        priceHook: dealProds[0]?.discount ? `Up to ${dealProds[0].discount}% OFF` : "Special Savings",
+        subtitle: "Verified discounts across cricket, badminton & training gear.",
+        priceHook: dealProds[0]?.discount ? `Up to ${dealProds[0].discount}% OFF` : "Limited Savings",
         image: STORE_CONFIG.heroImages.secondary,
         link: "/sale",
-        ctaText: "SHOP DEALS",
+        ctaText: "View Deals",
         panelClass: "from-[#0F172A] via-[#1E293B] to-[#0F172A]",
         products: slide2Prods,
       },
       {
         id: 3,
-        tag: "Personalized Fit Guide",
+        tag: "60-Second Fit Guide",
         title: "Right Weight, Grain",
-        highlight: "& Balance",
-        subtitle: "Find your ideal willow grade, blade size, and match kit in 60 seconds.",
+        highlight: "& Perfect Balance",
+        subtitle: "Find your ideal willow grade, bat size & kit in under a minute.",
         priceHook: "Custom Bat Sizing",
         image: STORE_CONFIG.heroImages.guide,
         link: "/bat-finder",
-        ctaText: "FIND MY BAT",
-        panelClass: "from-[#EA580C] via-[#F97316] to-[#0F172A]",
+        ctaText: "Find My Bat",
+        panelClass: "from-[#C2410C] via-[#EA580C] to-[#0F172A]",
         products: slide3Prods,
       },
     ];
@@ -145,7 +152,7 @@ export default function AmazonHeroCarousel({
   }, [currentSlide]);
 
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || heroSlides.length <= 1) return;
     if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
@@ -188,7 +195,7 @@ export default function AmazonHeroCarousel({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-[#0F172A] select-none focus:outline-none min-h-[320px] sm:min-h-[340px] md:min-h-[360px]"
+        className="relative rounded-3xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-[#0F172A] select-none focus:outline-none min-h-[320px] sm:min-h-[360px] lg:min-h-[400px]"
       >
         {heroSlides.map((slide, idx) => {
           const isActive = idx === currentSlide;
@@ -200,89 +207,77 @@ export default function AmazonHeroCarousel({
                 isActive ? "relative opacity-100 z-10" : "absolute inset-0 opacity-0 z-0 pointer-events-none"
               } transition-opacity duration-500`}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[320px] sm:min-h-[340px] md:min-h-[360px]">
-                {/* Left Decathlon-Style Bold Campaign Panel */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[320px] sm:min-h-[360px] lg:min-h-[400px]">
+                {/* Left Campaign Panel — Clean, Bold, Refined */}
                 <div
-                  className={`lg:col-span-5 bg-gradient-to-br ${slide.panelClass} text-white p-4 sm:p-7 lg:py-9 lg:pl-14 lg:pr-8 flex flex-col justify-center relative overflow-hidden`}
+                  className={`lg:col-span-5 bg-gradient-to-br ${slide.panelClass} text-white px-6 py-7 sm:px-9 sm:py-10 lg:pl-14 lg:pr-9 flex flex-col justify-center relative overflow-hidden`}
                 >
-                  {/* Subtle decorative line-art circles */}
+                  {/* Soft ambient glow */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full border border-white/15"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -left-8 -bottom-10 w-36 h-36 rounded-full border border-white/10"
+                    className="pointer-events-none absolute -right-16 -top-16 w-56 h-56 rounded-full bg-white/10 blur-2xl"
                   />
 
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/90 mb-1.5">
+                  <span className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-[11px] font-bold uppercase tracking-[0.14em] text-white mb-3.5 border border-white/20">
                     {slide.tag}
-                  </p>
+                  </span>
 
                   {idx === 0 ? (
-                    <h1 className="font-display text-2xl sm:text-3xl lg:text-[2.15rem] font-extrabold tracking-tight leading-[1.12] italic">
-                      {slide.title}{" "}
-                      <span className="not-italic block text-white">{slide.highlight}</span>
+                    <h1 className="font-display text-2xl sm:text-3xl lg:text-[2.35rem] font-extrabold tracking-tight leading-[1.1]">
+                      {slide.title}
+                      <span className="block text-white/95">{slide.highlight}</span>
                     </h1>
                   ) : (
-                    <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.15rem] font-extrabold tracking-tight leading-[1.12] italic">
-                      {slide.title}{" "}
-                      <span className="not-italic block text-white">{slide.highlight}</span>
+                    <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.35rem] font-extrabold tracking-tight leading-[1.1]">
+                      {slide.title}
+                      <span className="block text-white/95">{slide.highlight}</span>
                     </h2>
                   )}
 
-                  <p className="text-xs sm:text-sm text-white/90 mt-2 max-w-md line-clamp-2">
+                  <p className="text-xs sm:text-sm text-white/85 mt-3 max-w-md leading-relaxed">
                     {slide.subtitle}
                   </p>
 
-                  {/* Signature Decathlon-inspired Dashed Price Hook */}
-                  <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center px-3 py-1 rounded-lg border-2 border-dashed border-white/80 text-white text-xs sm:text-sm font-extrabold tracking-wide bg-black/15">
+                  {/* Clean price pill (replaces old noisy dashed box) */}
+                  <div className="mt-4">
+                    <span className="inline-flex items-center px-3 py-1 rounded-lg bg-black/20 backdrop-blur-xs border border-white/20 text-white text-xs font-bold tracking-wide">
                       {slide.priceHook}
                     </span>
                   </div>
 
-                  {/* Clean White Rounded Pill CTA */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  {/* Balanced CTA pair */}
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
                     <Link
                       href={slide.link}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[42px] rounded-full bg-white dark:bg-white hover:bg-slate-100 dark:hover:bg-slate-100 text-[#0F172A] dark:text-[#0F172A] font-extrabold text-xs sm:text-sm tracking-wide shadow-sm transition cursor-pointer"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 min-h-[44px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] font-extrabold text-xs sm:text-sm shadow-md transition"
                     >
                       <span>{slide.ctaText}</span>
-                      <ArrowRight size={14} />
+                      <ArrowRight size={15} />
                     </Link>
                     <Link
                       href="/bat-finder"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[42px] rounded-full border border-white/50 hover:bg-white/15 text-white font-semibold text-xs transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-white/90 hover:text-white font-semibold text-xs sm:text-sm transition"
                     >
-                      <Compass size={14} />
-                      <span>Bat Finder</span>
+                      <Compass size={15} />
+                      <span className="underline underline-offset-4">Bat Finder</span>
                     </Link>
                   </div>
                 </div>
 
-                {/* Right Sports Visual + Real Store Products Showcase */}
-                <div className="lg:col-span-7 relative bg-[#F5F4F5] dark:bg-[#131C2E] flex flex-col justify-end px-4 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-11 lg:pr-14 flex-1 min-h-[220px] sm:min-h-[260px]">
-                  <Image
-                    src={slide.image}
-                    alt={`${slide.title} ${slide.highlight}`}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 58vw"
-                    unoptimized
-                    priority={idx === 0}
-                    fetchPriority={idx === 0 ? "high" : "low"}
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    className="object-cover object-center"
+                {/* Right Featured Product Cards (no background banner image) */}
+                <div className="lg:col-span-7 relative bg-gradient-to-br from-[#0F172A] via-[#172033] to-[#0F172A] flex flex-col justify-center px-4 pt-6 pb-11 sm:px-7 sm:pt-8 sm:pb-12 lg:py-10 lg:pl-8 lg:pr-14 min-h-[210px] sm:min-h-[260px] overflow-hidden">
+                  {/* Subtle ambient accent glow */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-20 -bottom-20 w-72 h-72 rounded-full bg-orange-500/10 blur-3xl"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/85 via-[#0F172A]/30 to-[#0F172A]/15 pointer-events-none" />
 
-                  {/* Live Store Product Spotlight Strip */}
                   {slide.products.length > 0 && (
                     <div className="relative z-10 w-full">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-white/90 mb-2">
-                        In Stock Now • Ready for Dispatch
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/60 mb-3">
+                        Featured Picks
                       </p>
-                      <div className="flex sm:grid sm:grid-cols-3 gap-2.5 sm:gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory pb-1 sm:pb-0">
+                      <div className="flex sm:grid sm:grid-cols-3 gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory pb-1 sm:pb-0">
                         {slide.products.map((prod) => {
                           const pricing = calculateProductPricing(prod.price, prod.discount);
                           const coverUrl = resolveProductImage(prod);
@@ -290,37 +285,35 @@ export default function AmazonHeroCarousel({
                             <Link
                               key={prod._id}
                               href={`/product/${prod._id}`}
-                              className="group min-w-[136px] flex-1 sm:min-w-0 shrink-0 snap-start bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 rounded-xl p-2 sm:p-2.5 shadow-md border border-white/60 dark:border-slate-700 flex flex-col justify-between transition hover:-translate-y-0.5"
+                              className="group min-w-[142px] flex-1 sm:min-w-0 shrink-0 snap-start bg-white/95 dark:bg-slate-900/95 backdrop-blur-md hover:bg-white dark:hover:bg-slate-900 rounded-2xl p-2 sm:p-2.5 shadow-lg border border-white/70 dark:border-slate-700/80 flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
                             >
-                              <div className="relative aspect-square w-full rounded-lg bg-[#F5F4F5] dark:bg-slate-800 overflow-hidden mb-1.5">
+                              <div className="relative aspect-[4/3] sm:aspect-square w-full rounded-xl bg-slate-50 dark:bg-slate-800 overflow-hidden mb-2">
                                 <ProductImage
                                   product={prod}
                                   src={coverUrl}
                                   alt={prod.name}
                                   fill
-                                  sizes="160px"
-                                  className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                                  sizes="180px"
+                                  className="object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
                                 />
                                 {pricing.isDiscounted && pricing.discountPercent > 0 && (
-                                  <span className="absolute top-1 left-1 bg-[#DC2626] text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                                  <span className="absolute top-1.5 left-1.5 bg-[#DC2626] text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs">
                                     -{pricing.discountPercent}%
                                   </span>
                                 )}
                               </div>
-                              <div>
-                                <p className="text-[11px] sm:text-xs font-semibold text-[#0F172A] dark:text-white line-clamp-1 group-hover:text-[#F97316]">
-                                  {prod.name}
-                                </p>
-                                <div className="flex items-center gap-1.5 mt-0.5">
-                                  <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-white">
-                                    ₹{pricing.finalPrice.toLocaleString("en-IN")}
+                              <p className="text-[11px] sm:text-xs font-semibold text-[#0F172A] dark:text-white line-clamp-1 group-hover:text-[#F97316] transition">
+                                {prod.name}
+                              </p>
+                              <div className="flex items-baseline gap-1.5 mt-0.5">
+                                <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-white">
+                                  ₹{pricing.finalPrice.toLocaleString("en-IN")}
+                                </span>
+                                {pricing.isDiscounted && (
+                                  <span className="hidden sm:inline text-[10px] text-slate-400 line-through">
+                                    ₹{pricing.originalPrice.toLocaleString("en-IN")}
                                   </span>
-                                  {pricing.isDiscounted && (
-                                    <span className="hidden sm:inline text-[10px] text-slate-500 dark:text-slate-400 line-through">
-                                      ₹{pricing.originalPrice.toLocaleString("en-IN")}
-                                    </span>
-                                  )}
-                                </div>
+                                )}
                               </div>
                             </Link>
                           );
@@ -334,42 +327,39 @@ export default function AmazonHeroCarousel({
           );
         })}
 
-        {/* Circular White Prev/Next Arrows (Decathlon style) */}
-        <button
-          type="button"
-          onClick={prevSlide}
-          className="hidden md:flex absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 text-[#0F172A] dark:text-white items-center justify-center shadow-md border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-          aria-label="Previous slide"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={nextSlide}
-          className="hidden md:flex absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 text-[#0F172A] dark:text-white items-center justify-center shadow-md border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-          aria-label="Next slide"
-        >
-          <ChevronRight size={18} />
-        </button>
-
-        {/* Bottom Indicator Dots */}
-        <div className="absolute bottom-2 right-4 z-20 flex items-center gap-1.5 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-full">
-          {heroSlides.map((slide, idx) => (
+        {heroSlides.length > 1 && (
+          <>
             <button
-              key={slide.id}
               type="button"
-              onClick={() => setCurrentSlide(idx)}
-              aria-label={`Go to slide ${idx + 1}`}
-              className="p-0.5 flex items-center justify-center rounded-full cursor-pointer"
+              onClick={prevSlide}
+              aria-label="Previous slide"
+              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/30 hover:bg-black/55 text-white items-center justify-center backdrop-blur-xs transition cursor-pointer"
             >
-              <span
-                className={`h-1.5 rounded-full transition-all duration-200 ${
-                  idx === currentSlide ? "w-5 bg-[#F97316]" : "w-1.5 bg-white/70 hover:bg-white"
-                }`}
-              />
+              <ChevronLeft size={18} />
             </button>
-          ))}
-        </div>
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label="Next slide"
+              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/30 hover:bg-black/55 text-white items-center justify-center backdrop-blur-xs transition cursor-pointer"
+            >
+              <ChevronRight size={18} />
+            </button>
+            <div className="absolute bottom-3.5 right-5 sm:right-8 z-20 flex items-center gap-1.5">
+              {heroSlides.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setCurrentSlide(idx)}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === currentSlide ? "w-6 bg-orange-400" : "w-1.5 bg-white/50 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
