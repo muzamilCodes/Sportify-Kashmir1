@@ -2168,23 +2168,16 @@ function ProfileContent() {
                       Two-Step Verification (2FA)
                     </h5>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                      Receive an SMS/Email OTP when signing in from a new device
+                      Email OTP verification on new sign-ins is coming soon (failed-attempt lockout &amp; alerts are active)
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setIs2FAEnabled(!is2FAEnabled);
-                    toast.success(is2FAEnabled ? "Two-Step Verification Disabled" : "Two-Step Verification Enabled! 🔐");
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    is2FAEnabled
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200"
-                  }`}
+                  disabled
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-200 cursor-not-allowed opacity-75 shrink-0"
                 >
-                  {is2FAEnabled ? "Enabled ✅" : "Enable"}
+                  Coming Soon
                 </button>
               </div>
 

@@ -173,7 +173,7 @@ export default function RootLayout({
                 "target": `${SITE_URL}/products?search={search_term_string}`,
                 "query-input": "required name=search_term_string"
               }
-            }),
+            }).replace(/</g, "\\u003c"),
           }}
         />
       </head>

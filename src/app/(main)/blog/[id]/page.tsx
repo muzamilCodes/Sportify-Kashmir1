@@ -513,6 +513,11 @@ export default function SinglePostPage({ params }: PageProps) {
             style={{ fontSize: `${16 + fontSizeOffset}px`, overflowWrap: "anywhere" }}
             dangerouslySetInnerHTML={{
               __html: (post.postDesc || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;")
                 .replace(/^### (.*$)/gim, '<h3 class="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-6 mb-2 border-b border-zinc-100 dark:border-zinc-800 pb-1.5 flex items-center gap-2"><span>🏏</span> $1</h3>')
                 .replace(/^## (.*$)/gim, '<h2 class="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white mt-8 mb-3 text-orange-600 dark:text-orange-400 border-l-4 border-orange-500 pl-3">$1</h2>')
                 .replace(/^\* \*\*(.*?)\*\*: (.*$)/gim, '<li class="my-1.5 text-xs sm:text-sm"><strong class="text-zinc-900 dark:text-white font-black">$1:</strong> $2</li>')
