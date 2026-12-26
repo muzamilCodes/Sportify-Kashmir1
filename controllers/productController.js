@@ -720,7 +720,10 @@ exports.getProductById = async (req, res) => {
 exports.getProductsByCategory = async (req, res) => {
   try {
     const { category } = req.params;
-    const cleanCategory = decodeURIComponent(category).trim();
+    const cleanCategory = decodeURIComponent(String(category || "")).trim();
+    if (!cleanCategory || cleanCategory.length > 80) {
+      return resHandler(res, 400, "Invalid category name");
+    }
     const enrichedProducts = await publicCache.getOrSet(
       `products:cat:${cleanCategory.toLowerCase()}`,
       60_000,
@@ -734,14 +737,14 @@ exports.getProductsByCategory = async (req, res) => {
         };
         const lookupName = aliasMap[cleanCategory.toLowerCase()] || cleanCategory;
         const escapedLookup = escapeRegExp(lookupName);
-        const regexPattern = `^${escapedLookup.replace(/\\-|_/g, "[-_\\s&/]*")}$`;
+        const regexPattern = `^${escapedLookup.replace(/\\-|_/g, "[-_\\s&/]{0,4}")}$`;
         let categoryDoc = await Category.findOne({
           name: { $regex: new RegExp(regexPattern, "i") },
         });
 
         if (!categoryDoc) {
           categoryDoc = await Category.findOne({
-            name: { $regex: new RegExp(escapedLookup.replace(/\\-|_/g, ".*"), "i") },
+            name: { $regex: new RegExp(escapedLookup.replace(/\\-|_/g, "[\\s\\-_&/]{0,6}"), "i") },
           });
         }
 

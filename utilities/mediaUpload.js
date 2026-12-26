@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const cloudinary = require("./cloudinary");
 const upload = require("../middlewares/multer");
 
@@ -59,8 +60,8 @@ async function uploadImageToStorage(file, folder = "sportify/general") {
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
     }
-    const ext = path.extname(file.originalname || ".jpg") || ".jpg";
-    const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+    const ext = upload.getSafeImageExt ? upload.getSafeImageExt(file.originalname) : ".jpg";
+    const filename = `${Date.now()}-${crypto.randomUUID()}${ext}`;
     const filePath = path.join(uploadDir, filename);
     fs.writeFileSync(filePath, file.buffer);
     return `/uploads/${filename}`;

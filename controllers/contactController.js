@@ -3,22 +3,55 @@ const { resHandler } = require("../utilities/resHandler");
 const { createNotification } = require("../utilities/notificationService");
 const sendEmail = require("../utilities/emailService");
 
+const ALLOWED_PRIORITIES = new Set(["low", "medium", "high", "urgent"]);
+const ALLOWED_CONTACT_STATUSES = new Set(["unread", "read", "replied", "resolved", "archived"]);
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // 1. Submit contact message / Support Ticket
 exports.submitContact = async (req, res) => {
   try {
     const { name, email, phone, subject, message, orderId, priority, attachments } = req.body;
     const userId = req.userId || null;
 
-    if (!name || !name.trim()) return resHandler(res, 400, "Name is required");
-    if (!email || !email.trim()) return resHandler(res, 400, "Email is required");
-    if (!subject || !subject.trim()) return resHandler(res, 400, "Subject is required");
-    if (!message || !message.trim()) return resHandler(res, 400, "Message is required");
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 120) {
+      return resHandler(res, 400, "Valid name (max 120 characters) is required");
+    }
+    if (typeof email !== "string" || !email.trim() || email.trim().length > 180) {
+      return resHandler(res, 400, "Valid email is required");
+    }
+    if (typeof subject !== "string" || !subject.trim() || subject.trim().length > 200) {
+      return resHandler(res, 400, "Valid subject (max 200 characters) is required");
+    }
+    if (typeof message !== "string" || !message.trim() || message.trim().length > 5000) {
+      return resHandler(res, 400, "Valid message (max 5000 characters) is required");
+    }
+    if (phone !== undefined && phone !== null && (typeof phone !== "string" || phone.trim().length > 20)) {
+      return resHandler(res, 400, "Invalid phone number");
+    }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) return resHandler(res, 400, "Invalid email format");
+    if (!emailRegex.test(email.trim())) return resHandler(res, 400, "Invalid email format");
 
-    const ipAddress = req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "";
-    const userAgent = req.headers["user-agent"] || "";
+    const safePriority = ALLOWED_PRIORITIES.has(String(priority || "").toLowerCase())
+      ? String(priority).toLowerCase()
+      : "medium";
+    const safeAttachments = Array.isArray(attachments)
+      ? attachments
+          .filter((a) => typeof a === "string" && a.length <= 500 && /^https?:\/\//i.test(a.trim()))
+          .slice(0, 5)
+          .map((a) => a.trim())
+      : [];
+
+    const ipAddress = String(req.ip || req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").slice(0, 64);
+    const userAgent = String(req.headers["user-agent"] || "").slice(0, 300);
     const ticketNumber = `TKT-${Date.now().toString().slice(-6)}`;
 
     const contact = await Contact.create({
@@ -27,11 +60,11 @@ exports.submitContact = async (req, res) => {
       orderId: orderId || null,
       name: name.trim(),
       email: email.trim().toLowerCase(),
-      phone: phone ? phone.trim() : "",
+      phone: typeof phone === "string" ? phone.trim() : "",
       subject: subject.trim(),
       message: message.trim(),
-      priority: priority || "medium",
-      attachments: Array.isArray(attachments) ? attachments : [],
+      priority: safePriority,
+      attachments: safeAttachments,
       ipAddress,
       userAgent,
       status: "unread",
@@ -72,7 +105,8 @@ exports.getMyTickets = async (req, res) => {
       data: tickets,
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    console.error("Get my tickets error:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch tickets" });
   }
 };
 
@@ -173,13 +207,17 @@ exports.replyToContact = async (req, res) => {
 
     // Send Email to customer
     if (contact.email) {
+      const safeName = escapeHtml(contact.name);
+      const safeSubject = escapeHtml(contact.subject);
+      const safeTicket = escapeHtml(contact.ticketNumber || "N/A");
+      const safeReply = escapeHtml(contact.replyMessage);
       const emailHtml = `
         <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #ea580c; margin-top: 0;">Sportify Kashmir Support Response</h2>
-          <p>Dear <strong>${contact.name}</strong>,</p>
-          <p>Thank you for reaching out to Sportify Kashmir. Here is our response regarding <em>"${contact.subject}"</em> (Ticket #${contact.ticketNumber || "N/A"}):</p>
+          <p>Dear <strong>${safeName}</strong>,</p>
+          <p>Thank you for reaching out to Sportify Kashmir. Here is our response regarding <em>"${safeSubject}"</em> (Ticket #${safeTicket}):</p>
           <div style="background-color: #f8fafc; border-left: 4px solid #ea580c; padding: 15px; margin: 15px 0; border-radius: 4px;">
-            <p style="margin: 0; color: #1e293b; white-space: pre-line;">${contact.replyMessage}</p>
+            <p style="margin: 0; color: #1e293b; white-space: pre-line;">${safeReply}</p>
           </div>
           <p style="color: #64748b; font-size: 13px;">If you have further questions, you can reply directly to this email or contact us at +91 9682645127.</p>
         </div>
@@ -215,12 +253,19 @@ exports.updateContactStatus = async (req, res) => {
     const contact = await Contact.findById(id);
     if (!contact) return resHandler(res, 404, "Inquiry not found");
 
-    if (status) contact.status = status;
+    if (status !== undefined) {
+      const cleanStatus = String(status).trim().toLowerCase();
+      if (!ALLOWED_CONTACT_STATUSES.has(cleanStatus)) {
+        return resHandler(res, 400, "Invalid ticket status");
+      }
+      contact.status = cleanStatus;
+    }
     await contact.save();
 
-    return resHandler(res, 200, `Ticket marked as ${status}`, contact);
+    return resHandler(res, 200, `Ticket marked as ${contact.status}`, contact);
   } catch (error) {
-    return resHandler(res, 500, error.message);
+    console.error("Update contact status error:", error);
+    return resHandler(res, 500, "Failed to update inquiry status");
   }
 };
 
@@ -232,6 +277,7 @@ exports.deleteContact = async (req, res) => {
     if (!deleted) return resHandler(res, 404, "Inquiry not found");
     return resHandler(res, 200, "Inquiry deleted successfully");
   } catch (error) {
-    return resHandler(res, 500, error.message);
+    console.error("Delete contact error:", error);
+    return resHandler(res, 500, "Failed to delete inquiry");
   }
 };

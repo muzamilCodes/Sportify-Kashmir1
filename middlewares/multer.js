@@ -1,30 +1,9 @@
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 
-let storage;
-try {
-  const uploadDir = path.join(__dirname, "../uploads");
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-  fs.accessSync(uploadDir, fs.constants.W_OK);
-
-  storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-      cb(null, uploadDir);
-    },
-    filename: function (req, file, cb) {
-      const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-      cb(null, uniqueSuffix + path.extname(file.originalname));
-    },
-  });
-} catch (err) {
-  console.warn("⚠️ Local disk uploads directory not writable (serverless/Vercel environment). Switching to memory storage.");
-  storage = multer.memoryStorage();
-}
-
-const ALLOWED_IMAGE_EXTENSIONS = new Set([
+const SAFE_EXTENSIONS = new Set([
   ".jpeg",
   ".jpg",
   ".png",
@@ -40,6 +19,35 @@ const ALLOWED_IMAGE_EXTENSIONS = new Set([
   ".pjp",
   ".pjpeg",
 ]);
+
+function getSafeImageExt(originalname) {
+  const ext = path.extname(String(originalname || "")).toLowerCase();
+  return SAFE_EXTENSIONS.has(ext) ? ext : ".jpg";
+}
+
+let storage;
+try {
+  const uploadDir = path.join(__dirname, "../uploads");
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  fs.accessSync(uploadDir, fs.constants.W_OK);
+
+  storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+      cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+      const uniqueName = `${Date.now()}-${crypto.randomUUID()}`;
+      cb(null, uniqueName + getSafeImageExt(file.originalname));
+    },
+  });
+} catch (err) {
+  console.warn("⚠️ Local disk uploads directory not writable (serverless/Vercel environment). Switching to memory storage.");
+  storage = multer.memoryStorage();
+}
+
+const ALLOWED_IMAGE_EXTENSIONS = SAFE_EXTENSIONS;
 
 const isAcceptedImageFile = (file) => {
   if (!file) return false;
@@ -81,5 +89,6 @@ const upload = multer({
 });
 
 upload.isAcceptedImageFile = isAcceptedImageFile;
+upload.getSafeImageExt = getSafeImageExt;
 
 module.exports = upload;

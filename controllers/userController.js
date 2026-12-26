@@ -76,8 +76,9 @@ async function uploadProfileImage(file) {
       if (!fs.existsSync(uploadDir)) {
         fs.mkdirSync(uploadDir, { recursive: true });
       }
-      const ext = path.extname(file.originalname || ".jpg") || ".jpg";
-      const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+      const upload = require("../middlewares/multer");
+      const ext = upload.getSafeImageExt ? upload.getSafeImageExt(file.originalname) : ".jpg";
+      const filename = `${Date.now()}-${crypto.randomUUID()}${ext}`;
       fs.writeFileSync(path.join(uploadDir, filename), file.buffer);
       return `/uploads/${filename}`;
     } catch {
@@ -93,14 +94,29 @@ exports.register = async (req, res) => {
   try {
     const { username, email, password, mobile } = req.body;
 
-    if (!username || !email || !password || !mobile) {
+    if (typeof username !== "string" || typeof email !== "string" || typeof password !== "string" || mobile === undefined || mobile === null) {
       return res.status(400).json({
         success: false,
         message: "All fields required",
       });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanUsername = username.trim();
+    if (cleanUsername.length < 2 || cleanUsername.length > 80) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must be between 2 and 80 characters",
+      });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail) || cleanEmail.length > 180) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
+      });
+    }
     const mobileStr = String(mobile || "");
     const cleanMobile = mobileStr.replace(/\D/g, "").slice(-10);
 
@@ -148,7 +164,7 @@ exports.register = async (req, res) => {
     const profilePic = uploadedFile ? await uploadProfileImage(uploadedFile) : undefined;
 
     const targetUser = await User.create({
-      username: String(username).trim(),
+      username: cleanUsername,
       email: cleanEmail,
       mobile: cleanMobile,
       password: hashedPassword,
@@ -178,10 +194,9 @@ exports.register = async (req, res) => {
       success: true,
       message: emailSent
         ? "OTP sent successfully! Please check your email."
-        : "Registration initiated but OTP failed to send.",
+        : "Registration initiated but OTP failed to send. Please try Resend OTP.",
       email: targetUser.email,
       otpSent: emailSent,
-      emailError: emailSent ? undefined : sendEmail.getLastError(),
     });
 
   } catch (error) {
@@ -216,33 +231,84 @@ exports.register = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error",
+      message: process.env.NODE_ENV === "production" ? "Server error" : (error.message || "Server error"),
     });
   }
 };
 
 // ===================== LOGIN =====================
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return res.status(400).json({ success: false, message: "Email and password required" });
     }
 
-    const cleanEmail = String(email).toLowerCase().trim();
+    const cleanEmail = email.toLowerCase().trim();
     const user = await User.findOne({ email: cleanEmail });
-    if (!user) return res.status(401).json({ success: false, message: "Invalid credentials" });
+    if (!user) {
+      return res.status(401).json({ success: false, message: "Invalid email or password" });
+    }
+
+    // Check active account lockout (5 failed attempts -> 15 minute lock)
+    if (user.lockUntil && user.lockUntil.getTime() > Date.now()) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many failed login attempts. Account temporarily locked for 15 minutes. Please try again later.",
+      });
+    }
 
     if (!user.password) {
+      // Generic message to prevent account-provider/email enumeration
       return res.status(401).json({
         success: false,
-        message: "This account uses Google Sign-In. Please click Continue with Google.",
+        message: "Invalid email or password",
       });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(401).json({ success: false, message: "Invalid credentials" });
+    if (!isMatch) {
+      const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (nextAttempts >= MAX_LOGIN_ATTEMPTS) {
+        user.failedLoginAttempts = 0;
+        user.lockUntil = new Date(Date.now() + LOGIN_LOCK_MS);
+        await user.save();
+
+        const clientIp = String(req.ip || "unknown").slice(0, 64);
+        console.warn(`🚨 [SECURITY] Account locked after ${MAX_LOGIN_ATTEMPTS} failed logins: ${user.email} (isAdmin=${Boolean(user.isAdmin)}, ip=${clientIp})`);
+
+        const alertHtml = `
+          <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 20px; border: 1px solid #fecaca; border-radius: 12px; background: #fff;">
+            <h2 style="color: #dc2626; margin-top: 0;">Security Alert: Account Temporarily Locked</h2>
+            <p>There were <strong>${MAX_LOGIN_ATTEMPTS} failed login attempts</strong> on your Sportify Kashmir account.</p>
+            <p>Your account has been locked for <strong>15 minutes</strong> to protect it.</p>
+            <p style="font-size: 13px; color: #475569;"><strong>Time:</strong> ${new Date().toISOString()}<br/><strong>IP:</strong> ${clientIp}</p>
+            <p style="font-size: 13px; color: #475569;">If this wasn't you, please reset your password once the lock expires.</p>
+          </div>
+        `;
+        sendEmail(user.email, "Security Alert: Failed Login Lockout — Sportify Kashmir", alertHtml).catch(() => {});
+
+        return res.status(429).json({
+          success: false,
+          message: "Too many failed login attempts. Account temporarily locked for 15 minutes. Please try again later.",
+        });
+      } else {
+        user.failedLoginAttempts = nextAttempts;
+        await user.save();
+        return res.status(401).json({ success: false, message: "Invalid email or password" });
+      }
+    }
+
+    // Reset failed login counter on successful login
+    if (user.failedLoginAttempts || user.lockUntil) {
+      user.failedLoginAttempts = 0;
+      user.lockUntil = null;
+      await user.save();
+    }
 
     if (user.isActive === false) {
       return res.status(403).json({
@@ -258,6 +324,26 @@ exports.login = async (req, res) => {
         email: user.email,
         message: "Account not verified yet. Please enter the OTP sent to your email.",
       });
+    }
+
+    // Alert admin on every successful admin sign-in (IP, time, user-agent)
+    if (user.isAdmin === true) {
+      const clientIp = String(req.ip || "unknown").slice(0, 64);
+      const ua = String(req.headers["user-agent"] || "unknown").replace(/[<>]/g, "").slice(0, 180);
+      const adminAlertHtml = `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 20px; border: 1px solid #fed7aa; border-radius: 12px; background: #fff;">
+          <h2 style="color: #ea580c; margin-top: 0;">Admin Login Notification</h2>
+          <p>An administrator signed in to your Sportify Kashmir dashboard.</p>
+          <p style="font-size: 13px; color: #334155;">
+            <strong>Account:</strong> ${user.email}<br/>
+            <strong>Time:</strong> ${new Date().toISOString()}<br/>
+            <strong>IP:</strong> ${clientIp}<br/>
+            <strong>Device:</strong> ${ua}
+          </p>
+          <p style="font-size: 13px; color: #dc2626;">If this wasn't you, change your password immediately.</p>
+        </div>
+      `;
+      sendEmail(user.email, "Admin Login Alert — Sportify Kashmir", adminAlertHtml).catch(() => {});
     }
 
     const token = jwt.sign(

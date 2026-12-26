@@ -56,6 +56,8 @@ const userSchema = new mongoose.Schema(
     otpExpiry: { type: Date },
     otpAttempts: { type: Number, default: 0 },
     lastOtpSentAt: { type: Date },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
     isVerified: { type: Boolean, default: false },
 
     wishlist: [
