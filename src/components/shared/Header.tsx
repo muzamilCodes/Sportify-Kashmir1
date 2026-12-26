@@ -530,7 +530,7 @@ export default function Header() {
                 <Trophy size={15} className="text-white" />
               </div>
               <span className="font-display text-[13px] min-[380px]:text-sm font-bold tracking-tight text-[#0F172A] dark:text-white truncate">
-                Sportify<span className="text-[#F97316]">Kashmir</span>
+                Sportify<span className="text-[#C2410C] dark:text-[#F97316]">Kashmir</span>
               </span>
             </Link>
           </div>
@@ -539,8 +539,8 @@ export default function Header() {
             <ThemeToggle className="min-w-[40px] min-h-[40px]" />
             <Link
               href="/cart"
-              aria-label="Shopping cart"
-              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center text-[#0F172A] dark:text-white hover:text-[#F97316] transition rounded-xl"
+              aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}
+              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center text-[#0F172A] dark:text-white hover:text-[#C2410C] transition rounded-xl"
             >
               <ShoppingCart size={20} />
               <span className={`absolute top-1 right-0.5 bg-[#F97316] text-white text-[10px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none ${cartBump ? "animate-cart-bounce" : ""}`}>
@@ -592,7 +592,7 @@ export default function Header() {
                     <Trophy size={16} className="text-white" />
                   </div>
                   <span className="font-display text-lg font-bold tracking-tight text-[#0F172A] dark:text-white">
-                    Sportify<span className="text-[#F97316]">Kashmir</span>
+                    Sportify<span className="text-[#C2410C] dark:text-[#F97316]">Kashmir</span>
                   </span>
                 </>
               )}
@@ -1062,7 +1062,7 @@ export default function Header() {
             <Link
               href="/cart"
               className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 shrink-0 relative"
-              aria-label="Shopping cart"
+              aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}
             >
               <div className="relative">
                 <ShoppingCart size={23} className="text-[#0F172A] dark:text-white" />
@@ -1210,13 +1210,13 @@ export default function Header() {
               <span>{cat.name}</span>
             </Link>
           ))}
-          <Link href="/bat-finder" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] text-xs font-semibold shrink-0">
+          <Link href="/bat-finder" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full border border-[#C2410C]/60 text-[#C2410C] dark:text-[#F97316] text-xs font-semibold shrink-0">
             Bat Finder
           </Link>
           <Link href="/bundles" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-xs font-medium text-[#0F172A] dark:text-slate-200 transition shrink-0">
             Bundles
           </Link>
-          <Link href="/sale" className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#F97316] text-white text-xs font-bold shrink-0">
+          <Link href="/sale" className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#C2410C] text-white text-xs font-bold shrink-0">
             Deals
           </Link>
         </div>
@@ -1283,13 +1283,13 @@ export default function Header() {
                 ));
               })()}
 
-              <Link href="/bat-finder" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full border border-[#F97316]/60 text-[#EA580C] dark:text-[#F97316] hover:bg-[#F97316] hover:text-white font-semibold transition shrink-0">
+              <Link href="/bat-finder" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full border border-[#C2410C]/60 text-[#C2410C] dark:text-[#F97316] hover:bg-[#C2410C] hover:text-white font-semibold transition shrink-0">
                 Bat Finder
               </Link>
               <Link href="/bundles" className="inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition shrink-0">
                 Bundles
               </Link>
-              <Link href="/sale" className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold transition shrink-0">
+              <Link href="/sale" className="inline-flex items-center min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold transition shrink-0">
                 Deals
               </Link>
               <Link href="/wholesale" className="hidden xl:inline-flex items-center min-h-[34px] px-3 py-1.5 rounded-full bg-[#F5F4F5] dark:bg-white/10 hover:bg-[#F97316] hover:text-white text-[#0F172A] dark:text-slate-200 font-medium transition shrink-0">

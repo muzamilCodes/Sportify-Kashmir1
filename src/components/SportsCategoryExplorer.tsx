@@ -137,7 +137,7 @@ export default function SportsCategoryExplorer({
       : "md:grid-cols-8";
 
   return (
-    <section aria-labelledby="categories-heading" className="w-full cv-auto">
+    <section aria-labelledby="categories-heading" className="w-full">
       <div className="flex items-center justify-between mb-4 gap-4">
         <h2 id="categories-heading" className="sk-section-title text-xl sm:text-2xl text-[#0F172A] dark:text-[#F8FAFC]">
           Shop by Sport
@@ -156,7 +156,7 @@ export default function SportsCategoryExplorer({
       <div
         className={`grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-24px)/3)] sm:auto-cols-[calc((100%-36px)/4)] gap-3 overflow-x-auto scrollbar-none pb-1 md:grid-rows-none md:grid-flow-row md:auto-cols-auto md:overflow-visible md:pb-0 ${desktopColsClass}`}
       >
-        {categories.map((cat) => (
+        {categories.map((cat, idx) => (
           <Link
             key={cat.id}
             href={cat.link}
@@ -166,6 +166,8 @@ export default function SportsCategoryExplorer({
               src={cat.coverImage}
               alt={cat.name}
               fill
+              priority={idx < 2}
+              loading={idx < 4 ? "eager" : "lazy"}
               disableAspectRatio
               sizes="(max-width: 640px) 130px, 220px"
               className="object-cover object-center group-hover:scale-105 transition-transform duration-300"

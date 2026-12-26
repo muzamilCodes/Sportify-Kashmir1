@@ -471,7 +471,7 @@ function ProductCardComponent({
                 {safeImageIdx + 1}/{galleryImages.length}
               </span>
 
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2 py-1 rounded-full bg-[#0F172A]/55 backdrop-blur-xs z-10">
+              <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex items-center px-1 rounded-full bg-[#0F172A]/60 backdrop-blur-xs z-10">
                 {galleryImages.map((_, idx) => (
                   <button
                     key={idx}
@@ -483,12 +483,16 @@ function ProductCardComponent({
                       manualPauseUntilRef.current = Date.now() + 7000;
                       setActiveImageIdx(idx);
                     }}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      safeImageIdx === idx
-                        ? "w-3.5 bg-[#F97316]"
-                        : "w-1.5 bg-white/75 hover:bg-white"
-                    }`}
-                  />
+                    className="min-w-[24px] min-h-[24px] flex items-center justify-center cursor-pointer"
+                  >
+                    <span
+                      className={`block h-1.5 rounded-full transition-all ${
+                        safeImageIdx === idx
+                          ? "w-3.5 bg-[#F97316]"
+                          : "w-1.5 bg-white/80 hover:bg-white"
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             </>
@@ -655,7 +659,7 @@ function ProductCardComponent({
                 type="button"
                 onClick={onAddToCart}
                 disabled={isAddingToCart}
-                aria-label={`Add ${product.name} to cart`}
+                aria-label={`Add to Cart: ${product.name}`}
                 className="sk-btn-cart w-full !min-h-0 h-10 sm:h-10 text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-70 whitespace-nowrap px-3"
               >
                 {isAddingToCart ? (

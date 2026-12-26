@@ -14,6 +14,7 @@ export type ProductImageProps = {
   sizes?: string;
   className?: string;
   priority?: boolean;
+  fetchPriority?: "high" | "low" | "auto";
   fill?: boolean;
   width?: number;
   height?: number;
@@ -29,6 +30,7 @@ function ProductImageComponent({
   sizes = "(max-width: 640px) 48vw, (max-width: 1024px) 28vw, 240px",
   className = "object-contain",
   priority = false,
+  fetchPriority,
   fill = false,
   width = 300,
   height = 300,
@@ -77,6 +79,7 @@ function ProductImageComponent({
         height={fill ? undefined : height}
         sizes={sizes}
         priority={priority}
+        fetchPriority={fetchPriority || (priority ? "high" : undefined)}
         loading={priority ? undefined : loading || "lazy"}
         unoptimized={bypassOptimizer}
         onError={() => {

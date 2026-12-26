@@ -232,7 +232,7 @@ export default function AmazonHeroCarousel({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="relative rounded-3xl overflow-hidden border border-orange-500/40 shadow-lg bg-[#EA580C] select-none focus:outline-none min-h-[320px] sm:min-h-[360px] lg:min-h-[400px]"
+        className="relative rounded-3xl overflow-hidden border border-orange-700/40 shadow-lg bg-[#C2410C] select-none focus:outline-none min-h-[320px] sm:min-h-[360px] lg:min-h-[400px]"
       >
         {heroSlides.map((slide, idx) => {
           const isActive = idx === currentSlide;
@@ -247,7 +247,7 @@ export default function AmazonHeroCarousel({
               <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[320px] sm:min-h-[380px] lg:min-h-[410px]">
                 {/* Left Campaign Panel — Single Unified Brand Color */}
                 <div className="lg:col-span-5 text-white px-6 pt-7 pb-5 sm:px-9 sm:py-10 lg:pl-14 lg:pr-8 flex flex-col justify-center relative">
-                  <span className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-[0.14em] text-white mb-3.5 border border-white/25">
+                  <span className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-[#9A3412]/80 text-[11px] font-bold uppercase tracking-[0.14em] text-white mb-3.5 border border-white/25">
                     {slide.tag}
                   </span>
 
@@ -269,7 +269,7 @@ export default function AmazonHeroCarousel({
 
                   {/* Clean price pill */}
                   <div className="mt-4">
-                    <span className="inline-flex items-center px-3 py-1 rounded-lg bg-white/15 border border-white/25 text-white text-xs font-bold tracking-wide">
+                    <span className="inline-flex items-center px-3 py-1 rounded-lg bg-[#9A3412]/80 border border-white/25 text-white text-xs font-bold tracking-wide">
                       {slide.priceHook}
                     </span>
                   </div>
@@ -317,6 +317,8 @@ export default function AmazonHeroCarousel({
                                   src={coverUrl}
                                   alt={prod.name}
                                   fill
+                                  priority={idx === 0}
+                                  loading={idx === 0 ? "eager" : "lazy"}
                                   sizes="(max-width: 640px) 120px, 280px"
                                   className="object-contain p-1 sm:p-2 group-hover:scale-105 transition-transform duration-300"
                                 />
@@ -369,17 +371,21 @@ export default function AmazonHeroCarousel({
             >
               <ChevronRight size={18} />
             </button>
-            <div className="absolute bottom-3.5 right-5 sm:right-8 z-20 flex items-center gap-1.5">
+            <div className="absolute bottom-2 right-4 sm:right-7 z-20 flex items-center gap-1">
               {heroSlides.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => setCurrentSlide(idx)}
                   aria-label={`Go to slide ${idx + 1}`}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    idx === currentSlide ? "w-6 bg-white" : "w-1.5 bg-white/40 hover:bg-white/75"
-                  }`}
-                />
+                  className="min-w-[24px] min-h-[24px] flex items-center justify-center rounded-full cursor-pointer"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all ${
+                      idx === currentSlide ? "w-5 bg-white" : "w-1.5 bg-white/60 hover:bg-white"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </>

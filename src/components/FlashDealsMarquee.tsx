@@ -247,7 +247,7 @@ export default function FlashDealsMarquee({
               aria-hidden={isClone}
               className="w-[146px] sm:w-[164px] shrink-0 group bg-white dark:bg-[#162033] border border-slate-200/90 dark:border-slate-700/80 hover:border-orange-500 rounded-xl overflow-hidden transition flex flex-col justify-between shadow-2xs"
             >
-              <Link href={`/product/${product._id}`} className="block">
+              <Link href={`/product/${product._id}`} tabIndex={isClone ? -1 : undefined} className="block">
                 <div className="relative h-24 sm:h-28 w-full bg-[#F4F4F5] dark:bg-[#1E293B] overflow-hidden">
                   <ProductImage
                     product={product}
@@ -257,7 +257,7 @@ export default function FlashDealsMarquee({
                     className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
                   />
                   {discountPercent > 0 && (
-                    <span className="absolute top-1.5 left-1.5 bg-[#F97316] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none">
+                    <span className="absolute top-1.5 left-1.5 bg-[#C2410C] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none">
                       -{discountPercent}%
                     </span>
                   )}
@@ -284,10 +284,11 @@ export default function FlashDealsMarquee({
 
                 <button
                   type="button"
+                  tabIndex={isClone ? -1 : undefined}
                   onClick={(e) => handleAddToCart(product._id, e)}
                   aria-label={`Add ${product.name} to cart`}
                   title="Quick Add"
-                  className="w-7 h-7 rounded-lg bg-orange-500/10 hover:bg-[#F97316] text-[#F97316] hover:text-white flex items-center justify-center transition shrink-0 cursor-pointer"
+                  className="w-7 h-7 rounded-lg bg-orange-500/10 hover:bg-[#C2410C] text-[#C2410C] hover:text-white flex items-center justify-center transition shrink-0 cursor-pointer"
                 >
                   <ShoppingCart size={13} />
                 </button>
