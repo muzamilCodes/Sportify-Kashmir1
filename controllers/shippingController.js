@@ -1,5 +1,7 @@
+const crypto = require("crypto");
 const Setting = require("../models/settingModel");
 const Order = require("../models/orderModel");
+const { User } = require("../models/userModel");
 const shiprocket = require("../utilities/shiprocketService");
 const { notifyOrderEvent } = require("../utilities/orderNotificationService");
 
@@ -305,13 +307,19 @@ exports.generateShiprocketLabel = async (req, res) => {
   }
 };
 
-// Live tracking lookup for Customer My Orders & Admin
+// Live tracking lookup for Customer My Orders & Admin (owner/admin checked)
 exports.trackOrderShipment = async (req, res) => {
   try {
     const order = await Order.findById(req.params.orderId).select(
       "orderId orderStatus trackingId courierPartner trackingLocation estimatedDeliveryAt deliveredAt shiprocket userId"
     );
     if (!order) return res.status(404).json({ success: false, message: "Order not found." });
+
+    const actingUser = req.userId ? await User.findById(req.userId).select("isAdmin").lean() : null;
+    const isOwner = order.userId && String(order.userId) === String(req.userId);
+    if (!actingUser?.isAdmin && !isOwner) {
+      return res.status(403).json({ success: false, message: "You can only track your own orders." });
+    }
 
     const awb = order.shiprocket?.awbCode || order.trackingId;
     let liveTracking = null;
@@ -368,8 +376,13 @@ exports.trackOrderShipment = async (req, res) => {
 exports.shiprocketWebhook = async (req, res) => {
   try {
     const secret = String(process.env.SHIPROCKET_WEBHOOK_SECRET || "").trim();
-    if (secret && String(req.headers["x-api-key"] || "").trim() !== secret) {
-      return res.status(401).json({ success: false, message: "Invalid webhook key." });
+    if (secret) {
+      const provided = String(req.headers["x-api-key"] || "").trim();
+      const a = Buffer.from(provided);
+      const b = Buffer.from(secret);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ success: false, message: "Invalid webhook key." });
+      }
     }
 
     const body = req.body || {};

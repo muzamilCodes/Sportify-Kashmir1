@@ -1,6 +1,11 @@
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { User } = require("../models/userModel");
+
+function generateSecureOtp() {
+  return crypto.randomInt(100000, 1000000).toString();
+}
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cloudinary = require("../utilities/cloudinary");
@@ -138,7 +143,7 @@ exports.register = async (req, res) => {
     });
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateSecureOtp();
     const uploadedFile = getUploadedProfileFile(req);
     const profilePic = uploadedFile ? await uploadProfileImage(uploadedFile) : undefined;
 
@@ -544,10 +549,19 @@ exports.sendOTP = async (req, res) => {
     const user = await User.findOne({ email, mobile });
     if (!user) return res.status(400).json({ message: "User not found" });
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (user.lastOtpSentAt && Date.now() - new Date(user.lastOtpSentAt).getTime() < 60 * 1000) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait 60 seconds before requesting another OTP.",
+      });
+    }
+
+    const otp = generateSecureOtp();
 
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpAttempts = 0;
+    user.lastOtpSentAt = new Date();
 
     await user.save();
 
@@ -561,7 +575,6 @@ exports.sendOTP = async (req, res) => {
       return res.status(502).json({
         success: false,
         message: "OTP could not be delivered. Please try again later.",
-        emailError: sendEmail.getLastError(),
       });
     }
 
@@ -696,7 +709,7 @@ exports.resendOTP = async (req, res) => {
       });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateSecureOtp();
 
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
@@ -716,8 +729,7 @@ exports.resendOTP = async (req, res) => {
     if (!emailSent) {
       return res.status(500).json({
         success: false,
-        message: "Failed to send OTP email: " + sendEmail.getLastError(),
-        emailError: sendEmail.getLastError(),
+        message: "Failed to send OTP email. Please try again later.",
       });
     }
 
@@ -774,7 +786,7 @@ exports.forgotPass = async (req, res) => {
     if (user.lastOtpSentAt && Date.now() - new Date(user.lastOtpSentAt).getTime() < 60 * 1000) {
       return res.status(429).json({ success: false, message: "Please wait 60 seconds before requesting another OTP." });
     }
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateSecureOtp();
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
     user.otpAttempts = 0;
@@ -814,6 +826,9 @@ exports.changePass = async (req, res) => {
       decoded = jwt.verify(token, process.env.SECRET_KEY);
     } catch (err) {
       return res.status(400).json({ message: "Invalid or expired token" });
+    }
+    if (decoded?.purpose !== "password_reset") {
+      return res.status(401).json({ message: "Invalid password reset token" });
     }
 
     const userId = decoded.userId;
@@ -987,8 +1002,23 @@ exports.resetPassword = async (req, res) => {
       } catch {
         return res.status(401).json({ success: false, message: "Reset session expired. Please verify OTP again." });
       }
-    } else if (otp && user.otp && user.otp === String(otp).trim() && user.otpExpiry && user.otpExpiry > new Date()) {
-      authorizedReset = true;
+    } else if (otp) {
+      if ((user.otpAttempts || 0) >= 5) {
+        return res.status(429).json({
+          success: false,
+          message: "Too many failed OTP attempts. Please request a new OTP.",
+        });
+      }
+      if (user.otp && user.otp === String(otp).trim() && user.otpExpiry && user.otpExpiry > new Date()) {
+        authorizedReset = true;
+      } else {
+        user.otpAttempts = (user.otpAttempts || 0) + 1;
+        await user.save();
+        return res.status(401).json({
+          success: false,
+          message: "Invalid or expired OTP",
+        });
+      }
     }
 
     if (!authorizedReset) {

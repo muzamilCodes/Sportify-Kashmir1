@@ -1478,8 +1478,8 @@ exports.deleteOrder = async (req, res) => {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
 
-    // Ensure customer can only delete their own order (or admin can delete any)
-    if (!actingUser.isAdmin && order.userId && String(order.userId) !== String(req.userId)) {
+    // Ensure customer can only delete their own order (guest orders can only be deleted by admin)
+    if (!actingUser.isAdmin && (!order.userId || String(order.userId) !== String(req.userId))) {
       return res.status(403).json({ success: false, message: "You can only remove your own orders" });
     }
 

@@ -97,6 +97,7 @@ if (rateCleanupTimer.unref) rateCleanupTimer.unref();
 
 const SENSITIVE_RATE_PREFIXES = [
   "/user/login",
+  "/user/google-auth",
   "/user/register",
   "/user/send-otp",
   "/user/resend-otp",
@@ -105,15 +106,20 @@ const SENSITIVE_RATE_PREFIXES = [
   "/user/forgot-pass",
   "/user/forgot-password",
   "/user/reset-password",
+  "/user/change/password",
 ];
+
+const CONTACT_RATE_PREFIXES = ["/contact/submit"];
 
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") return next();
   const isAuthPath = SENSITIVE_RATE_PREFIXES.some((prefix) => req.path.startsWith(prefix));
-  const key = `${req.ip}:${isAuthPath ? "auth" : "api"}`;
+  const isContactPath = CONTACT_RATE_PREFIXES.some((prefix) => req.path.startsWith(prefix));
+  const bucketType = isAuthPath ? "auth" : isContactPath ? "contact" : "api";
+  const key = `${req.ip}:${bucketType}`;
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
-  const limit = isAuthPath ? 50 : 1000;
+  const limit = isAuthPath ? 40 : isContactPath ? 20 : 1000;
   const bucket = requestBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     requestBuckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -207,14 +213,18 @@ app.use("*", (req, res) => {
 
 // Error handler
 app.use((err, req, res, next) => {
-  console.error("Error:", err.stack);
+  console.error("Error:", process.env.NODE_ENV === "production" ? err.message : err.stack);
   if (err.code === "LIMIT_UNEXPECTED_FILE") {
     return res.status(400).json({ success: false, message: `Unexpected upload field "${err.field || "unknown"}". Use "images" for product images.` });
   }
   if (err.name === "MulterError" || (err.message && err.message.startsWith("Only image files are allowed"))) {
     return res.status(400).json({ success: false, message: err.message });
   }
-  res.status(500).json({ success: false, message: err.message || "Something went wrong!" });
+  const safeMessage =
+    process.env.NODE_ENV === "production"
+      ? "Something went wrong!"
+      : err.message || "Something went wrong!";
+  res.status(500).json({ success: false, message: safeMessage });
 });
 
 // Start server

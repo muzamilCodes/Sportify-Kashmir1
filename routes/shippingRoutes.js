@@ -2,15 +2,14 @@ const express = require("express");
 const router = express.Router();
 const shippingController = require("../controllers/shippingController");
 const authorize = require("../middlewares/authorize");
-const optionalAuthorize = require("../middlewares/optionalAuthorize");
 const admin = require("../middlewares/admin");
 
 // Public routes for checkout & product pages
 router.post("/check-pincode", shippingController.checkPincode);
 router.post("/estimate", shippingController.checkPincode);
 
-// Live order tracking (Customer & Admin)
-router.get("/track/:orderId", optionalAuthorize, shippingController.trackOrderShipment);
+// Live order tracking (Authenticated Customer owner or Admin only)
+router.get("/track/:orderId", authorize, shippingController.trackOrderShipment);
 
 // Shiprocket webhook for auto status sync
 router.post("/webhook/shiprocket", shippingController.shiprocketWebhook);

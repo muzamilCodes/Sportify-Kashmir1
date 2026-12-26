@@ -12,7 +12,8 @@ router.get("/debug/users", authorize, admin, async (req, res) => {
     const users = await User.find({}, { email: 1, username: 1, mobile: 1, _id: 1 });
     res.json({ users, count: users.length });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error("debug/users error:", error.message);
+    res.status(500).json({ error: "Failed to load users" });
   }
 });
 
