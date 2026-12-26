@@ -567,15 +567,34 @@ exports.updateProfile = async (req, res) => {
     const userId = req.userId;
     const { username, email, mobile } = req.body;
 
-    const existingEmail = await User.findOne({ email, _id: { $ne: userId } });
-    if (existingEmail) {
-      return res.status(400).json({ success: false, message: "Email already in use" });
+    const cleanEmail = email !== undefined ? String(email).toLowerCase().trim() : undefined;
+    if (cleanEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(cleanEmail)) {
+        return res.status(400).json({ success: false, message: "Please enter a valid email address" });
+      }
+      const existingEmail = await User.findOne({ email: cleanEmail, _id: { $ne: userId } });
+      if (existingEmail) {
+        return res.status(400).json({ success: false, message: "Email already in use" });
+      }
+    }
+
+    let normalizedMobile;
+    if (mobile !== undefined && String(mobile).trim() !== "") {
+      normalizedMobile = String(mobile).replace(/\D/g, "").slice(-10);
+      if (normalizedMobile.length !== 10) {
+        return res.status(400).json({ success: false, message: "Mobile number must be exactly 10 digits" });
+      }
+      const existingMobile = await User.findOne({ mobile: normalizedMobile, _id: { $ne: userId } });
+      if (existingMobile) {
+        return res.status(400).json({ success: false, message: "Mobile number is already in use by another account" });
+      }
     }
 
     const updateData = {
-      username: username || undefined,
-      email: email || undefined,
-      mobile: mobile || undefined,
+      username: username !== undefined && String(username).trim() ? String(username).trim() : undefined,
+      email: cleanEmail || undefined,
+      mobile: normalizedMobile || undefined,
     };
 
     const uploadedProfile = getUploadedProfileFile(req);
@@ -590,15 +609,16 @@ exports.updateProfile = async (req, res) => {
       }
       const currentUser = await User.findById(userId);
       if (currentUser && currentUser.password) {
-        const isMatch = await bcrypt.compare(req.body.currentPassword, currentUser.password);
+        const isMatch = await bcrypt.compare(String(req.body.currentPassword), currentUser.password);
         if (!isMatch) {
           return res.status(400).json({ success: false, message: "Current password is incorrect" });
         }
       }
-      if (req.body.newPassword.length < 6) {
-        return res.status(400).json({ success: false, message: "New password must be at least 6 characters long" });
+      const passwordCheck = validateStrongPassword(req.body.newPassword);
+      if (!passwordCheck.valid) {
+        return res.status(400).json({ success: false, message: passwordCheck.message });
       }
-      const hashedPassword = await bcrypt.hash(req.body.newPassword, 12);
+      const hashedPassword = await bcrypt.hash(String(req.body.newPassword), 12);
       updateData.password = hashedPassword;
     }
 
@@ -606,7 +626,7 @@ exports.updateProfile = async (req, res) => {
       (key) => updateData[key] === undefined && delete updateData[key]
     );
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true })
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true, runValidators: true })
       .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
 
     return res.status(200).json({
@@ -618,7 +638,26 @@ exports.updateProfile = async (req, res) => {
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Update Profile Error:", error);
+    if (error.code === 11000) {
+      const field = Object.keys(error.keyPattern || {})[0];
+      return res.status(400).json({
+        success: false,
+        message:
+          field === "mobile"
+            ? "Mobile number is already in use by another account"
+            : field === "email"
+            ? "Email already in use"
+            : "This value is already in use by another account",
+      });
+    }
+    if (error.name === "ValidationError") {
+      const messages = Object.values(error.errors || {}).map((e) => e.message);
+      return res.status(400).json({
+        success: false,
+        message: messages.join(", ") || "Invalid profile details",
+      });
+    }
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -959,6 +998,10 @@ exports.changeUsername = async (req, res) => {
     if (!cleanUsername || !cleanEmail) {
       return res.status(400).json({ success: false, message: "Username and email required" });
     }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address" });
+    }
 
     const emailChanged = cleanEmail !== String(existingUser.email || "").toLowerCase().trim();
     const passwordChanged = newPassword !== undefined && String(newPassword).trim() !== "";
@@ -971,7 +1014,13 @@ exports.changeUsername = async (req, res) => {
           message: "Current password is required to change admin email or password",
         });
       }
-      const isCurrentValid = await bcrypt.compare(String(currentPassword), existingUser.password || "");
+      if (!existingUser.password) {
+        return res.status(400).json({
+          success: false,
+          message: "This account uses Google Sign-In and has no local password set",
+        });
+      }
+      const isCurrentValid = await bcrypt.compare(String(currentPassword), existingUser.password);
       if (!isCurrentValid) {
         return res.status(401).json({
           success: false,
@@ -994,11 +1043,22 @@ exports.changeUsername = async (req, res) => {
       }
       updateData.password = await bcrypt.hash(String(newPassword), 12);
     }
-    if (mobile !== undefined && String(mobile).trim()) {
+    if (mobile !== undefined && String(mobile).trim() !== "") {
       const normalizedMobile = String(mobile).replace(/\D/g, "").slice(-10);
-      if (normalizedMobile.length === 10) {
-        updateData.mobile = normalizedMobile;
+      if (normalizedMobile.length !== 10) {
+        return res.status(400).json({
+          success: false,
+          message: "Mobile number must be exactly 10 digits",
+        });
       }
+      const existingMobile = await User.findOne({ mobile: normalizedMobile, _id: { $ne: userId } });
+      if (existingMobile) {
+        return res.status(400).json({
+          success: false,
+          message: "Mobile number is already in use by another account",
+        });
+      }
+      updateData.mobile = normalizedMobile;
     }
 
     const uploadedProfile = getUploadedProfileFile(req);
@@ -1007,7 +1067,7 @@ exports.changeUsername = async (req, res) => {
     }
 
     const previousEmail = existingUser.email;
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true })
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true, runValidators: true })
       .select("-password -otp -otpExpiry -otpAttempts -lastOtpSentAt");
 
     // Alert original admin email when sensitive credentials change
@@ -1039,6 +1099,25 @@ exports.changeUsername = async (req, res) => {
     });
   } catch (error) {
     console.error("Profile Edit Error:", error);
+    if (error.code === 11000) {
+      const field = Object.keys(error.keyPattern || {})[0];
+      return res.status(400).json({
+        success: false,
+        message:
+          field === "mobile"
+            ? "Mobile number is already in use by another account"
+            : field === "email"
+            ? "Email already in use"
+            : "This value is already in use by another account",
+      });
+    }
+    if (error.name === "ValidationError") {
+      const messages = Object.values(error.errors || {}).map((e) => e.message);
+      return res.status(400).json({
+        success: false,
+        message: messages.join(", ") || "Invalid profile details",
+      });
+    }
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
